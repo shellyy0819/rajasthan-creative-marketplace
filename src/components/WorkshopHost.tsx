@@ -15,11 +15,12 @@ function HostAvatar({ logo }: { logo?: string }) {
   );
 }
 
-/** "Host: <photo> Name" on a card. The name opens the host's Craftofy profile (/artists/<slug>) when they have one; otherwise it is plain text. */
-export function WorkshopHost({ label, host, slug, logo }: { label: 'Host' | 'Instructor'; host: string; slug?: string; logo?: string }) {
+/** "<photo> Name" on a card. The name opens the host's Craftofy profile (/artists/<slug>) when they have one; otherwise it is plain text. The "Host:" / "Instructor:" title (`label`) is commented out for now. */
+export function WorkshopHost({ host, slug, logo }: { label?: 'Host' | 'Instructor'; host: string; slug?: string; logo?: string }) {
   return (
     <span className="ws-host">
-      {label}: <HostAvatar logo={logo} />
+      {/* {label}:{' '} */}
+      <HostAvatar logo={logo} />
       {slug ? <Link className="ws-host-link" href={`/artists/${slug}`}>{host}</Link> : host}
     </span>
   );
