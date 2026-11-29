@@ -10,6 +10,7 @@ import { LEVEL_LABEL } from '@/lib/workshop-support';
 import { ChannelIcon } from './ChannelIcon';
 import { ClassIllustration } from './ClassIllustration';
 import { PhotoMosaic } from './PhotoMosaic';
+import { PhotoButton } from '../PhotoButton';
 import { WorkshopTrackedLink } from '../WorkshopTrackedLink';
 import { gaWorkshopType, type WorkshopPlacement } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
@@ -56,7 +57,7 @@ export function ClassDetail({ w, ended, now = new Date(), hostPhoto, share }: { 
         <div className="cd-hero-body">
           <div className="cd-panel">
           <div className="cd-row cd-teacher">
-            <div className="cd-avatar" aria-hidden="true">{hostPhoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={hostPhoto} alt="" referrerPolicy="no-referrer" /> : initials(w.host)}</div>
+            <div className="cd-avatar" {...(hostPhoto ? {} : { 'aria-hidden': true })}>{hostPhoto ? <PhotoButton images={[hostPhoto]} label={w.host}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={hostPhoto} alt="" referrerPolicy="no-referrer" /></PhotoButton> : initials(w.host)}</div>
             <div>
               <span className="cd-label">YOUR INSTRUCTOR</span>
               <span className="cd-name">{w.hostSlug ? <Link href={`/artists/${w.hostSlug}`}>{w.host}</Link> : w.host}</span>

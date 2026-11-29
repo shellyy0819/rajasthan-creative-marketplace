@@ -140,9 +140,15 @@ describe('online class page', () => {
   });
   it('the instructor card shows the seller\'s profile photo when there is one, and the initials when there is not', () => {
     const withPhoto = html({}, false, 'https://img.test/swati.jpg');
-    expect(withPhoto).toMatch(/class="cd-avatar"[^>]*><img src="https:\/\/img\.test\/swati\.jpg"/);
+    expect(withPhoto).toMatch(/class="cd-avatar"[^>]*><button[^>]*class="photo-open"[^>]*><img src="https:\/\/img\.test\/swati\.jpg"/);
     expect(withPhoto).not.toContain('>AS<');
     expect(html()).toContain('>AS<');
+  });
+  it('the instructor photo opens full size from a button named after the instructor; the initials stay hidden from screen readers', () => {
+    const withPhoto = html({}, false, 'https://img.test/swati.jpg');
+    expect(withPhoto).toContain('aria-label="View photo of Sunrise Vinyasa"'.replace('Sunrise Vinyasa', base.host));
+    expect(withPhoto).not.toMatch(/class="cd-avatar" aria-hidden/);
+    expect(html()).toMatch(/class="cd-avatar" aria-hidden="true">AS</);
   });
   it('a free class says so, with no plan cards; an ended class has no contact button and says it ended', () => {
     const free = html({ type: 'FREE', pricePaise: 0, prices: [], freeTrial: false } as never);
