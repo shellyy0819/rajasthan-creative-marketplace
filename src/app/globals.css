@@ -1182,16 +1182,6 @@ form label select {
   .section-heading.related-head {
     align-items: baseline;
   }
-  .filters {
-    flex-wrap: wrap;
-  }
-  .filters input {
-    flex-basis: 100%;
-  }
-  .filters select {
-    flex: 1;
-    min-width: 0;
-  }
   .product-grid {
     gap: 16px 12px;
   }
@@ -1619,6 +1609,16 @@ a.maker-head:hover .maker-name {
     600 11px var(--font-sans),
     sans-serif;
   cursor: pointer;
+}
+/* The filter row (/shop, /workshops): the search box gets its own line once four 190px dropdowns no longer fit beside it. On tablets and phones the dropdowns go two to a row, each wide enough to read its label ("In person & online"), a lone last one fills its row, and Search is a full-width bar. Squeezed into one row they were about 70px wide on a phone. */
+@media (max-width: 1100px) {
+  .filters { flex-wrap: wrap; }
+  .filters input { flex-basis: 100%; }
+  .filters select { flex: 1 1 150px; width: auto; min-width: 0; }
+  .filters button { flex: 1 1 100%; height: var(--control-h); }
+}
+@media (max-width: 900px) {
+  .filters select { flex-basis: calc(50% - 6px); }
 }
 .link-row {
   display: flex;

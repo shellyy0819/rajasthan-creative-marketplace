@@ -56,10 +56,13 @@ describe('the workshops loading state', () => {
     expect(screen.getByText(/^Planning a trip to India\? Make time for a hands-on workshop with local makers/)).toBeTruthy();
     expect(screen.getByText(/^Hosting one for visitors and locals\? You can list /)).toBeTruthy();
   });
-  it('holds the button, the filters and four list rows as placeholders, with no spinner', () => {
+  it('shows Host a workshop and the search row for real, and holds only four list rows as placeholders, with no spinner', () => {
     const { container } = render(<WorkshopsLoading />);
-    expect(container.querySelector('.ws-head-cta .skeleton-button')).toBeTruthy();
-    expect(container.querySelector('.skeleton-filters')).toBeTruthy();
+    expect(container.querySelector('.ws-head-cta .skeleton')).toBeNull();
+    expect(container.querySelector('.ws-head-cta a.button')?.textContent).toContain('Host a workshop');
+    expect(container.querySelector('.skeleton-filters')).toBeNull();
+    expect(container.querySelector('.filters.ws-filters input[name="q"]')).toBeTruthy();
+    expect(container.querySelector('.filters.ws-filters .filters-toggle')?.textContent).toContain('Filters');
     expect(container.querySelectorAll('.workshop-list .skeleton-workshop')).toHaveLength(4);
     expect(container.querySelector('.rr-page-loader')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Loading workshops');
