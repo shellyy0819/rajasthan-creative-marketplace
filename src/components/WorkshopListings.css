@@ -118,3 +118,47 @@
 
 /* An ended listing stays in the list, marked Ended: its picture is toned down so the ones still on stand out. */
 .workshop-card.is-ended .date-tile img, .workshop-card.is-ended .date-tile svg { filter: grayscale(.75); }
+
+/* ---------- /workshops on a phone: the first screen shows workshops ----------
+   Above 700px none of this applies. Below it the intro paragraph moves after the list (one paragraph in the markup, ordered here), the
+   eyebrow goes, "Host a workshop" is one text link under the title, and the four dropdowns sit in a sheet behind a Filters button. */
+.filter-sheet, .filter-sheet-panel, .filter-sheet-fields, .fsel { display: contents; }
+.filter-sheet-backdrop, .filter-sheet-handle, .filter-sheet-head, .filter-sheet-done, .fsel-lbl, .filters-toggle { display: none; }
+/* The sheet's labels wrap the selects; undo the page-wide `form label` spacing so the laptop row is exactly as before. */
+.filters .fsel, .filters .fsel select { margin: 0; }
+
+@media (max-width: 700px) {
+  .ws-has-list { display: flex; flex-direction: column; }
+  .ws-has-list > .ws-head { display: contents; }
+  .ws-has-list > .ws-head > .eyebrow { display: none; }
+  .ws-has-list > .ws-head > h1 { order: 1; margin: 0; padding: 20px 5% 4px; }
+  .ws-has-list > .ws-head > .ws-head-cta { order: 2; margin: 0; padding: 0 5%; }
+  .ws-has-list > .ws-list-band { order: 3; }
+  /* Host a workshop: one text link, not a button. Its tap area stays 44px tall. */
+  .ws-has-list .ws-head-cta .button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--green-d); font: 600 12px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; }
+  .ws-has-list .ws-head-cta .skeleton-button { display: block; width: 120px; height: 14px; margin: 15px 0; }
+  /* The intro, after the list. */
+  .ws-has-list > .ws-head > p:not(.ws-supports) { order: 4; max-width: none; margin: 0; padding: 24px 5% 36px; }
+
+  /* Search box and Filters button on one line. The 600px rule that gave the search box a line of its own is outweighed here. */
+  .filters.ws-filters { flex-wrap: nowrap; align-items: stretch; }
+  .filters.ws-filters input { flex: 1 1 0; min-width: 0; }
+  .filters.ws-filters .filters-submit { display: none; } /* results update as you type; Enter still searches */
+  .filters.ws-filters .filters-toggle { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; border: 1px solid var(--control-border); border-radius: 3px; background: var(--white); color: var(--ink); font: 600 11px var(--font-sans); cursor: pointer; }
+  .filters-count { min-width: 18px; padding: 2px 6px; border-radius: 30px; background: var(--green); color: var(--on-green); font: 700 10px/1.2 var(--font-sans); text-align: center; }
+
+  /* The sheet. */
+  .filters .filter-sheet { display: none; }
+  .filters .filter-sheet.is-open { display: block; position: fixed; inset: 0; z-index: 60; }
+  .filters .filter-sheet-backdrop { display: block; position: absolute; inset: 0; background: var(--backdrop); }
+  .filters .filter-sheet-panel { display: block; position: absolute; left: 0; right: 0; bottom: 0; max-height: 88dvh; overflow-y: auto; padding: 10px 5% calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--paper); border-top: 1px solid var(--line); border-radius: 6px 6px 0 0; outline: none; }
+  .filters .filter-sheet-handle { display: block; width: 44px; height: 4px; margin: 0 auto 14px; border-radius: 4px; background: var(--line); }
+  .filters .filter-sheet-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+  .filters .filter-sheet-head h2 { margin: 0; font: 500 18px var(--font-display); }
+  .filters .filter-sheet-clear { padding: 8px 0; border: 0; background: none; color: var(--ink); font: 600 12px var(--font-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .filters .filter-sheet-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .filters .fsel { display: grid; gap: 6px; margin: 0; min-width: 0; }
+  .filters .fsel-lbl { display: block; font: 700 10px/1 var(--font-sans); letter-spacing: 1px; text-transform: uppercase; color: var(--muted-2); }
+  .filters .fsel select { flex: none; width: 100%; }
+  .filters .filter-sheet-done { display: block; width: 100%; height: 44px; margin-top: 18px; padding: 0 16px; border: 0; border-radius: 3px; background: var(--green); color: var(--on-green); font: 600 12px var(--font-sans); cursor: pointer; }
+}
