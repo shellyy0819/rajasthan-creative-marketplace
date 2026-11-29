@@ -28,7 +28,8 @@ export function Hero({ art = <HeroStall />, products = 'products', finds = 'find
           </div>
           <div className="hero-proof"><span>✦ Independent makers</span><span>✦ Local experiences</span><span>✦ Made across India</span></div>
         </div>
-        <div className="hero-art">{art}</div>
+        {/* The stall is an illustration whose chalkboard, price tag and stamp are drawn as text; keep that out of the search snippet so Google shows the page's real description. */}
+        <div className="hero-art" data-nosnippet="">{art}</div>
       </section>
       <section className="intro">
         <span className="eyebrow">A MARKETPLACE WITH A LOCAL SOUL</span>
