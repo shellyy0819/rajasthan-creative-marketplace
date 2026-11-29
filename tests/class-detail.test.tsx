@@ -117,6 +117,18 @@ describe('online class page', () => {
     expect(one).not.toContain('view all');
     expect(html({ images: [...imgs, 'https://img.test/d.jpg'] })).not.toContain('photo 4 of');
   });
+  it('each photo has a blurred copy behind it, the same look as the product cards, shown only where the photo is shown whole', () => {
+    const imgs = ['https://img.test/a.jpg', 'https://img.test/b.jpg'];
+    const out = html({ images: imgs });
+    const css = readFileSync('src/components/class/ClassDetail.css', 'utf8').replace(/\s+/g, ' ');
+    expect(out.match(/class="product-photo-bg is-loaded"/g)).toHaveLength(2); // one blurred copy per photo
+    expect(out).toContain('alt="Sunrise Vinyasa, photo 1 of 2"'); // the real photo keeps its alt text
+    expect(css).toMatch(/\.cd-tile > img\.product-photo-bg \{ object-fit: cover; \}/);
+    expect(css).toMatch(/\.cd-tile > img:not\(\.product-photo-bg\) \{ position: relative; z-index: 1; \}/);
+    expect(css).toMatch(/@media \(min-width: 901px\) \{ \.cd-tile > img\.product-photo-bg \{ display: none; \} \}/);
+    const globals = readFileSync('src/app/globals.css', 'utf8').replace(/\s+/g, ' ');
+    expect(globals).toMatch(/\.product-photo-bg \{[^}]*filter: blur\(22px\)/); // the shared look this reuses
+  });
   it('contact follows what is public: WhatsApp, else the shown phone, else the other channels; the private phone never appears', () => {
     expect(html({ whatsapp: null, publicPhone: '+919989898999' } as never)).toContain('href="tel:+919989898999"');
     const noPhone = html({ whatsapp: null, website: 'https://anaya.in' });
