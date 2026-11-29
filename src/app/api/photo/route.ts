@@ -1,3 +1,4 @@
+import { proxyAddress } from '@/lib/actors';
 import { createLimiter } from '@/lib/rate-limit';
 import { keyFromUrl, storageConfig } from '@/lib/storage';
 import { PHOTO_WIDTHS } from '@/lib/photo-sizes';
@@ -8,9 +9,9 @@ const MAX_SOURCE_BYTES = 6 * 1024 * 1024;   // uploads are capped at 5 MB
 const CACHE = 'public, max-age=86400, stale-while-revalidate=3600';
 
 // Recent resized copies, kept in memory so every visitor does not make the server fetch and shrink the same photo again.
-// Bounded by bytes (16 MB in all, no copy over 512 KB) and by age: an entry expires 5 minutes after it was made and reading it does not extend that,
-// so a photo a seller removes is not served from here for long.
-const MAX_TOTAL_BYTES = 16 * 1024 * 1024, MAX_ENTRY_BYTES = 512 * 1024, TTL_MS = 5 * 60_000;
+// Bounded by bytes (16 MB in all, no copy over 1 MB) and by age: an entry expires an hour after it was made and reading it does not extend that,
+// so a photo a seller removes is not served from here for long. Every miss is a GET on S3, whose free tier counts requests, so this is not kept short.
+const MAX_TOTAL_BYTES = 16 * 1024 * 1024, MAX_ENTRY_BYTES = 1024 * 1024, TTL_MS = 60 * 60_000;
 const recent = new Map<string, { at: number; body: Buffer }>();
 let total = 0;
 const forget = (k: string) => { const e = recent.get(k); if (e) { total -= e.body.length; recent.delete(k); } };
@@ -48,12 +49,6 @@ async function turn(): Promise<boolean> {
 function done() { const next = waiting.shift(); if (next) next(); else running--; }
 const inFlight = new Map<string, Promise<Buffer | null | 'busy'>>();
 export let photoIpLimiter = createLimiter(600, 60_000);
-/** The address our own proxy saw: the last X-Forwarded-For entry. The first entries are whatever the client sent, so they must not decide who is limited. */
-export function proxyAddress(h: { get(name: string): string | null }): string {
-  const last = h.get('x-forwarded-for')?.split(',').pop()?.trim();
-  return last || h.get('x-real-ip')?.trim() || 'unknown';
-}
-
 async function make(src: string, w: number): Promise<Buffer | null> {
   try {
     const res = await fetch(src, { signal: AbortSignal.timeout(8000), cache: 'no-store' });

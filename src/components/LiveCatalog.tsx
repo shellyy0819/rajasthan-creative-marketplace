@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import type { Product, Workshop } from '@/lib/types';
 import { DEFAULT_CATEGORIES, SHOP_PAGE_SIZE } from '@/lib/catalog-shared';
 import { cityLabeller } from '@/lib/city-label';
 import { gaWorkshopList } from '@/lib/ga-events';
 import { dataKey, useDataVersion } from './DataVersion';
+import { FilterSheet, useIsPhone } from './FilterSheet';
 import { ProductGrid } from './ProductGrid';
 import { RemovableChip } from './RemovableChip';
 import { WorkshopList } from './WorkshopList';
@@ -145,19 +146,24 @@ export function LiveCatalog(props: Props) {
   ];
   const removeFilter = (key: keyof Values) => { setDelay(0); setValues(v => ({ ...v, [key]: '' })); };
 
-  const form = (
-    <form className="filters" action={path} method="get" role="search" onSubmit={e => { e.preventDefault(); setDelay(0); setValues(v => ({ ...v })); }}>
-      <input
-        name="q" value={values.q ?? ''} maxLength={100}
-        onChange={e => set({ q: e.target.value }, SEARCH_DELAY_MS)}
-        placeholder={kind === 'products' ? 'Search crafts, makers…' : 'Search workshops…'}
-        aria-label={kind === 'products' ? 'Search products' : 'Search workshops'}
-      />
-      <select name="city" value={cityMatch?.slug ?? cityValue} onChange={e => set({ city: e.target.value }, 0)} aria-label="Filter by city">
-        <option value="">All Cities</option>
-        {props.cities.map(c => <option key={c.slug} value={c.slug}>{labelOf(c)}</option>)}
-        {cityValue && !cityMatch && <option value={cityValue}>{cityValue}</option>}
-      </select>
+  // Workshops on a phone: the dropdowns live in a sheet opened by a Filters button, so the first screen shows the search box and the first workshops.
+  const sheetKind = kind === 'workshops';
+  const phone = useIsPhone();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const filtersButton = useRef<HTMLButtonElement>(null);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const dropdownsInUse = chips.filter(c => c.key !== 'q').length;
+  // The sheet only exists on a phone: a window widened past it closes it.
+  const sheetShown = sheetOpen && phone;
+  const field = (label: string, select: ReactNode) => sheetKind ? <label className="fsel"><span className="fsel-lbl">{label}</span>{select}</label> : select;
+  const dropdowns = (
+    <>
+      {field('City',
+        <select name="city" value={cityMatch?.slug ?? cityValue} onChange={e => set({ city: e.target.value }, 0)} aria-label="Filter by city">
+          <option value="">All Cities</option>
+          {props.cities.map(c => <option key={c.slug} value={c.slug}>{labelOf(c)}</option>)}
+          {cityValue && !cityMatch && <option value={cityValue}>{cityValue}</option>}
+        </select>)}
       {kind === 'products' && props.kind === 'products' && props.sourcingTypes && props.sourcingTypes.length > 0 && (
         <select name="source" value={values.source ?? ''} onChange={e => set({ source: e.target.value }, 0)} aria-label="Filter by type">
           <option value="">All types</option>
@@ -170,28 +176,48 @@ export function LiveCatalog(props: Props) {
           <option value="">All categories</option>
           {(props.kind === 'products' && props.categories ? props.categories : DEFAULT_CATEGORIES).map(c => <option key={c}>{c}</option>)}
         </select>
-      ) : (
+      ) : field('Price',
         <select name="type" value={values.type ?? ''} onChange={e => set({ type: e.target.value }, 0)} aria-label="Filter by price">
           <option value="">Free &amp; paid</option>
           <option value="FREE">Free</option>
           <option value="PAID">Paid</option>
-        </select>
-      )}
-      {kind === 'workshops' && (
+        </select>)}
+      {kind === 'workshops' && field('Format',
         <select name="mode" value={values.mode ?? ''} onChange={e => set({ mode: e.target.value }, 0)} aria-label="Filter by format">
           <option value="">In person &amp; online</option>
           <option value="in_person">In person</option>
           <option value="online">Online</option>
-        </select>
-      )}
-      {kind === 'workshops' && (
+        </select>)}
+      {kind === 'workshops' && field('Status',
         <select name="status" value={values.status ?? ''} onChange={e => set({ status: e.target.value }, 0)} aria-label="Filter by status">
           <option value="">Open &amp; ended</option>
           <option value="open">Open</option>
           <option value="ended">Ended</option>
-        </select>
+        </select>)}
+    </>
+  );
+
+  const form = (
+    <form className={sheetKind ? 'filters ws-filters' : 'filters'} action={path} method="get" role="search" onSubmit={e => { e.preventDefault(); setDelay(0); setValues(v => ({ ...v })); }}>
+      <input
+        name="q" value={values.q ?? ''} maxLength={100}
+        onChange={e => set({ q: e.target.value }, SEARCH_DELAY_MS)}
+        placeholder={kind === 'products' ? 'Search crafts, makers…' : 'Search workshops…'}
+        aria-label={kind === 'products' ? 'Search products' : 'Search workshops'}
+      />
+      {sheetKind && (
+        <button ref={filtersButton} type="button" className="filters-toggle" aria-haspopup="dialog" aria-expanded={sheetShown}
+          aria-label={dropdownsInUse > 0 ? `Filters, ${dropdownsInUse} in use` : 'Filters'} onClick={() => setSheetOpen(true)}>
+          <svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M1 3.5h12M1 10.5h12" /><circle cx="4.5" cy="3.5" r="1.6" fill="var(--white)" /><circle cx="9.5" cy="10.5" r="1.6" fill="var(--white)" /></svg>
+          Filters{dropdownsInUse > 0 && <span className="filters-count" aria-hidden="true">{dropdownsInUse}</span>}
+        </button>
       )}
-      <button type="submit">Search</button>
+      {sheetKind
+        ? <FilterSheet open={sheetShown} onClose={closeSheet} restoreFocus={filtersButton}
+            onClear={() => { setDelay(0); setValues(v => ({ q: v.q })); }}
+            doneLabel={n === 0 ? 'No workshops match' : 'Okay'}>{dropdowns}</FilterSheet>
+        : dropdowns}
+      <button type="submit" className="filters-submit">Search</button>
     </form>
   );
 
