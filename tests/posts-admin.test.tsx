@@ -123,7 +123,7 @@ describe('PostsAdmin read', () => {
     const quiet = { key: 'no-posts:u9', name: 'Fresh Maker', total: 0, published: 0, drafts: 0, noPosts: true, email: 'fresh@x.co' };
     render(<PostsAdmin initialProducts={[...db]} initialArtists={[...artistsOf(db), quiet]} role="admin" categories={CATEGORIES} workshops={WORKSHOPS} sellers={SELLERS} me={ME} profile={PROFILE} />);
     const side = screen.getByRole('navigation', { name: 'Artists' });
-    expect(within(side).getByRole('button', { name: /Fresh Maker/ }).textContent).toMatch(/No posts yet/);
+    expect(within(side).getByRole('button', { name: /Fresh Maker/ }).textContent).toMatch(/None yet/);
     expect(within(side).getByRole('button', { name: /Neel Mitti/ }).textContent).not.toMatch(/No posts yet/);
     expect(within(side).getByRole('button', { name: /All artists/ }).textContent).toMatch(/3/); // flagged makers add no posts
     fireEvent.click(within(side).getByRole('button', { name: /Nothing posted yet/ }));

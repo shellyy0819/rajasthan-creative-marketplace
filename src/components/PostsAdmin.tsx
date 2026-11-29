@@ -294,7 +294,7 @@ export function PostsAdmin({
             >
               {a.name}{" "}
               <small>
-                {a.noPosts ? "No posts yet" : a.total}
+                {a.noPosts ? "None yet" : a.total}
                 {a.drafts
                   ? ` · ${a.drafts} ${a.drafts === 1 ? "draft" : "drafts"}`
                   : ""}
