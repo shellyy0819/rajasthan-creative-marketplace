@@ -4574,6 +4574,7 @@ body.modal-open {
   position: relative;
 }
 .ah-avatar {
+  position: relative;
   width: 88px;
   height: 88px;
   border-radius: 50%;
@@ -4585,6 +4586,7 @@ body.modal-open {
   box-shadow: 0 0 0 4px var(--white), 0 0 0 6px var(--orange);
   overflow: hidden;
 }
+.ah-avatar .photo-open:focus-visible { outline-offset: -3px; }
 .ah-logo {
   display: block;
   width: 100%;

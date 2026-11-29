@@ -158,10 +158,13 @@ describe('the level and language tags on phones', () => {
 });
 
 describe('who runs it, the free trial tag and the seats by the price on phones', () => {
-  it('names the role: Instructor for an online class, Host for an in-person workshop', () => {
-    expect(renderToStaticMarkup(<WorkshopCard w={base} />)).toContain('Instructor: ');
+  it('shows who runs it by name and photo, without an Instructor or Host title (the title is commented out), and keeps the seats', () => {
+    const online = renderToStaticMarkup(<WorkshopCard w={base} />);
+    expect(online).toContain('ws-host');
+    expect(online).not.toContain('Instructor:');
     const inPerson = renderToStaticMarkup(<WorkshopCard w={{ ...base, kind: 'workshop', mode: 'in_person', type: 'FREE', seats: 12, booked: 4, venue: 'Studio 9', time: '16:30', date: '2099-12-01', topic: undefined, topicId: null } as never} />);
-    expect(inPerson).toContain('Host: ');
+    expect(inPerson).toContain('ws-host');
+    expect(inPerson).not.toContain('Host:');
     expect(inPerson).toContain('8 seats left');
   });
   it('the free trial tag by the price repeats the one on the photo, for phones only', () => {

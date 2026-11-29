@@ -10,6 +10,7 @@ import { ReserveButton } from './ReserveButton';
 import './WorkshopListings.css';
 import { WorkshopContact } from './WorkshopContact';
 import { WorkshopTitleLink } from './WorkshopTitleLink';
+import { WorkshopHost } from './WorkshopHost';
 import { gaWorkshopType } from '@/lib/ga-events';
 
 /** "Mon, Wed, Fri at 6:00 pm, 60 min": if the line has to wrap, the length ("60 min") moves down as a whole instead of splitting between "60" and "min". */
@@ -19,7 +20,8 @@ function ScheduleLine({ text }: { text: string }) {
   return <>{text.slice(0, i + 1)} <span className="ws-duration">{text.slice(i + 2)}</span></>;
 }
 
-export function WorkshopCard({ w }: { w: Workshop }) {
+/** `hideHost`: the card sits on the host's own page, so the host line (label, photo, name) would only repeat the page heading. */
+export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: boolean }) {
   const { day, month } = formatDay(w.date);
   const isClass = w.kind === 'class' || w.mode === 'online';
   // An ended listing stays in the /workshops list (after the ones still on), marked Ended, with nothing to book or contact.
@@ -51,8 +53,10 @@ export function WorkshopCard({ w }: { w: Workshop }) {
           <span className="ws-eyebrow">{chip}</span>
           <h3><WorkshopTitleLink href={`/workshops/${workshopSlug(w)}`} workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)}>{w.title}</WorkshopTitleLink></h3>
           {isClass
-            ? <p>{w.schedule ? <ScheduleLine text={describeSchedule(w.schedule)} /> : 'Online class'}<br />Instructor: {w.host}</p>
-            : <p>{w.venue} · <time dateTime={`${w.date}T${w.time}+05:30`}>{w.time}</time><br />Host: {w.host}{bookable && <span className="ws-seats-inline">{` · ${left} seats left`}</span>}</p>}
+            ? <p>{w.schedule ? <ScheduleLine text={describeSchedule(w.schedule)} /> : 'Online class'}{!hideHost && <><br /><WorkshopHost label="Instructor" host={w.host} slug={w.hostSlug} logo={w.hostLogo} /></>}</p>
+            : <p>{w.venue} · <time dateTime={`${w.date}T${w.time}+05:30`}>{w.time}</time>{hideHost
+              ? bookable && <><br /><span className="ws-seats-inline">{`${left} seats left`}</span></>
+              : <><br /><WorkshopHost label="Host" host={w.host} slug={w.hostSlug} logo={w.hostLogo} />{bookable && <span className="ws-seats-inline">{` · ${left} seats left`}</span>}</>}</p>}
         </div>
         {(w.level || w.languages.length > 0) && (
           <p className="ws-badges">

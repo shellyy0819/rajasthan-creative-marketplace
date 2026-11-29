@@ -50,7 +50,7 @@ export default async function ArtistPage({ params, searchParams }: Props) {
       {hosted.length > 0 && (
         <section className="section">
           <div className="section-heading"><h2>{`${listingNoun(hosted)[0].toUpperCase()}${listingNoun(hosted).slice(1)} by ${a.name}`}</h2>{hosted.length > 1 && <span className="muted">{hosted.length} on now</span>}</div>
-          <WorkshopList workshops={hosted} />
+          <WorkshopList workshops={hosted} hideHost />
         </section>
       )}
       {rest.length > 0 && (

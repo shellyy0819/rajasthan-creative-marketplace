@@ -4,7 +4,7 @@ import { PhotoViewer } from '../PhotoButton';
 
 /**
  * The seller's photos at the top of a class page: the cover large, the other two smaller (one or two photos degrade gracefully).
- * On phones it is a swipeable strip with dots. Every photo opens the full-size viewer.
+ * On phones it is a swipeable strip with dots, each photo shown whole on a blurred copy of itself (like the product cards). Every photo opens the full-size viewer.
  */
 export function PhotoMosaic({ images, title, chip }: { images: string[]; title: string; chip?: string | null }) {
   const shown = images.slice(0, 3);
@@ -24,6 +24,9 @@ export function PhotoMosaic({ images, title, chip }: { images: string[]; title: 
       <div ref={strip} className={`cd-mosaic cd-mosaic-${n}`} onScroll={onScroll}>
         {shown.map((src, i) => (
           <button key={src + i} type="button" className={`cd-tile${i === 0 ? ' cd-cover' : ''}`} aria-label={i === 0 ? `Open photo 1 of ${n}, the cover` : `Open photo ${i + 1} of ${n}`} onClick={() => setOpen(i)}>
+            {/* A blurred copy fills the frame behind a photo that is shown whole, the same as on the product cards. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="product-photo-bg is-loaded" src={src} alt="" aria-hidden="true" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt={`${title}, photo ${i + 1} of ${n}`} loading={i === 0 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
             {i === 0 && n > 1 && <span className="cd-chip" aria-hidden="true">Cover · view all {n} photos</span>}
