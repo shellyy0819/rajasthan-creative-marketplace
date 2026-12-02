@@ -23,6 +23,8 @@ import { newCodeIpLimiter } from '@/lib/fair-limits';
 import { getTestDb, resetTestDb } from './helpers/testdb';
 
 const A = 'a'.repeat(32), B = 'b'.repeat(32);
+/** Saved quest days older than 60 days are deleted as part of a save, so the fixture day is today, never a fixed date. */
+const TODAY = new Date().toISOString().slice(0, 10);
 const UA = 'Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/130 Safari/537.36';
 let ip = 0;
 const post = (url: string, body: unknown, headers: Record<string, string> = {}) => new Request(`http://x${url}`, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': UA, 'x-forwarded-for': `203.0.113.${(ip = (ip + 1) % 250)}`, ...headers }, body: JSON.stringify(body) });
@@ -160,7 +162,7 @@ describe('every fair call that can make a code: new codes are limited per proxy 
     { name: 'claim', url: '/api/fair/claim', run: CLAIM, ok: 200, body: (code: string) => ({ code, token: A }) },
     { name: 'presence', url: '/api/fair/presence', run: PRESENCE, ok: 200, body: (code: string) => beat(code) },
     { name: 'notes', url: '/api/fair/notes', run: NOTES, ok: 201, body: (code: string) => ({ code, token: A, stall: 'Bandhej Boutique', text: 'Lovely fair', rating: 5, source: 'sample' }) },
-    { name: 'quests', url: '/api/fair/quests', run: QUESTS, ok: 204, body: (code: string) => ({ code, token: A, day: '2026-11-12', quests: [{ id: 'meet3', title: 'Meet 3 makers', target: 3 }], progress: { meet3: ['dhaga'] } }) },
+    { name: 'quests', url: '/api/fair/quests', run: QUESTS, ok: 204, body: (code: string) => ({ code, token: A, day: TODAY, quests: [{ id: 'meet3', title: 'Meet 3 makers', target: 3 }], progress: { meet3: ['dhaga'] } }) },
     { name: 'quest history', url: '/api/fair/quests/history', run: HISTORY, ok: 200, body: (code: string) => ({ code, token: A }) },
   ];
   it.each(calls.map((c, n) => [c.name, c, n] as const))('%s: a new code is refused once the address has made 20, however the earlier entries read', async (_name, c, n) => {
@@ -185,12 +187,12 @@ describe('every fair call that can make a code: new codes are limited per proxy 
 });
 
 describe('quest progress', () => {
-  const day = (o: Record<string, unknown> = {}) => ({ code: 'QST234', token: A, day: '2026-11-12', quests: [{ id: 'meet3', title: 'Meet 3 makers', target: 3 }], progress: { meet3: ['dhaga'] }, ...o });
+  const day = (o: Record<string, unknown> = {}) => ({ code: 'QST234', token: A, day: TODAY, quests: [{ id: 'meet3', title: 'Meet 3 makers', target: 3 }], progress: { meet3: ['dhaga'] }, ...o });
   it('is saved under a code and read back, for its owner only', async () => {
     expect((await QUESTS(post('/api/fair/quests', day()))).status).toBe(204);
     const res = await HISTORY(post('/api/fair/quests/history', { code: 'QST234', token: A }));
     expect(res.status).toBe(200);
-    expect((await res.json()).days).toEqual([expect.objectContaining({ day: '2026-11-12', progress: { meet3: ['dhaga'] } })]);
+    expect((await res.json()).days).toEqual([expect.objectContaining({ day: TODAY, progress: { meet3: ['dhaga'] } })]);
     expect((await HISTORY(post('/api/fair/quests/history', { code: 'QST234', token: B }))).status).toBe(409);
     expect((await QUESTS(post('/api/fair/quests', day({ token: B })))).status).toBe(409);
   });
