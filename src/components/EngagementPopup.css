@@ -1,0 +1,67 @@
+/* The engagement popup. Tokens and sizes from the site type scale only; dark mode follows the tokens. */
+.admin-modal.popup-backdrop { z-index: 62; } /* above the page and the header, below the cookie banner (65) */
+.popup-card {
+  position: relative;
+  width: min(520px, 100%);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--sand-soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+}
+.popup-close {
+  position: absolute;
+  top: 36px;
+  left: 8px;
+  width: 44px;
+  height: 44px; /* a full touch target around the 32px circle */
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.popup-close span {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--white);
+}
+.popup-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 48px 40px;
+  text-align: center;
+}
+.popup-brand { margin: 0; font: 500 18px/1 var(--font-display); letter-spacing: -0.3px; }
+.popup-eyebrow { margin: 30px 0 0; font: 700 9px/1 var(--font-sans); letter-spacing: 2px; text-transform: uppercase; color: var(--green-d); }
+.popup-card h2 { margin: 12px 0 0; max-width: 380px; font: 500 clamp(22px, 2.4vw, 26px)/1.2 var(--font-display); letter-spacing: -0.5px; }
+.popup-lead { margin: 14px 0 0; max-width: 400px; font-size: 14px; line-height: 1.8; color: var(--ink-soft); }
+.popup-cta { width: 100%; min-height: 44px; box-sizing: border-box; margin-top: 10px; }
+.popup-lead + .popup-cta { margin-top: 28px; }
+.popup-dismiss {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  font: 600 12px var(--font-sans);
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .popup-body { padding: 28px 24px 24px; }
+  .popup-eyebrow { display: none; } /* the headline says it on a phone */
+  .popup-card h2 { margin-top: 26px; }
+  .popup-lead { margin-top: 12px; }
+  .popup-lead + .popup-cta { margin-top: 24px; }
+}

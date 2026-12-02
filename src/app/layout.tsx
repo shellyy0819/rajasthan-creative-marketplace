@@ -12,6 +12,7 @@ import { StoreProvider } from '@/components/StoreProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import { QueryProvider } from '@/components/QueryProvider';
 import { Analytics } from '@/components/Analytics';
+import { EngagementPopup } from '@/components/EngagementPopup';
 import { hostConfig } from '@/lib/hosts';
 import { themeInitScript } from '@/lib/init-scripts';
 import { ThemeBanner } from '@/components/theme/ThemeBanner';
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeBanner text={theme.config.banner} />
         <Header fair={fairOpen} />
         <main id="main">{children}</main>
+        <EngagementPopup />
         </StoreProvider>
         </QueryProvider>
         </AuthProvider>

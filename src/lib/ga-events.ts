@@ -1,4 +1,5 @@
 import { gaEvent } from './analytics';
+import { POPUP_AUDIENCE, type PopupId } from './popup';
 
 export type GaContactMethod = 'whatsapp' | 'call' | 'email' | 'instagram' | 'youtube' | 'website' | 'copy';
 const METHOD_EVENT: Partial<Record<GaContactMethod, string>> = {
@@ -115,4 +116,27 @@ export function gaReserve(step: 'open' | 'complete' | 'error', p: { workshopId: 
 /** GA4: the host-a-workshop form: opened, moved on to a later step (`step` counts from 1), submitted (accepted by the server). `path` is class or event. */
 export function gaHostForm(step: 'open' | 'step' | 'submit', p: { path: string; step?: number }): void {
   gaEvent(`host_form_${step}`, { form_path: p.path, ...(p.step !== undefined ? { step_number: p.step } : {}) });
+}
+
+// ---- The engagement popup ---------------------------------------------------------------------------------------------------------------
+// Three events; register popup_id, audience, trigger, cta and method as event-scoped custom dimensions in GA4. No names, emails or ids are sent.
+
+/** What brought the popup up: the second page of a visit, or the timer on the first page. */
+export type PopupTrigger = 'second_page' | 'timer';
+/** How a popup was closed without choosing a button. */
+export type PopupDismissMethod = 'close_button' | 'escape' | 'backdrop' | 'no_thanks';
+
+/** GA4: the popup appeared on screen (once per showing). */
+export function gaPopupView(popupId: PopupId, trigger: PopupTrigger): void {
+  gaEvent('popup_view', { popup_id: popupId, audience: POPUP_AUDIENCE[popupId], trigger });
+}
+
+/** GA4: a button inside the popup was pressed. `cta` is the button's id from the popup copy (see_workshops, host_workshop, open_stall, see_trending, browse_workshops). */
+export function gaPopupCta(popupId: PopupId, cta: string): void {
+  gaEvent('popup_cta_click', { popup_id: popupId, cta });
+}
+
+/** GA4: the popup was closed without a button. */
+export function gaPopupDismiss(popupId: PopupId, method: PopupDismissMethod): void {
+  gaEvent('popup_dismiss', { popup_id: popupId, method });
 }
