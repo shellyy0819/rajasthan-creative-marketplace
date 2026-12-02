@@ -3578,7 +3578,8 @@ button.onboard-stepper-btn {
   color: var(--green);
   font-weight: 700;
 }
-.onboard-verified svg { flex: none; }
+/* The label's own small-text rule (.admin-form label small) wins over the text colour above, so the tick carries the green itself. */
+.onboard-verified svg { flex: none; transform: translateY(1px); color: var(--green); }
 .onboard-mobile {
   display: flex;
   align-items: stretch;
