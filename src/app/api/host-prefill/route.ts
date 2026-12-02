@@ -9,7 +9,7 @@ const tenDigits = (n?: string) => (n ? n.replace(/\D/g, '').slice(-10) : undefin
 export const GET = () => handle(async () => {
   const session = await auth();
   const email = session?.user?.email;
-  if (!email) return json({}, 200, { 'cache-control': 'no-store' });
+  if (!email || session.user?.active === false) return json({}, 200, { 'cache-control': 'no-store' }); // a deactivated person gets nothing, like a visitor
   const out: Record<string, string> = { ...(session.user?.name ? { name: session.user.name } : {}), email };
   if (session.user?.role === 'seller' || session.user?.role === 'admin') {
     const p = await findProfileByEmail(email); // only a real profile: the host name is its display name, never the account name

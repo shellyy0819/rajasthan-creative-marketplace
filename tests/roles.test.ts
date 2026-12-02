@@ -135,6 +135,17 @@ describe('a changed email ends the session', () => {
     // The same person signing in with the new email lands on the same row and keeps the role.
     expect(await jwt({ token: { email: 'new@x.co' } } as never)).toMatchObject({ role: 'seller', gone: false });
   });
+  it('a deactivated account is flagged revoked too, so the browser signs out instead of staying on the "deactivated" page', async () => {
+    const u = await giveRole('off@x.co', 'seller');
+    const jwt = authOptions.callbacks!.jwt!, session = authOptions.callbacks!.session!;
+    const live = await jwt({ token: { email: 'off@x.co' } } as never);
+    expect(((await session({ session: { user: { email: 'off@x.co' } }, token: live } as never)) as { revoked?: boolean }).revoked).toBeUndefined();
+    await (await getTestDb()).update(users).set({ active: false }).where(eq(users.id, u.id));
+    const t = await jwt({ token: { email: 'off@x.co' } } as never);
+    const s = (await session({ session: { user: { email: 'off@x.co' } }, token: t } as never)) as { revoked?: boolean; user?: { active?: boolean } };
+    expect(s.revoked).toBe(true);
+    expect(s.user?.active).toBe(false); // server gates still see a deactivated user and answer 403
+  });
   it('a database error does not end anyone\'s session', async () => {
     setDb({ select() { throw new Error('db down'); } } as never);
     expect(await resolveAccess('s@x.co')).toEqual({ role: 'customer', active: true });
