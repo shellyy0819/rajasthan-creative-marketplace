@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { sellerProfiles, users, workshops } from '../db/schema';
 import { publicLogo } from './public-logo';
@@ -15,7 +15,7 @@ export async function getWorkshopHostPhoto(workshopId: string): Promise<string |
   // Only a class with no link falls back to the account its contact email names (an email the team entered or the host confirmed).
   const rows = await db.select({ id: users.id, logo: sellerProfiles.logoUrl }).from(users)
     .innerJoin(sellerProfiles, eq(sellerProfiles.userId, users.id))
-    .where(w.hostId ? eq(users.id, w.hostId) : sql`lower(${users.email}) = ${w.email!.toLowerCase()}`);
+    .where(and(isNull(users.deletedAt), w.hostId ? eq(users.id, w.hostId) : sql`lower(${users.email}) = ${w.email!.toLowerCase()}`));
   const hit = rows.find(r => r.logo && publicLogo(r.id, r.logo));
   return hit?.logo ?? undefined;
 }

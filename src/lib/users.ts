@@ -68,7 +68,7 @@ export async function getUserImpact(id: string, actorEmail: string): Promise<Use
     liveProducts: count(sql`from products p where p.seller_id = ${id} and p.status = 'APPROVED'`),
     draftProducts: count(sql`from products p where p.seller_id = ${id} and p.status = 'DRAFT'`),
     liveWorkshops: count(sql`from workshops w where w.host_id = ${id} and w.status = 'APPROVED'`),
-    bookingsOnLiveWorkshops: count(sql`from bookings b join workshops w on w.id = b.workshop_id where w.host_id = ${id} and w.status = 'APPROVED'`),
+    bookingsOnLiveWorkshops: count(sql`from bookings b join workshops w on w.id = b.workshop_id where w.host_id = ${id} and w.status = 'APPROVED' and b.user_id <> ${id}`),
     ordersPlaced: count(sql`from orders o where o.user_id = ${id}`),
     bookingsMade: count(sql`from bookings b where b.user_id = ${id}`),
   }).from(users).where(eq(users.id, id));
