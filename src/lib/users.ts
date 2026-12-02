@@ -140,6 +140,34 @@ export async function deleteUser(id: string, actorEmail: string): Promise<void> 
   });
 }
 
+/**
+ * Moves an account to a new login email. The same row keeps its roles, products and seller profile; the old email goes into user_archive,
+ * the Google id is cleared so the person signs in again with the new Google account, and a public email that was the old login email follows.
+ */
+export async function changeUserEmail(id: string, input: unknown, actorEmail: string): Promise<AdminUser> {
+  const raw = pick(obj(input), ['email']);
+  const email = typeof raw.email === 'string' ? raw.email.trim() : '';
+  if (!email || email.length > 254 || !EMAIL_RE.test(email)) throw bad('Enter a valid email address.');
+  const newEmail = normEmail(email);
+  return getDb().transaction(async tx => {
+    await lockAdmins(tx);
+    const me = await ensureUser(tx, actorEmail);
+    const [u] = await tx.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).for('update');
+    if (!u) throw new ApiError(404, 'User not found.');
+    if (id === me.id) throw new ApiError(409, 'You cannot change your own email.');
+    if (roleFor(u.email) === 'admin') throw new ApiError(409, 'This account is a bootstrap admin (ADMIN_EMAILS). Change ADMIN_EMAILS first.');
+    const previousEmail = u.email;
+    if (normEmail(previousEmail) === newEmail) throw bad('The new email is the same as the current one.');
+    if (roleFor(newEmail) === 'admin') throw new ApiError(409, 'That email is a bootstrap admin address (ADMIN_EMAILS).');
+    const [taken] = await tx.select({ id: users.id }).from(users).where(and(sql`lower(trim(${users.email})) = ${newEmail}`, sql`${users.id} <> ${id}`));
+    if (taken) throw new ApiError(409, 'That email already belongs to another account.');
+    await archiveUser(tx, id, 'email_changed', me.id, { previousEmail, newEmail });
+    await tx.update(users).set({ email: newEmail, googleSub: null, updatedAt: new Date() }).where(eq(users.id, id));
+    await tx.update(sellerProfiles).set({ publicEmail: newEmail }).where(and(eq(sellerProfiles.userId, id), sql`lower(trim(${sellerProfiles.publicEmail})) = ${normEmail(previousEmail)}`));
+    return loadUser(tx, id);
+  });
+}
+
 // ---------- seller profiles ----------
 type ProfileRow = typeof sellerProfiles.$inferSelect & { cityName?: string | null };
 const toProfile = (r: ProfileRow): SellerProfile => ({

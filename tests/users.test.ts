@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createUser, deleteUser, getProfileByEmail, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
+import { changeUserEmail, createUser, deleteUser, getProfileByEmail, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
 import { createProduct, createWorkshop } from '@/lib/admin';
 import { createBooking, createOrder } from '@/lib/orders';
 import { resolveRole } from '@/lib/roles';
@@ -336,5 +336,95 @@ describe('archive and deleted users', () => {
     await markDeleted(s.id);
     await expect(getProfileById(s.id)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
     await expect(saveProfile(s.id, { displayName: 'S' })).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+  });
+});
+
+describe('changeUserEmail', () => {
+  const NIL = '00000000-0000-0000-0000-000000000000';
+  const rowOf = async (id: string) => (await (await getTestDb()).select().from(users).where(eq(users.id, id)))[0];
+  const archiveRows = async (id: string) => (await getTestDb()).select().from(userArchive).where(eq(userArchive.userId, id));
+
+  it("changes the email (lower-case, trimmed), keeps roles, products and seller profile, nulls google_sub, and writes an 'email_changed' archive row with previousEmail and newEmail", async () => {
+    const s = await makeSeller('old@x.co', 'S');
+    const db = await getTestDb();
+    await db.update(users).set({ googleSub: 'g-1' }).where(eq(users.id, s.id));
+    const p = await createProduct(base, s.actor);
+    const me = await byEmail(admin.email);
+    const out = await changeUserEmail(s.id, { email: '  New.Addr@X.co ' }, admin.email);
+    expect(out).toMatchObject({ id: s.id, email: 'new.addr@x.co', roles: ['seller'], products: 1, active: true });
+    expect(out).toEqual(await byEmail('new.addr@x.co'));
+    expect(await rowOf(s.id)).toMatchObject({ email: 'new.addr@x.co', googleSub: null });
+    expect(await db.select().from(userRoles).where(eq(userRoles.userId, s.id))).toHaveLength(1);
+    expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, s.id))).toHaveLength(1);
+    expect((await db.select().from(products).where(eq(products.id, p.id)))[0].sellerId).toBe(s.id);
+    const rows = await archiveRows(s.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: s.id, email: 'old@x.co', googleSub: 'g-1', reason: 'email_changed', archivedBy: me.id });
+    expect(rows[0].snapshot).toMatchObject({ user: { id: s.id, email: 'old@x.co' }, previousEmail: 'old@x.co', newEmail: 'new.addr@x.co' });
+  });
+
+  it('refuses an invalid, empty or non-string email (400)', async () => {
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    for (const email of ['', '   ', 'nope', 'a@b', 'a b@c.co', 'x'.repeat(260) + '@x.co', 5, null, undefined])
+      await expect(changeUserEmail(u.id, { email }, admin.email)).rejects.toMatchObject({ status: 400, message: 'Enter a valid email address.' });
+    await expect(changeUserEmail(u.id, null, admin.email)).rejects.toMatchObject({ status: 400 });
+    expect(await archiveRows(u.id)).toHaveLength(0);
+  });
+
+  it('refuses the same email as the current one (ignoring case), and an email another account holds (ignoring case and spaces)', async () => {
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    await createUser({ email: 'taken@x.co' }, admin.email);
+    await expect(changeUserEmail(u.id, { email: ' U@X.co ' }, admin.email)).rejects.toMatchObject({ status: 400, message: 'The new email is the same as the current one.' });
+    await expect(changeUserEmail(u.id, { email: '  TAKEN@x.co ' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'That email already belongs to another account.' });
+    expect(await archiveRows(u.id)).toHaveLength(0);
+    expect((await rowOf(u.id)).email).toBe('u@x.co');
+  });
+
+  it('refuses yourself, a bootstrap admin (current email in ADMIN_EMAILS), a new email in ADMIN_EMAILS, and a deleted or unknown id (404)', async () => {
+    const me = await byEmail(admin.email);
+    await expect(changeUserEmail(me.id, { email: 'me2@x.co' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'You cannot change your own email.' });
+
+    process.env.ADMIN_EMAILS = 'Boot@x.co';
+    const boot = await createUser({ email: 'boot@x.co' }, admin.email);
+    await expect(changeUserEmail(boot.id, { email: 'else@x.co' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'This account is a bootstrap admin (ADMIN_EMAILS). Change ADMIN_EMAILS first.' });
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    await expect(changeUserEmail(u.id, { email: ' BOOT@x.co ' }, admin.email)).rejects.toMatchObject({ status: 409 });
+    await expect(changeUserEmail(u.id, { email: 'new-boot@x.co' }, admin.email)).resolves.toMatchObject({ email: 'new-boot@x.co' });
+    process.env.ADMIN_EMAILS = 'new2@x.co';
+    await expect(changeUserEmail(u.id, { email: 'new2@x.co' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'That email is a bootstrap admin address (ADMIN_EMAILS).' });
+    process.env.ADMIN_EMAILS = '';
+
+    await expect(changeUserEmail(NIL, { email: 'z@x.co' }, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    const gone = await createUser({ email: 'gone@x.co' }, admin.email);
+    await deleteUser(gone.id, admin.email);
+    await expect(changeUserEmail(gone.id, { email: 'z@x.co' }, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+  });
+
+  it("a deleted user's original email is free again: another user can take it", async () => {
+    const gone = await createUser({ email: 'gone@x.co' }, admin.email);
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    await deleteUser(gone.id, admin.email);
+    expect(await changeUserEmail(u.id, { email: 'Gone@x.co' }, admin.email)).toMatchObject({ id: u.id, email: 'gone@x.co' });
+  });
+
+  it("the public email follows the login email only when it equals it; a customer with no roles and a seller with no profile row change without error", async () => {
+    const db = await getTestDb();
+    const same = await makeSeller('same@x.co', 'Same');
+    await db.update(sellerProfiles).set({ publicEmail: 'same@x.co' }).where(eq(sellerProfiles.userId, same.id));
+    await changeUserEmail(same.id, { email: 'same2@x.co' }, admin.email);
+    expect((await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, same.id)))[0].publicEmail).toBe('same2@x.co');
+
+    const diff = await makeSeller('diff@x.co', 'Diff');
+    await db.update(sellerProfiles).set({ publicEmail: 'shop@x.co' }).where(eq(sellerProfiles.userId, diff.id));
+    await changeUserEmail(diff.id, { email: 'diff2@x.co' }, admin.email);
+    expect((await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, diff.id)))[0].publicEmail).toBe('shop@x.co');
+
+    const customer = await createUser({ email: 'cust@x.co' }, admin.email);
+    expect(await changeUserEmail(customer.id, { email: 'cust2@x.co' }, admin.email)).toMatchObject({ roles: [], email: 'cust2@x.co' });
+
+    const noProfile = await createUser({ email: 'np@x.co', roles: ['seller'] }, admin.email);
+    await db.delete(sellerProfiles).where(eq(sellerProfiles.userId, noProfile.id));
+    expect(await changeUserEmail(noProfile.id, { email: 'np2@x.co' }, admin.email)).toMatchObject({ roles: ['seller'], email: 'np2@x.co' });
+    expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, noProfile.id))).toHaveLength(0);
   });
 });
