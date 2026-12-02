@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createUser, deleteUser, getProfileByEmail, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
 import { createProduct, createWorkshop } from '@/lib/admin';
-import { createOrder } from '@/lib/orders';
+import { createBooking, createOrder } from '@/lib/orders';
 import { resolveRole } from '@/lib/roles';
-import { sellerProfiles, userArchive, userRoles, users } from '@/db/schema';
+import { bookings, orders, products, sellerProfiles, userArchive, userRoles, users, workshops } from '@/db/schema';
+import { tombstoneEmail } from '@/db/people';
 import { admin } from './helpers/actors';
 import { getTestDb, giveRole, makeSeller, resetTestDb } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
@@ -82,34 +83,89 @@ describe('updateUser', () => {
   });
 });
 
-describe('deleteUser (admin only; blocked when the user owns anything)', () => {
-  it('deletes a user who owns nothing, with their roles and profile', async () => {
+describe('deleteUser (a soft delete: the account is backed up, hidden and its email freed)', () => {
+  const ws = (hostId: string, status: 'APPROVED' | 'DRAFT') => ({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 5, host: 'H', hostId, description: 'D', status });
+  const rowOf = async (id: string) => (await (await getTestDb()).select().from(users).where(eq(users.id, id)))[0];
+
+  it('soft delete keeps the row: deleted_at set, active false, google_sub null, email is tombstoneEmail(id), roles and seller profile still there; listUsers no longer shows it', async () => {
+    const u = await createUser({ email: 's@x.co', roles: ['seller'] }, admin.email);
+    const db = await getTestDb();
+    await db.update(users).set({ googleSub: 'g-123' }).where(eq(users.id, u.id));
+    await deleteUser(u.id, admin.email);
+    const row = await rowOf(u.id);
+    expect(row.deletedAt).toBeInstanceOf(Date);
+    expect(row).toMatchObject({ active: false, googleSub: null, email: tombstoneEmail(u.id) });
+    expect(tombstoneEmail(u.id)).toBe(`deleted+${u.id}@deleted.invalid`);
+    expect(await db.select().from(userRoles).where(eq(userRoles.userId, u.id))).toHaveLength(1);
+    expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, u.id))).toHaveLength(1);
+    expect((await listUsers()).some(x => x.id === u.id)).toBe(false);
+  });
+
+  it("a 'deleted' archive row holds the ORIGINAL email, the Google id and the snapshot", async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const db = await getTestDb();
+    await db.update(users).set({ googleSub: 'g-123' }).where(eq(users.id, s.id));
+    const me = await byEmail(admin.email);
+    await deleteUser(s.id, admin.email);
+    const rows = await db.select().from(userArchive).where(eq(userArchive.userId, s.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: s.id, email: 's@x.co', googleSub: 'g-123', reason: 'deleted', archivedBy: me.id });
+    const snap = rows[0].snapshot as Record<string, any>;
+    expect(snap.user).toMatchObject({ id: s.id, email: 's@x.co', googleSub: 'g-123', active: true, deletedAt: null });
+    expect(snap.roles).toHaveLength(1);
+    expect(snap.sellerProfile).toMatchObject({ userId: s.id, displayName: 'S' });
+  });
+
+  it('works for a seller who owns products, workshops, orders and bookings; APPROVED products and workshops become ARCHIVED, DRAFT ones stay DRAFT, orders and bookings are untouched', async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const db = await getTestDb();
+    const live = await createProduct(base, s.actor);
+    const draft = await createProduct(base, s.actor);
+    await db.update(products).set({ status: 'APPROVED' }).where(eq(products.id, live.id));
+    const wLive = await createWorkshop(ws(s.id, 'APPROVED'));
+    const wDraft = await createWorkshop(ws(s.id, 'DRAFT'));
+    await createOrder({ items: [{ productId: live.id, quantity: 1 }] }, 's@x.co');
+    await createBooking({ workshopId: wLive.id }, 's@x.co');
+    await deleteUser(s.id, admin.email);
+    const status = async (t: typeof products | typeof workshops, id: string) => (await db.select({ status: t.status }).from(t).where(eq(t.id, id)))[0].status;
+    expect(await status(products, live.id)).toBe('ARCHIVED');
+    expect(await status(products, draft.id)).toBe('DRAFT');
+    expect(await status(workshops, wLive.id)).toBe('ARCHIVED');
+    expect(await status(workshops, wDraft.id)).toBe('DRAFT');
+    expect(await db.select().from(orders).where(eq(orders.userId, s.id))).toHaveLength(1);
+    expect(await db.select().from(bookings).where(eq(bookings.userId, s.id))).toHaveLength(1);
+    // the backup was taken before the statuses changed
+    const [arch] = await db.select().from(userArchive).where(eq(userArchive.userId, s.id));
+    const snap = arch.snapshot as Record<string, any>;
+    expect(snap.products).toEqual(expect.arrayContaining([{ id: live.id, status: 'APPROVED' }, { id: draft.id, status: 'DRAFT' }]));
+    expect(snap.workshops).toEqual(expect.arrayContaining([{ id: wLive.id, status: 'APPROVED' }]));
+  });
+
+  it("refuses yourself, a bootstrap admin, the last active admin; an unknown or already deleted id is 404; with a second admin the first can be deleted", async () => {
+    const me = await byEmail(admin.email);
+    await expect(deleteUser(me.id, admin.email)).rejects.toMatchObject({ status: 409, message: 'You cannot delete yourself.' });
+    await expect(deleteUser('00000000-0000-0000-0000-000000000000', admin.email)).rejects.toMatchObject({ status: 404 });
+
+    process.env.ADMIN_EMAILS = 'env@x.co';
+    const env = await createUser({ email: 'env@x.co' }, admin.email);
+    await expect(deleteUser(env.id, admin.email)).rejects.toMatchObject({ status: 409, message: 'Bootstrap admins (ADMIN_EMAILS) cannot be deleted.' });
+    process.env.ADMIN_EMAILS = '';
+
+    const other = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
+    await updateUser(other.id, { active: false }, admin.email);
+    await expect(deleteUser(me.id, other.email)).rejects.toMatchObject({ status: 409, message: 'At least one active admin is required.' });
+    await updateUser(other.id, { active: true }, admin.email);
+
+    await deleteUser(me.id, other.email); // `other` is a second active admin
+    await expect(deleteUser(me.id, other.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+  });
+
+  it('the same email can create a new user right after a delete (createUser succeeds, new id)', async () => {
     const u = await createUser({ email: 's@x.co', roles: ['seller'] }, admin.email);
     await deleteUser(u.id, admin.email);
-    expect(await listUsers().then(l => l.some(x => x.id === u.id))).toBe(false);
-    expect(await (await getTestDb()).select().from(userRoles).where(eq(userRoles.userId, u.id))).toHaveLength(0);
-    expect(await (await getTestDb()).select().from(sellerProfiles).where(eq(sellerProfiles.userId, u.id))).toHaveLength(0);
-  });
-  it('409 with a "deactivate instead" message when the user has products, workshops, orders or bookings', async () => {
-    const s = await makeSeller('s@x.co', 'S');
-    await createProduct(base, s.actor);
-    await expect(deleteUser(s.id, admin.email)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('Deactivate them instead') });
-    const host = await createUser({ email: 'host@x.co', roles: ['seller'] }, admin.email);
-    const w = await createWorkshop({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 5, host: 'H', hostId: host.id, description: 'D' });
-    expect(w.hostId).toBe(host.id);
-    await expect(deleteUser(host.id, admin.email)).rejects.toMatchObject({ status: 409 });
-    const buyer = await createUser({ email: 'buyer@x.co' }, admin.email);
-    await createOrder({ items: [{ productId: 'p1', quantity: 1 }] }, 'buyer@x.co');
-    await expect(deleteUser(buyer.id, admin.email)).rejects.toMatchObject({ status: 409 });
-    expect((await byEmail('buyer@x.co')).orders).toBe(1);
-  });
-  it('cannot delete yourself, unknown ids are 404, and the last admin cannot be deleted', async () => {
-    const me = await byEmail(admin.email);
-    await expect(deleteUser(me.id, admin.email)).rejects.toMatchObject({ status: 409 });
-    await expect(deleteUser('00000000-0000-0000-0000-000000000000', admin.email)).rejects.toMatchObject({ status: 404 });
-    const other = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
-    await updateUser(me.id, { roles: ['seller'] }, other.email).catch(() => undefined);
-    await expect(deleteUser(other.id, me.email)).rejects.toMatchObject({ status: 409 });
+    const again = await createUser({ email: 's@x.co', roles: ['seller'] }, admin.email);
+    expect(again.id).not.toBe(u.id);
+    expect(again.email).toBe('s@x.co');
   });
 });
 
@@ -153,7 +209,7 @@ describe('bootstrap (ADMIN_EMAILS) admins are protected', () => {
     await expect(updateUser(boot.id, { roles: ['seller'] }, admin.email)).rejects.toMatchObject({ status: 409 });
     await expect(updateUser(boot.id, { roles: [] }, admin.email)).rejects.toMatchObject({ status: 409 });
     expect((await updateUser(boot.id, { roles: ['admin', 'seller'] }, admin.email)).roles).toEqual(['admin', 'seller']);
-    await expect(deleteUser(boot.id, admin.email)).resolves.toBeUndefined(); // owns nothing: deleting the row is harmless, they re-create at sign-in
+    await expect(deleteUser(boot.id, admin.email)).rejects.toMatchObject({ status: 409, message: 'Bootstrap admins (ADMIN_EMAILS) cannot be deleted.' });
   });
 });
 

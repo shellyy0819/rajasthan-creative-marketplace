@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb, type Q, type Tx } from '../db/client';
-import { ROLE_ID, ensureSellerProfile, ensureUser, normEmail, type StoredRole } from '../db/people';
+import { ROLE_ID, ensureSellerProfile, ensureUser, normEmail, tombstoneEmail, type StoredRole } from '../db/people';
 import { cities, products, sellerProfiles, userArchive, userRoles, users, workshops } from '../db/schema';
 import { roleFor } from './authz';
 import { canonicalCategory } from './categories';
@@ -120,17 +120,23 @@ export async function updateUser(id: string, input: unknown, actorEmail: string)
   });
 }
 
-/** Only users who own nothing can be deleted; otherwise the admin deactivates them. */
+/**
+ * A soft delete: the account is backed up in user_archive, then kept as a row with deleted_at set, signed out (active false, no Google id)
+ * and its email swapped for a placeholder, so the real address is free again. Their live products and workshops are hidden (ARCHIVED);
+ * drafts, orders and bookings stay as they are.
+ */
 export async function deleteUser(id: string, actorEmail: string): Promise<void> {
   await getDb().transaction(async tx => {
     await lockAdmins(tx);
     const me = await ensureUser(tx, actorEmail);
     if (id === me.id) throw new ApiError(409, 'You cannot delete yourself.');
     const u = await loadUser(tx, id);
-    if (u.products + u.workshops + u.orders + u.bookings > 0)
-      throw new ApiError(409, 'This user has products, workshops, orders or bookings. Deactivate them instead.');
+    if (roleFor(u.email) === 'admin') throw new ApiError(409, 'Bootstrap admins (ADMIN_EMAILS) cannot be deleted.');
     if (u.roles.includes('admin') && (await adminsExcluding(tx, id)) === 0) throw LAST_ADMIN();
-    await tx.delete(users).where(eq(users.id, id));
+    await archiveUser(tx, id, 'deleted', me.id);
+    await tx.update(users).set({ deletedAt: new Date(), active: false, googleSub: null, email: tombstoneEmail(id), updatedAt: new Date() }).where(eq(users.id, id));
+    await tx.update(products).set({ status: 'ARCHIVED', updatedAt: new Date() }).where(and(eq(products.sellerId, id), eq(products.status, 'APPROVED')));
+    await tx.update(workshops).set({ status: 'ARCHIVED', updatedAt: new Date() }).where(and(eq(workshops.hostId, id), eq(workshops.status, 'APPROVED')));
   });
 }
 
