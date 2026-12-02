@@ -11,7 +11,7 @@ import {
   type FieldResult,
 } from './onboarding-validate';
 import { isOwnLogoUrl, storageConfig } from './storage';
-import type { AdminUser, ContactMethod, SellerProfile } from './types';
+import type { AdminUser, ContactMethod, SellerProfile, UserImpact } from './types';
 import { EMAIL_RE, bad, obj, optionalEmail, optionalPhone, optionalText, pick, text } from './validate';
 
 const ASSIGNABLE: readonly StoredRole[] = ['seller', 'admin'];
@@ -46,13 +46,39 @@ function parseRoles(v: unknown): StoredRole[] {
 }
 
 /** Active admins after an operation: DB admin rows plus the ADMIN_EMAILS bootstrap admins (who can never be locked out). */
-async function adminsExcluding(tx: Tx, userId: string): Promise<number> {
+async function adminsExcluding(tx: Q, userId: string): Promise<number> {
   const rows = await tx.select({ id: users.id, email: users.email }).from(users)
     .innerJoin(userRoles, and(eq(userRoles.userId, users.id), eq(userRoles.roleId, ROLE_ID.admin)))
     .where(and(eq(users.active, true), isNull(users.deletedAt)));
   const emails = new Set(rows.filter(r => r.id !== userId).map(r => normEmail(r.email)));
   for (const e of (process.env.ADMIN_EMAILS ?? '').split(',').map(normEmail).filter(Boolean)) emails.add(e);
   return emails.size;
+}
+
+/**
+ * What deactivating or deleting this person would touch, for the confirmation dialog. liveProducts and liveWorkshops are the APPROVED ones,
+ * exactly what deleteUser archives; bookingsOnLiveWorkshops are the bookings other people hold on those workshops.
+ * protectedReason says why the action would be refused: yourself, then a bootstrap admin, then the last active admin.
+ */
+export async function getUserImpact(id: string, actorEmail: string): Promise<UserImpact> {
+  const db = getDb();
+  const u = await loadUser(db, id);
+  const count = (from: ReturnType<typeof sql>) => sql<number>`(select count(*) ${from})`.mapWith(Number);
+  const [n] = await db.select({
+    liveProducts: count(sql`from products p where p.seller_id = ${id} and p.status = 'APPROVED'`),
+    draftProducts: count(sql`from products p where p.seller_id = ${id} and p.status = 'DRAFT'`),
+    liveWorkshops: count(sql`from workshops w where w.host_id = ${id} and w.status = 'APPROVED'`),
+    bookingsOnLiveWorkshops: count(sql`from bookings b join workshops w on w.id = b.workshop_id where w.host_id = ${id} and w.status = 'APPROVED'`),
+    ordersPlaced: count(sql`from orders o where o.user_id = ${id}`),
+    bookingsMade: count(sql`from bookings b where b.user_id = ${id}`),
+  }).from(users).where(eq(users.id, id));
+  const me = normEmail(actorEmail);
+  const protectedReason: UserImpact['protectedReason'] =
+    normEmail(u.email) === me ? 'yourself'
+    : roleFor(u.email) === 'admin' ? 'bootstrap admin'
+    : u.roles.includes('admin') && (await adminsExcluding(db, id)) === 0 ? 'last active admin'
+    : undefined;
+  return { email: u.email, roles: u.roles, ...n, ...(protectedReason ? { protectedReason } : {}) };
 }
 
 type ArchiveReason = 'deactivated' | 'deleted' | 'email_changed';

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { changeUserEmail, createUser, deleteUser, getProfileByEmail, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
+import { changeUserEmail, createUser, deleteUser, getProfileByEmail, getUserImpact, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
 import { createProduct, createWorkshop } from '@/lib/admin';
 import { createBooking, createOrder } from '@/lib/orders';
 import { resolveRole } from '@/lib/roles';
@@ -426,5 +426,96 @@ describe('changeUserEmail', () => {
     await db.delete(sellerProfiles).where(eq(sellerProfiles.userId, noProfile.id));
     expect(await changeUserEmail(noProfile.id, { email: 'np2@x.co' }, admin.email)).toMatchObject({ roles: ['seller'], email: 'np2@x.co' });
     expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, noProfile.id))).toHaveLength(0);
+  });
+});
+
+describe('impact summary: getUserImpact (what a deactivate or delete would change)', () => {
+  const NIL = '00000000-0000-0000-0000-000000000000';
+  const ws = (hostId: string, status: 'APPROVED' | 'DRAFT') => ({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 50, host: 'H', hostId, description: 'D', status });
+  const setStatus = async (t: typeof products | typeof workshops, id: string, status: string) => { await (await getTestDb()).update(t).set({ status }).where(eq(t.id, id)); };
+
+  it('counts live and draft products and live workshops separately; archived ones count nowhere', async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const live1 = await createProduct(base, s.actor);
+    const live2 = await createProduct(base, s.actor);
+    const draft = await createProduct(base, s.actor);
+    const archived = await createProduct(base, s.actor);
+    await setStatus(products, live1.id, 'APPROVED'); await setStatus(products, live2.id, 'APPROVED');
+    await setStatus(products, draft.id, 'DRAFT'); await setStatus(products, archived.id, 'ARCHIVED');
+    const wLive = await createWorkshop(ws(s.id, 'APPROVED'));
+    await createWorkshop(ws(s.id, 'DRAFT'));
+    const wOld = await createWorkshop(ws(s.id, 'APPROVED'));
+    await setStatus(workshops, wOld.id, 'ARCHIVED');
+    const out = await getUserImpact(s.id, admin.email);
+    expect(out).toMatchObject({ email: 's@x.co', roles: ['seller'], liveProducts: 2, draftProducts: 1, liveWorkshops: 1, ordersPlaced: 0, bookingsMade: 0, bookingsOnLiveWorkshops: 0 });
+    expect(out.protectedReason).toBeUndefined();
+    expect(wLive.id).toBeTruthy();
+  });
+
+  it("bookingsOnLiveWorkshops counts bookings on the person's APPROVED workshops only (not on DRAFT or ARCHIVED ones)", async () => {
+    const host = await makeSeller('host@x.co', 'H');
+    const wLive = await createWorkshop(ws(host.id, 'APPROVED'));
+    const wDraft = await createWorkshop(ws(host.id, 'DRAFT'));
+    const wArch = await createWorkshop(ws(host.id, 'APPROVED'));
+    const other = await makeSeller('other@x.co', 'O');
+    const wOther = await createWorkshop(ws(other.id, 'APPROVED'));
+    await createBooking({ workshopId: wLive.id }, 'a@x.co');
+    await createBooking({ workshopId: wLive.id }, 'b@x.co');
+    await createBooking({ workshopId: wArch.id }, 'a@x.co');
+    await createBooking({ workshopId: wOther.id }, 'a@x.co');
+    await setStatus(workshops, wArch.id, 'ARCHIVED');
+    await setStatus(workshops, wDraft.id, 'DRAFT');
+    const db = await getTestDb();
+    await db.insert(bookings).values({ id: 'bk-draft', userId: host.id, workshopId: wDraft.id, title: 'T', attendeeName: 'A', email: 'a@x.co', quantity: 1, totalPaise: 0, status: 'CONFIRMED', note: '' });
+    const out = await getUserImpact(host.id, admin.email);
+    expect(out).toMatchObject({ liveWorkshops: 1, bookingsOnLiveWorkshops: 2, bookingsMade: 1 });
+  });
+
+  it("ordersPlaced and bookingsMade count the person's own rows", async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const p = await createProduct({ ...base, stock: 10 }, s.actor);
+    await setStatus(products, p.id, 'APPROVED');
+    const w = await createWorkshop(ws(s.id, 'APPROVED'));
+    await createOrder({ items: [{ productId: p.id, quantity: 1 }] }, 'buyer@x.co');
+    await createOrder({ items: [{ productId: p.id, quantity: 1 }] }, 'buyer@x.co');
+    await createOrder({ items: [{ productId: p.id, quantity: 1 }] }, 'x@x.co');
+    await createBooking({ workshopId: w.id }, 'buyer@x.co');
+    await createBooking({ workshopId: w.id }, 'x@x.co');
+    const buyer = await byEmail('buyer@x.co');
+    expect(await getUserImpact(buyer.id, admin.email)).toMatchObject({ email: 'buyer@x.co', roles: [], ordersPlaced: 2, bookingsMade: 1, liveProducts: 0, liveWorkshops: 0, bookingsOnLiveWorkshops: 0 });
+  });
+
+  it("roles lists the stored seller and admin roles, sorted", async () => {
+    const u = await createUser({ email: 'both@x.co', roles: ['seller', 'admin'] }, admin.email);
+    expect((await getUserImpact(u.id, admin.email)).roles).toEqual(['admin', 'seller']);
+  });
+
+  it("protectedReason is 'yourself' for the actor, 'bootstrap admin' for an ADMIN_EMAILS address, 'last active admin' for the only active admin, and undefined otherwise (a second admin removes the last-admin reason)", async () => {
+    const me = await byEmail(admin.email);
+    const plain = await createUser({ email: 'plain@x.co' }, admin.email);
+    expect((await getUserImpact(plain.id, admin.email)).protectedReason).toBeUndefined();
+    // the only active admin, seen by someone else
+    expect((await getUserImpact(me.id, 'someone@x.co')).protectedReason).toBe('last active admin');
+    // the actor outranks every other reason
+    expect((await getUserImpact(me.id, admin.email)).protectedReason).toBe('yourself');
+    // a second admin removes the last-admin reason
+    const second = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
+    expect((await getUserImpact(me.id, 'someone@x.co')).protectedReason).toBeUndefined();
+    expect((await getUserImpact(second.id, admin.email)).protectedReason).toBeUndefined();
+    // bootstrap admin outranks last active admin; with ADMIN_EMAILS set, the DB admin rows still count
+    process.env.ADMIN_EMAILS = 'second@x.co';
+    expect((await getUserImpact(second.id, admin.email)).protectedReason).toBe('bootstrap admin');
+    expect((await getUserImpact(second.id, 'second@x.co')).protectedReason).toBe('yourself');
+    // a deactivated second admin no longer counts
+    process.env.ADMIN_EMAILS = '';
+    await updateUser(second.id, { active: false }, admin.email);
+    expect((await getUserImpact(me.id, 'someone@x.co')).protectedReason).toBe('last active admin');
+  });
+
+  it('a deleted or unknown id answers 404', async () => {
+    const gone = await createUser({ email: 'gone@x.co' }, admin.email);
+    await deleteUser(gone.id, admin.email);
+    await expect(getUserImpact(gone.id, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    await expect(getUserImpact(NIL, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
   });
 });

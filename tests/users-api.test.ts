@@ -7,6 +7,7 @@ vi.mock('@/auth', () => ({ auth: authMock }));
 import { GET as listUsersRoute, POST as postUser } from '@/app/api/admin/users/route';
 import { PATCH as patchUser, DELETE as deleteUserRoute } from '@/app/api/admin/users/[id]/route';
 import { POST as postEmail } from '@/app/api/admin/users/[id]/email/route';
+import { GET as getImpact } from '@/app/api/admin/users/[id]/impact/route';
 import { GET as getAdminProfile, PUT as putUserProfile } from '@/app/api/admin/users/[id]/profile/route';
 import { GET as getProfile, PUT as putProfile } from '@/app/api/profile/route';
 import { POST as postProduct } from '@/app/api/products/route';
@@ -111,6 +112,24 @@ describe('POST /api/admin/users/[id]/email (admin only)', () => {
     expect((await postEmail(req('POST', { email: 'me2@x.co' }), idCtx(rootId))).status).toBe(409);
     expect((await postEmail(req('POST', { email: 'z@x.co' }), idCtx('not-a-uuid'))).status).toBe(404);
     expect((await postEmail(req('POST', { email: 'z@x.co' }), idCtx('00000000-0000-0000-0000-000000000000'))).status).toBe(404);
+  });
+});
+
+describe('GET /api/admin/users/[id]/impact (admin only)', () => {
+  it('401 anonymous; 403 customer and seller', async () => {
+    expect((await getImpact(req('GET'), idCtx(A.id))).status).toBe(401);
+    for (const who of [asCustomer, () => asSeller()]) { who(); expect((await getImpact(req('GET'), idCtx(A.id))).status).toBe(403); }
+  });
+  it('an admin gets the impact summary (200); the actor is protected as yourself; bad, unknown and deleted ids are 404', async () => {
+    asAdmin();
+    const ok = await getImpact(req('GET'), idCtx(A.id));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ email: 'alpha@x.co', roles: ['seller'], liveProducts: 0, draftProducts: 0, liveWorkshops: 0, bookingsOnLiveWorkshops: 0, ordersPlaced: 0, bookingsMade: 0 });
+    expect(await (await getImpact(req('GET'), idCtx(rootId))).json()).toMatchObject({ email: 'root@x.co', protectedReason: 'yourself' });
+    expect((await getImpact(req('GET'), idCtx('not-a-uuid'))).status).toBe(404);
+    expect((await getImpact(req('GET'), idCtx('00000000-0000-0000-0000-000000000000'))).status).toBe(404);
+    await deleteUserRoute(req('DELETE'), idCtx(A.id));
+    expect((await getImpact(req('GET'), idCtx(A.id))).status).toBe(404);
   });
 });
 
