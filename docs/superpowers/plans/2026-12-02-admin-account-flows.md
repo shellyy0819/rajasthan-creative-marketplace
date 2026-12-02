@@ -33,6 +33,7 @@
 6. Typing the email to confirm a delete ignores case and surrounding spaces, and the button stays disabled until it matches (Task 7).
 7. Impact counts match exactly what the action changes: a draft product or workshop is not counted as live, and a deleted host's bookings are counted only for their live workshops (Task 5).
 8. A refused action (yourself, bootstrap admin, last active admin) shows why in the dialog and offers no confirm button (Task 7).
+9. An old session cookie must never sign in as whoever later takes the freed email, after a delete or an email change (Task 4b).
 
 ---
 
@@ -113,6 +114,26 @@
 - [ ] **Step 3: Implement** with the same `EMAIL_RE`, 254-char limit and `normEmail` the `createUser` function uses; run inside `lockAdmins` and one transaction; row selected `for('update')` with `deleted_at is null`; archive first with `extra = { previousEmail, newEmail }`.
 - [ ] **Step 4: Run** `npx vitest run tests/users.test.ts tests/users-api.test.ts`; expect PASS.
 - [ ] **Step 5: Commit** "Users: an admin can change a person's email; they keep roles and products and are signed out".
+
+### Task 4b: Bind sessions to the account id
+
+**Files:**
+- Modify: `src/lib/roles.ts` (`Access`, `resolveAccess`), `src/auth.ts` (`jwt` callback), `src/types-next-auth.d.ts` (JWT type)
+- Test: `tests/roles.test.ts`
+
+**Interfaces:**
+- Consumes: Task 3 (a deleted row holds the placeholder email) and Task 4 (an email change keeps the same row id).
+- Produces: `Access` gains `id?: string` (the id of the user row found by email; absent when no row). `resolveAccess(email: string): Promise<Access>` keeps its signature. The JWT gains `uid?: string`. In the `jwt` callback: when the token has no `uid` and `access.id` exists, set `token.uid = access.id` (first sign-in, and old sessions adopting an id); when the token has a `uid` and `access.id` exists and they differ, treat the session as gone (`token.gone = true`).
+
+- [ ] **Step 1: Write the failing tests** in `tests/roles.test.ts`:
+  - `a session records the user id the first time it is read: jwt({ token: { email } }) sets token.uid to the row's id`.
+  - `a session whose email now belongs to a DIFFERENT account is gone: delete the person, let someone else sign up with the same email (upsertUserOnSignIn), then jwt with the old token ({ email, uid: oldId }) gives gone: true, while a token for the new account is fine`.
+  - `an email change ends the old session: after changeUserEmail the old token (old email, same uid) is gone, and a token with the new email and the same uid is fine`.
+  - `an old session with no uid keeps working by email and adopts the id` and `a database error does not end a session` (existing behaviour kept).
+- [ ] **Step 2: Run** `npx vitest run tests/roles.test.ts -t "user id|DIFFERENT|email change ends"`; expect FAIL.
+- [ ] **Step 3: Implement** in `resolveAccess` returning the found row's id in `Access.id` (it already selects by email), and the `uid` logic in the `jwt` callback as stated above; add `uid?: string` to the JWT type.
+- [ ] **Step 4: Run** `npx vitest run tests/roles.test.ts tests/auth-config.test.ts tests/session-guard.test.tsx tests/authz.test.ts`; expect PASS. Run `npx tsc --noEmit`; expect no output.
+- [ ] **Step 5: Commit** "Sessions: a session is tied to the account id as well as the email, so a freed address cannot be reached with an old cookie".
 
 ### Task 5: Impact summary
 
