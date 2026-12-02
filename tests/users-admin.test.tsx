@@ -104,9 +104,11 @@ describe('UsersAdmin', () => {
     expect((within(me).getByRole('button', { name: /Delete root@x.co/ }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(me).getByRole('checkbox', { name: 'admin role for root@x.co' }) as HTMLInputElement).disabled).toBe(true);
   });
-  it('a user who owns data has a delete button with a "deactivate instead" hint', () => {
+  it('the intro states the real difference between deactivate and delete, and nothing steers an owner away from Delete', () => {
     mount();
-    expect(within(row('seller@x.co')).getByRole('button', { name: /Delete seller@x.co/ }).getAttribute('title')).toMatch(/deactivate instead/i);
+    expect(screen.getByText(/Deactivate is reversible and keeps their products and workshops visible; Delete hides them and frees the email\. Both dialogs show what changes first\./)).toBeTruthy();
+    expect(within(row('seller@x.co')).getByRole('button', { name: /Delete seller@x.co/ }).getAttribute('title')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/instead of deleting|deactivate instead/i);
   });
   it('the Profile button loads the seller profile and saves through the admin endpoint', async () => {
     mount();

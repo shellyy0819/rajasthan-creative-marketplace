@@ -92,7 +92,7 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
     <section className="admin-posts">
       <div className="page-head">
         <h1>Users</h1>
-        <p>Give people the seller or admin role. Sellers manage their own products; only admins publish. Deactivate a user instead of deleting when they own products, workshops, orders or bookings.</p>
+        <p>Give people the seller or admin role. Sellers manage their own products; only admins publish. Deactivate is reversible and keeps their products and workshops visible; Delete hides them and frees the email. Both dialogs show what changes first.</p>
       </div>
       <Toast toast={toast} onClose={closeToast} />
       <PageLoader show={!!pageBusy} label={pageBusy} />
@@ -120,7 +120,6 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
           </form>
           {users.length === 0 ? <div className="empty">No users yet.</div> : users.map(u => {
             const me = u.email.toLowerCase() === currentEmail.toLowerCase();
-            const owns = u.products + u.workshops + u.orders + u.bookings > 0;
             return (
               <article key={u.id} className="admin-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }} data-testid="user-row">
                 <div className="admin-row-main">
@@ -154,7 +153,7 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
                     onClick={() => void openDialog(u.active ? 'deactivate' : 'activate', u)}>
                     {u.active ? 'Deactivate' : 'Activate'}
                   </button>
-                  <button type="button" className="button danger-outline" aria-label={`Delete ${u.email}`} disabled={!!busy || me} title={owns ? 'Owns products, workshops, orders or bookings: deactivate instead' : undefined} onClick={() => void openDialog('delete', u)}>Delete</button>
+                  <button type="button" className="button danger-outline" aria-label={`Delete ${u.email}`} disabled={!!busy || me} onClick={() => void openDialog('delete', u)}>Delete</button>
                 </div>
               </article>
             );
