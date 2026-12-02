@@ -6,7 +6,7 @@ vi.mock('@/auth', () => ({ auth: authMock }));
 
 import { GET as listUsersRoute, POST as postUser } from '@/app/api/admin/users/route';
 import { PATCH as patchUser, DELETE as deleteUserRoute } from '@/app/api/admin/users/[id]/route';
-import { PUT as putUserProfile } from '@/app/api/admin/users/[id]/profile/route';
+import { GET as getAdminProfile, PUT as putUserProfile } from '@/app/api/admin/users/[id]/profile/route';
 import { GET as getProfile, PUT as putProfile } from '@/app/api/profile/route';
 import { POST as postProduct } from '@/app/api/products/route';
 import { PATCH as patchProduct, DELETE as deleteProductRoute } from '@/app/api/products/[id]/route';
@@ -20,7 +20,7 @@ import { GET as publicProducts } from '@/app/api/products/route';
 import { POST as postOrder } from '@/app/api/orders/route';
 import { createProduct } from '@/lib/admin';
 import { admin } from './helpers/actors';
-import { giveRole, makeSeller, resetTestDb, snapshot } from './helpers/testdb';
+import { getTestDb, giveRole, makeSeller, resetTestDb, snapshot } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
 
 const as = (email: string | null, role: string, extra: Record<string, unknown> = {}) =>
@@ -117,6 +117,14 @@ describe('profile routes', () => {
     expect((await getProfileByEmail('beta@x.co')).displayName).toBe('Set By Admin');
     expect((await getProfileByEmail('alpha@x.co')).displayName).toBe('Mine');
     expect((await putUserProfile(req('PUT', { displayName: 'X' }), idCtx('nope'))).status).toBe(404);
+  });
+  it('the admin profile route answers 404 for a deleted user', async () => {
+    const { users } = await import('@/db/schema');
+    const { eq } = await import('drizzle-orm');
+    await (await getTestDb()).update(users).set({ deletedAt: new Date() }).where(eq(users.id, A.id));
+    asAdmin();
+    expect((await getAdminProfile(req('GET'), idCtx(A.id))).status).toBe(404);
+    expect((await putUserProfile(req('PUT', { displayName: 'X' }), idCtx(A.id))).status).toBe(404);
   });
 });
 

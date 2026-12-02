@@ -1,7 +1,7 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb, type Q, type Tx } from '../db/client';
 import { ROLE_ID, ensureSellerProfile, ensureUser, normEmail, type StoredRole } from '../db/people';
-import { cities, sellerProfiles, userRoles, users } from '../db/schema';
+import { cities, products, sellerProfiles, userArchive, userRoles, users, workshops } from '../db/schema';
 import { roleFor } from './authz';
 import { canonicalCategory } from './categories';
 import { resolveCityInput } from './cities';
@@ -31,11 +31,11 @@ const toAdminUser = (r: { id: string; email: string; name: string; active: boole
   ({ ...r, roles: r.roles as AdminUser['roles'], createdAt: r.createdAt.toISOString() });
 
 export async function listUsers(): Promise<AdminUser[]> {
-  const rows = await getDb().select(cols).from(users).orderBy(sql`lower(${users.email})`);
+  const rows = await getDb().select(cols).from(users).where(isNull(users.deletedAt)).orderBy(sql`lower(${users.email})`);
   return rows.map(toAdminUser);
 }
 async function loadUser(tx: Tx | ReturnType<typeof getDb>, id: string): Promise<AdminUser> {
-  const [row] = await tx.select(cols).from(users).where(eq(users.id, id));
+  const [row] = await tx.select(cols).from(users).where(and(eq(users.id, id), isNull(users.deletedAt)));
   if (!row) throw new ApiError(404, 'User not found.');
   return toAdminUser(row);
 }
@@ -49,10 +49,25 @@ function parseRoles(v: unknown): StoredRole[] {
 async function adminsExcluding(tx: Tx, userId: string): Promise<number> {
   const rows = await tx.select({ id: users.id, email: users.email }).from(users)
     .innerJoin(userRoles, and(eq(userRoles.userId, users.id), eq(userRoles.roleId, ROLE_ID.admin)))
-    .where(eq(users.active, true));
+    .where(and(eq(users.active, true), isNull(users.deletedAt)));
   const emails = new Set(rows.filter(r => r.id !== userId).map(r => normEmail(r.email)));
   for (const e of (process.env.ADMIN_EMAILS ?? '').split(',').map(normEmail).filter(Boolean)) emails.add(e);
   return emails.size;
+}
+
+type ArchiveReason = 'deactivated' | 'deleted' | 'email_changed';
+/** Backs the account up in user_archive before an admin changes it: the user row, roles, seller profile, and the ids and statuses of their products and workshops. */
+async function archiveUser(tx: Tx, id: string, reason: ArchiveReason, archivedBy: string, extra: Record<string, unknown> = {}): Promise<void> {
+  const [user] = await tx.select().from(users).where(eq(users.id, id));
+  if (!user) throw new ApiError(404, 'User not found.');
+  const roles = await tx.select().from(userRoles).where(eq(userRoles.userId, id));
+  const [sellerProfile] = await tx.select().from(sellerProfiles).where(eq(sellerProfiles.userId, id));
+  const owned = await tx.select({ id: products.id, status: products.status }).from(products).where(eq(products.sellerId, id));
+  const hosted = await tx.select({ id: workshops.id, status: workshops.status }).from(workshops).where(eq(workshops.hostId, id));
+  await tx.insert(userArchive).values({
+    userId: id, email: user.email, googleSub: user.googleSub, reason, archivedBy,
+    snapshot: { user, roles, sellerProfile: sellerProfile ?? null, products: owned, workshops: hosted, ...extra },
+  });
 }
 
 async function setRoles(tx: Tx, userId: string, userName: string, roles: StoredRole[], assignedBy: string) {
@@ -86,7 +101,7 @@ export async function updateUser(id: string, input: unknown, actorEmail: string)
   return getDb().transaction(async tx => {
     await lockAdmins(tx);
     const me = await ensureUser(tx, actorEmail);
-    const [u] = await tx.select().from(users).where(eq(users.id, id)).for('update');
+    const [u] = await tx.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).for('update');
     if (!u) throw new ApiError(404, 'User not found.');
     const wasAdmin = (await tx.select().from(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.roleId, ROLE_ID.admin)))).length > 0;
     const willBeAdmin = roles ? roles.includes('admin') : wasAdmin;
@@ -95,6 +110,7 @@ export async function updateUser(id: string, input: unknown, actorEmail: string)
       throw new ApiError(409, 'Bootstrap admins (ADMIN_EMAILS) cannot be deactivated or lose admin access.');
     if (id === me.id && (!willBeActive || (wasAdmin && !willBeAdmin))) throw new ApiError(409, 'You cannot remove your own admin access or deactivate yourself.');
     if (wasAdmin && (!willBeAdmin || !willBeActive) && (await adminsExcluding(tx, id)) === 0) throw LAST_ADMIN();
+    if (raw.active === false && u.active) await archiveUser(tx, id, 'deactivated', me.id);
     const patch: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
     if (raw.active !== undefined) patch.active = raw.active as boolean;
     if (name !== undefined) patch.name = name;
@@ -151,7 +167,7 @@ export async function findProfileByEmail(email: string): Promise<SellerProfile |
 }
 
 export async function getProfileById(userId: string): Promise<SellerProfile> {
-  const [u] = await getDb().select().from(users).where(eq(users.id, userId));
+  const [u] = await getDb().select().from(users).where(and(eq(users.id, userId), isNull(users.deletedAt)));
   if (!u) throw new ApiError(404, 'User not found.');
   const p = await loadProfile(getDb(), userId);
   return p ? toProfile(p) : { userId, displayName: u.name };
@@ -181,7 +197,7 @@ export async function saveProfile(userId: string, input: unknown): Promise<Selle
   if (has('contactMethods') && !Array.isArray(raw.contactMethods)) throw fieldFail('contactMethods', 'Choose at least one way for customers to reach you.');
   const methodsIn = has('contactMethods') ? (raw.contactMethods as unknown[]) : undefined;
   return getDb().transaction(async tx => {
-    const [u] = await tx.select({ id: users.id, email: users.email }).from(users).where(eq(users.id, userId));
+    const [u] = await tx.select({ id: users.id, email: users.email }).from(users).where(and(eq(users.id, userId), isNull(users.deletedAt)));
     if (!u) throw new ApiError(404, 'User not found.');
     const holds = await tx.select({ r: userRoles.roleId }).from(userRoles).where(and(eq(userRoles.userId, userId), inArray(userRoles.roleId, [ROLE_ID.seller, ROLE_ID.admin])));
     if (!holds.length && !(await isEnvAdmin(tx, userId))) throw bad('That user is not a seller.');

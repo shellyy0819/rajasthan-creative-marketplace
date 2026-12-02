@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createUser, deleteUser, getProfileByEmail, listUsers, saveProfile, updateUser } from '@/lib/users';
+import { createUser, deleteUser, getProfileByEmail, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
 import { createProduct, createWorkshop } from '@/lib/admin';
 import { createOrder } from '@/lib/orders';
 import { resolveRole } from '@/lib/roles';
-import { sellerProfiles, userRoles, users } from '@/db/schema';
+import { sellerProfiles, userArchive, userRoles, users } from '@/db/schema';
 import { admin } from './helpers/actors';
 import { getTestDb, giveRole, makeSeller, resetTestDb } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
@@ -234,5 +234,51 @@ describe('seller profiles: onboarding fields', () => {
       await expect(saveProfile(s.id, { displayName: 'S', logoUrl: 'https://cdn.example.com/b.png' })).rejects.toMatchObject({ status: 400, field: 'logoUrl', message: 'Upload your logo.' });
       expect((await saveProfile(s.id, { displayName: 'S', logoUrl: 'https://cdn.example.com/a.png' })).logoUrl).toBe('https://cdn.example.com/a.png'); // the stored one may be saved again
     } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+describe('archive and deleted users', () => {
+  const markDeleted = async (id: string) => (await getTestDb()).update(users).set({ deletedAt: new Date() }).where(eq(users.id, id));
+  const archiveRows = async (id: string) => (await getTestDb()).select().from(userArchive).where(eq(userArchive.userId, id));
+
+  it("deactivating a live user writes one 'deactivated' archive row (snapshot has user, roles, products, workshops, archivedBy = the admin's id); activating again writes none; deactivating an already inactive user writes none", async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const p = await createProduct(base, s.actor);
+    const w = await createWorkshop({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 5, host: 'H', hostId: s.id, description: 'D' });
+    const me = await byEmail(admin.email);
+    await updateUser(s.id, { active: false }, admin.email);
+    const rows = await archiveRows(s.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: s.id, email: 's@x.co', reason: 'deactivated', archivedBy: me.id });
+    const snap = rows[0].snapshot as Record<string, any>;
+    expect(snap.user).toMatchObject({ id: s.id, email: 's@x.co', active: true });
+    expect(snap.roles).toHaveLength(1);
+    expect(snap.sellerProfile).toMatchObject({ userId: s.id, displayName: 'S' });
+    expect(snap.products).toEqual([{ id: p.id, status: p.status }]);
+    expect(snap.workshops).toEqual([{ id: w.id, status: w.status }]);
+    await updateUser(s.id, { active: true }, admin.email);
+    await updateUser(s.id, { name: 'Renamed' }, admin.email);
+    expect(await archiveRows(s.id)).toHaveLength(1);
+    await updateUser(s.id, { active: false }, admin.email);
+    expect(await archiveRows(s.id)).toHaveLength(2);
+    await updateUser(s.id, { active: false }, admin.email); // already inactive
+    expect(await archiveRows(s.id)).toHaveLength(2);
+  });
+
+  it('listUsers, updateUser and the last-admin count ignore a user whose deleted_at is set', async () => {
+    const other = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
+    const me = await byEmail(admin.email);
+    await markDeleted(other.id);
+    expect((await listUsers()).some(u => u.id === other.id)).toBe(false);
+    await expect(updateUser(other.id, { active: true }, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    // the deleted admin no longer counts, so `me` is the last active admin
+    await expect(updateUser(me.id, { active: false }, 'actor@x.co')).rejects.toMatchObject({ status: 409, message: 'At least one active admin is required.' });
+  });
+
+  it('getProfileById and saveProfile answer 404 for a deleted user', async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    await markDeleted(s.id);
+    await expect(getProfileById(s.id)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    await expect(saveProfile(s.id, { displayName: 'S' })).rejects.toMatchObject({ status: 404, message: 'User not found.' });
   });
 });
