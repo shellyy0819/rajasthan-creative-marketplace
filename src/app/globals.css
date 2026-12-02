@@ -1011,6 +1011,25 @@ dialog::backdrop {
   font: 500 27px var(--font-display);
   margin: 0;
 }
+/* Users screen: the change email / deactivate / activate / delete confirmation (UserActionDialog). Body text on the card scale. */
+.user-action-dialog p,
+.user-action-dialog ul {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.user-action-dialog ul {
+  padding-left: 18px;
+}
+.user-action-dialog .user-action-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-2);
+}
+.user-action-dialog .admin-error {
+  margin: 12px 0;
+}
 .icon-btn {
   border: 0;
   background: transparent;
