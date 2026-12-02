@@ -24,8 +24,9 @@ type Shown = { id: PopupId; trigger: PopupTrigger };
  * One friendly popup per visit that invites a person to do something (see workshops, host one, open a stall, see what is trending). It offers no savings.
  * Which one, where and when is decided in `lib/popup.ts`; this component only waits, shows it, reports it to GA4 and gets out of the way.
  * Sellers and admins never see it. It waits while the cookie question or another dialog is open.
+ * It has no close icon: No thanks, Escape and a click on the backdrop close it. `workshopsActive` (false: no workshop is on) puts "Host a workshop" on top.
  */
-export function EngagementPopup() {
+export function EngagementPopup({ workshopsActive = true }: { workshopsActive?: boolean }) {
   const path = usePathname();
   const { data, status } = useSession();
   const user = data?.user as { name?: string | null; role?: string } | undefined;
@@ -82,7 +83,7 @@ export function EngagementPopup() {
   }, [shown, close]);
 
   if (!shown) return null;
-  const copy = popupCopy(shown.id, user?.name ?? undefined);
+  const copy = popupCopy(shown.id, user?.name ?? undefined, { workshopsActive });
   const trap = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab') return;
     const items = Array.from(card.current?.querySelectorAll<HTMLElement>('a[href], button') ?? []);
@@ -96,11 +97,6 @@ export function EngagementPopup() {
     <div className="admin-modal popup-backdrop" onClick={e => { if (e.target === e.currentTarget) close('backdrop'); }}>
       <div ref={card} role="dialog" aria-modal="true" aria-labelledby="popup-title" aria-describedby="popup-lead" className="popup-card" onKeyDown={trap}>
         <div className="mc-awning" aria-hidden="true"><i /><b /></div>
-        <button type="button" className="popup-close" aria-label="Close" onClick={() => close('close_button')}>
-          <span aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M2 2l10 10M12 2L2 12" /></svg>
-          </span>
-        </button>
         <div className="popup-body">
           <p className="popup-brand">{SITE.name}</p>
           {copy.eyebrow && <p className="popup-eyebrow">{copy.eyebrow}</p>}

@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-const open = (path = '/') => { nav.path = path; const r = render(<EngagementPopup />); wait(20_000); return r; };
+const open = (path = '/', props: { workshopsActive?: boolean } = {}) => { nav.path = path; const r = render(<EngagementPopup {...props} />); wait(20_000); return r; };
 
 describe('when it appears', () => {
   it('on the first page of a visit, only after 20 seconds', () => {
@@ -79,7 +79,6 @@ describe('when it appears', () => {
 
 describe('closing it', () => {
   it.each([
-    ['the close button', () => fireEvent.click(screen.getByRole('button', { name: 'Close' })), 'close_button'],
     ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' }), 'escape'],
     ['the backdrop', () => fireEvent.click(dialog()!.parentElement!), 'backdrop'],
     ['No thanks', () => fireEvent.click(screen.getByRole('button', { name: 'No thanks' })), 'no_thanks'],
@@ -89,6 +88,12 @@ describe('closing it', () => {
     expect(dialog()).toBeNull();
     expect(events()).toEqual([['popup_dismiss', { popup_id: 'workshops', method }]]);
     expect(JSON.parse(localStorage.getItem(MEMORY)!)).toEqual({ until: Date.now() + 7 * 86_400_000, last: 'workshops' });
+  });
+  it('has no close icon: No thanks, Escape and the backdrop are the ways out', () => {
+    open();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(document.querySelector('.popup-close')).toBeNull();
+    expect(screen.getByRole('button', { name: 'No thanks' })).toBeTruthy();
   });
   it('a click inside the card does not close it', () => {
     open(); fireEvent.click(screen.getByRole('heading', { name: 'Interested in a workshop?' }));
@@ -117,6 +122,28 @@ describe('the buttons', () => {
   });
 });
 
+describe('when no workshop is on', () => {
+  it('hosting one is the main button on top, focused first, and seeing workshops is the quieter one below', () => {
+    open('/', { workshopsActive: false });
+    const links = screen.getAllByRole('link').filter(a => a.classList.contains('popup-cta'));
+    expect(links.map(a => a.textContent)).toEqual(['Host a workshop', 'See upcoming workshops']);
+    expect(links[0].classList.contains('primary')).toBe(true);
+    expect(links[1].classList.contains('outline')).toBe(true);
+    expect(document.activeElement).toBe(links[0]);
+  });
+  it('the click still reports the button that was pressed, by its own id', () => {
+    open('/', { workshopsActive: false }); ga.gaEvent.mockClear();
+    fireEvent.click(screen.getByRole('link', { name: 'Host a workshop' }));
+    expect(events()).toEqual([['popup_cta_click', { popup_id: 'workshops', cta: 'host_workshop' }]]);
+  });
+  it('with workshops on (or not known) the usual order stays', () => {
+    open('/', { workshopsActive: true });
+    expect(screen.getAllByRole('link').filter(a => a.classList.contains('popup-cta')).map(a => a.textContent)).toEqual(['See upcoming workshops', 'Host a workshop']);
+    cleanup(); sessionStorage.clear(); open();
+    expect(screen.getAllByRole('link').filter(a => a.classList.contains('popup-cta'))[0].textContent).toBe('See upcoming workshops');
+  });
+});
+
 describe('keyboard and screen readers', () => {
   it('names the dialog by its heading, focuses the main button, and gives focus back on close', () => {
     nav.path = '/'; const before = document.createElement('button'); document.body.appendChild(before); before.focus();
@@ -128,7 +155,7 @@ describe('keyboard and screen readers', () => {
   });
   it('keeps Tab inside the dialog, both ways', () => {
     open();
-    const first = screen.getByRole('button', { name: 'Close' }), last = screen.getByRole('button', { name: 'No thanks' });
+    const first = screen.getByRole('link', { name: 'See upcoming workshops' }), last = screen.getByRole('button', { name: 'No thanks' });
     last.focus(); fireEvent.keyDown(dialog()!, { key: 'Tab' });
     expect(document.activeElement).toBe(first);
     first.focus(); fireEvent.keyDown(dialog()!, { key: 'Tab', shiftKey: true });

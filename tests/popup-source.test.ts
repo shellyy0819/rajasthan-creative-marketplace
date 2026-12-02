@@ -11,9 +11,13 @@ describe('the popup is on every page', () => {
   it('is mounted in the root layout inside the auth provider, so it can read the session', () => {
     const start = layout.indexOf('<AuthProvider>'), end = layout.indexOf('</AuthProvider>');
     expect(layout).toContain("import { EngagementPopup } from '@/components/EngagementPopup'");
-    const at = layout.indexOf('<EngagementPopup />');
+    const at = layout.indexOf('<EngagementPopup ');
     expect(at).toBeGreaterThan(start);
     expect(at).toBeLessThan(end);
+  });
+  it('is told whether any workshop is on, from the same list the workshops page uses', () => {
+    expect(layout).toContain("import { hasActiveWorkshops } from '@/lib/workshops-active'");
+    expect(layout).toMatch(/<EngagementPopup workshopsActive=\{[^}]+\} \/>/);
   });
 });
 
@@ -42,7 +46,9 @@ describe('the popup uses the same type scale and tokens as the rest of the site'
   it('the buttons and the dismiss link are full 44px touch targets', () => {
     expect(rule(css, '.popup-cta')).toMatch(/min-height: 44px/);
     expect(rule(css, '.popup-dismiss')).toMatch(/min-height: 44px/);
-    expect(rule(css, '.popup-close')).toMatch(/width: 44px;\s*height: 44px/);
+  });
+  it('has no close icon styles left', () => {
+    expect(css).not.toContain('popup-close');
   });
   it('on a phone the small label goes away and the page-wide backdrop sits under the cookie banner', () => {
     expect(css).toMatch(/@media \(max-width: 600px\) \{[^@]*\.popup-eyebrow \{ display: none; \}/);

@@ -124,7 +124,7 @@ export function gaHostForm(step: 'open' | 'step' | 'submit', p: { path: string; 
 /** What brought the popup up: the second page of a visit, or the timer on the first page. */
 export type PopupTrigger = 'second_page' | 'timer';
 /** How a popup was closed without choosing a button. */
-export type PopupDismissMethod = 'close_button' | 'escape' | 'backdrop' | 'no_thanks';
+export type PopupDismissMethod = 'escape' | 'backdrop' | 'no_thanks';
 
 /** GA4: the popup appeared on screen (once per showing). */
 export function gaPopupView(popupId: PopupId, trigger: PopupTrigger): void {

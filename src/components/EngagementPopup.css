@@ -10,29 +10,6 @@
   border-radius: 6px;
   color: var(--ink);
 }
-.popup-close {
-  position: absolute;
-  top: 36px;
-  left: 8px;
-  width: 44px;
-  height: 44px; /* a full touch target around the 32px circle */
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-.popup-close span {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--ink);
-  border-radius: 50%;
-  background: var(--white);
-}
 .popup-body {
   display: flex;
   flex-direction: column;

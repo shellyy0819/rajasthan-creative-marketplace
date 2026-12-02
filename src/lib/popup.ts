@@ -55,7 +55,11 @@ export function rememberPopup(s: StoreLike, id: PopupId, now: number): void {
 export type PopupCta = { id: string; label: string; href: string; kind: 'primary' | 'outline' };
 export type PopupCopy = { eyebrow?: string; title: string; lead: string; ctas: PopupCta[]; dismiss: string };
 
-export function popupCopy(id: PopupId, name?: string): PopupCopy {
+/**
+ * `workshopsActive: false` (no workshop is on right now) puts "Host a workshop" on top as the main button and "See upcoming workshops" below it.
+ * It changes only the workshops popup, and only the order and which button is the main one.
+ */
+export function popupCopy(id: PopupId, name?: string, opts: { workshopsActive?: boolean } = {}): PopupCopy {
   if (id === 'maker_invite') {
     return {
       eyebrow: 'For makers', title: 'Do you make something by hand?',
@@ -75,13 +79,13 @@ export function popupCopy(id: PopupId, name?: string): PopupCopy {
       dismiss: 'No thanks',
     };
   }
+  const none = opts.workshopsActive === false;
+  const see: PopupCta = { id: 'see_workshops', label: 'See upcoming workshops', href: '/workshops', kind: none ? 'outline' : 'primary' };
+  const host: PopupCta = { id: 'host_workshop', label: 'Host a workshop', href: '/workshops?type=in-person', kind: none ? 'primary' : 'outline' };
   return {
     eyebrow: 'Workshops', title: 'Interested in a workshop?',
     lead: 'See the upcoming workshops, or tell us about one you would like to host.',
-    ctas: [
-      { id: 'see_workshops', label: 'See upcoming workshops', href: '/workshops', kind: 'primary' },
-      { id: 'host_workshop', label: 'Host a workshop', href: '/workshops?type=in-person', kind: 'outline' },
-    ],
+    ctas: none ? [host, see] : [see, host],
     dismiss: 'No thanks',
   };
 }

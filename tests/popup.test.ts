@@ -94,6 +94,21 @@ describe('the words', () => {
       expect(new Set(c.ctas.map(x => x.id)).size).toBe(c.ctas.length);
     }
   });
+  it('with workshops on, seeing them is the main button and hosting comes second', () => {
+    for (const c of [popupCopy('workshops'), popupCopy('workshops', undefined, { workshopsActive: true })])
+      expect(c.ctas.map(x => [x.id, x.kind])).toEqual([['see_workshops', 'primary'], ['host_workshop', 'outline']]);
+  });
+  it('with no workshop on, hosting one is the main button on top and seeing them goes below', () => {
+    const c = popupCopy('workshops', undefined, { workshopsActive: false });
+    expect(c.ctas.map(x => [x.id, x.kind, x.href])).toEqual([
+      ['host_workshop', 'primary', '/workshops?type=in-person'],
+      ['see_workshops', 'outline', '/workshops'],
+    ]);
+  });
+  it('whether workshops are on changes only the workshops popup', () => {
+    expect(popupCopy('maker_invite', undefined, { workshopsActive: false })).toEqual(popupCopy('maker_invite'));
+    expect(popupCopy('customer_welcome', 'Anika', { workshopsActive: false })).toEqual(popupCopy('customer_welcome', 'Anika'));
+  });
   it('sends the buttons to the right pages', () => {
     const hrefs = (id: Parameters<typeof popupCopy>[0]) => Object.fromEntries(popupCopy(id).ctas.map(x => [x.id, x.href]));
     expect(hrefs('workshops')).toEqual({ see_workshops: '/workshops', host_workshop: '/workshops?type=in-person' });
