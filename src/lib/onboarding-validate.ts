@@ -126,7 +126,10 @@ export function validateOnboarding(raw: unknown): { ok: true; value: OnboardingI
   const logoUrl = take('logoUrl', validateLogoUrl(r.logoUrl));
   const website = take('website', validateWebsite(r.website));
   const instagram = take('instagram', validateInstagram(r.instagram));
-  if (!errors.website && !errors.instagram) take('instagram', validateInstagramOrWebsite(instagram, website));
+  // Choosing Website or Instagram as a contact method already demands that very field (with its own message below), so the
+  // combined "Instagram or website" message would point at the wrong field.
+  const needsOwnLink = Array.isArray(r.contactMethods) && (r.contactMethods.includes('website') || r.contactMethods.includes('instagram'));
+  if (!errors.website && !errors.instagram && !needsOwnLink) take('instagram', validateInstagramOrWebsite(instagram, website));
   const whatsapp = take('whatsapp', validateWhatsapp(r.whatsapp));
 
   const cm = validateContactMethods(r.contactMethods, { mobile: r.mobile, whatsapp: r.whatsapp, instagram, website });

@@ -90,7 +90,7 @@ describe('draft-review notice before submit', () => {
     const ok = screen.getByRole('button', { name: 'Got it, finish' });
     act(() => { fireEvent.click(ok); fireEvent.click(ok); }); // one batch: no re-render between the clicks
     expect(screen.queryByRole('dialog')).toBeNull();
-    await screen.findByText(/Meera Pottery/);
+    await screen.findByText('You are in, Meera.');
     expect(posts).toBe(1);
   });
 

@@ -3572,9 +3572,14 @@ button.onboard-stepper-btn {
   color: var(--muted);
 }
 .onboard-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--green);
   font-weight: 700;
 }
+/* The label's own small-text rule (.admin-form label small) wins over the text colour above, so the tick carries the green itself. */
+.onboard-verified svg { flex: none; width: 1.2em; height: 1.2em; margin-block: -.25em; color: var(--green); }
 .onboard-mobile {
   display: flex;
   align-items: stretch;
@@ -3836,14 +3841,6 @@ button.onboard-stepper-btn {
   justify-content: center;
   margin-top: 0;
   text-decoration: none;
-}
-.onboard-brand {
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: var(--orange);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
 }
 .onboard-done-link {
   min-height: 44px;
