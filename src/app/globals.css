@@ -3572,9 +3572,13 @@ button.onboard-stepper-btn {
   color: var(--muted);
 }
 .onboard-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--green);
   font-weight: 700;
 }
+.onboard-verified svg { flex: none; }
 .onboard-mobile {
   display: flex;
   align-items: stretch;

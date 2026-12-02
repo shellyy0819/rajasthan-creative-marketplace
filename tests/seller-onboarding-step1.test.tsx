@@ -29,7 +29,10 @@ describe('onboarding step 1', () => {
     const email = screen.getByLabelText(/Email address/) as HTMLInputElement;
     expect(email.value).toBe('c@x.co');
     expect(email.readOnly).toBe(true);
-    expect(screen.getByText('Verified by Google')).toBeTruthy();
+    const verified = screen.getByText('Verified by Google');
+    const tick = verified.querySelector('svg');
+    expect(tick?.getAttribute('aria-hidden')).toBe('true'); // decorative: the words already say it
+    expect(verified.firstElementChild).toBe(tick); // the tick comes first
   });
   it('blank name shows error and aria-invalid', () => {
     render(<SellerOnboarding {...props} initialName="" />);
