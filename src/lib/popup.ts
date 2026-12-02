@@ -56,8 +56,8 @@ export type PopupCta = { id: string; label: string; href: string; kind: 'primary
 export type PopupCopy = { eyebrow?: string; title: string; lead: string; ctas: PopupCta[]; dismiss: string };
 
 /**
- * `workshopsActive: false` (no workshop is on right now) puts "Host a workshop" on top as the main button and "See upcoming workshops" below it.
- * It changes only the workshops popup, and only the order and which button is the main one.
+ * `workshopsActive: false` (no workshop is on right now) makes the workshops popup about hosting: its headline and line change, "Host a workshop" is the
+ * main button on top and "See upcoming workshops" sits below it. No other popup changes.
  */
 export function popupCopy(id: PopupId, name?: string, opts: { workshopsActive?: boolean } = {}): PopupCopy {
   if (id === 'maker_invite') {
@@ -83,8 +83,12 @@ export function popupCopy(id: PopupId, name?: string, opts: { workshopsActive?: 
   const see: PopupCta = { id: 'see_workshops', label: 'See upcoming workshops', href: '/workshops', kind: none ? 'outline' : 'primary' };
   const host: PopupCta = { id: 'host_workshop', label: 'Host a workshop', href: '/workshops?type=in-person', kind: none ? 'primary' : 'outline' };
   return {
-    eyebrow: 'Workshops', title: 'Interested in a workshop?',
-    lead: 'See the upcoming workshops, or tell us about one you would like to host.',
+    eyebrow: 'Workshops',
+    // With none on, the words lead with hosting too. "Help you get it listed" matches the host form's own confirmation: a request is read before it is listed.
+    title: none ? 'Want to host a workshop?' : 'Interested in a workshop?',
+    lead: none
+      ? 'Tell us about the workshop, class or meetup you would like to run, and we will help you get it listed.'
+      : 'See the upcoming workshops, or tell us about one you would like to host.',
     ctas: none ? [host, see] : [see, host],
     dismiss: 'No thanks',
   };

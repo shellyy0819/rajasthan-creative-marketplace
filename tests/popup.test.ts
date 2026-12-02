@@ -105,6 +105,18 @@ describe('the words', () => {
       ['see_workshops', 'outline', '/workshops'],
     ]);
   });
+  it('with no workshop on, the headline and line talk about hosting, and promise nothing that is not there', () => {
+    const none = popupCopy('workshops', undefined, { workshopsActive: false });
+    expect(none.title).toBe('Want to host a workshop?');
+    expect(none.lead).toBe('Tell us about the workshop, class or meetup you would like to run, and we will help you get it listed.');
+    expect(none.lead).not.toMatch(/upcoming|see the/i);
+    expect(none.eyebrow).toBe('Workshops');
+  });
+  it('with workshops on, the headline and line are unchanged', () => {
+    const on = popupCopy('workshops', undefined, { workshopsActive: true });
+    expect(on.title).toBe('Interested in a workshop?');
+    expect(on.lead).toBe('See the upcoming workshops, or tell us about one you would like to host.');
+  });
   it('whether workshops are on changes only the workshops popup', () => {
     expect(popupCopy('maker_invite', undefined, { workshopsActive: false })).toEqual(popupCopy('maker_invite'));
     expect(popupCopy('customer_welcome', 'Anika', { workshopsActive: false })).toEqual(popupCopy('customer_welcome', 'Anika'));
@@ -116,8 +128,8 @@ describe('the words', () => {
     expect(hrefs('customer_welcome')).toEqual({ see_trending: '/trending', browse_workshops: '/workshops' });
   });
   it('offers no savings and names no region', () => {
-    for (const id of POPUP_IDS) {
-      const c = popupCopy(id, 'Anika');
+    for (const id of POPUP_IDS) for (const workshopsActive of [true, false]) {
+      const c = popupCopy(id, 'Anika', { workshopsActive });
       const all = [c.eyebrow, c.title, c.lead, c.dismiss, ...c.ctas.map(x => x.label)].filter(Boolean).join(' ');
       expect(all, id).not.toMatch(/rajasthan|discount|save|off\b|sale|deal/i);
     }

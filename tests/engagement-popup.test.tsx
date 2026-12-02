@@ -131,6 +131,11 @@ describe('when no workshop is on', () => {
     expect(links[1].classList.contains('outline')).toBe(true);
     expect(document.activeElement).toBe(links[0]);
   });
+  it('asks about hosting in the headline, and the dialog is named by it', () => {
+    open('/', { workshopsActive: false });
+    expect(screen.getByRole('dialog', { name: 'Want to host a workshop?' })).toBeTruthy();
+    expect(screen.getByText(/we will help you get it listed/i)).toBeTruthy();
+  });
   it('the click still reports the button that was pressed, by its own id', () => {
     open('/', { workshopsActive: false }); ga.gaEvent.mockClear();
     fireEvent.click(screen.getByRole('link', { name: 'Host a workshop' }));
