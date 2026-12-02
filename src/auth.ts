@@ -59,6 +59,8 @@ export const buildAuthOptions = (): NextAuthOptions => ({
     async session({ session, token }) {
       // No user row holds this email any more (its email was changed or the row removed): no user on the session, and a flag so the browser signs out and drops the cookie.
       if (token.gone) { delete session.user; session.revoked = true; return session; }
+      // Deactivated: the user stays on the session (server code answers 403 "Account is deactivated."), and the flag makes the browser sign out.
+      if (token.active === false) session.revoked = true;
       if (session.user) {
         session.user.role = asRole(token.role);
         session.user.active = token.active !== false;
