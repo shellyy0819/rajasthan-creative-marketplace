@@ -15,7 +15,7 @@ import type { Workshop } from '@/lib/types';
 /** A listing with the fields a card reads; invented data. */
 const base = {
   id: 'w1', title: 'Morning flow', kind: 'class', mode: 'online', platform: 'Zoom', host: 'Sample Host', city: null,
-  date: '2026-12-01', time: '06:30', venue: '', seats: null, booked: 0, type: 'FREE', pricePaise: 0, prices: [],
+  date: '2099-12-01', time: '06:30', venue: '', seats: null, booked: 0, type: 'FREE', pricePaise: 0, prices: [],
   images: [], level: null, languages: [], freeTrial: false, freeTrialDays: null, schedule: null, topicId: 1,
   topic: { id: 1, name: 'Yoga', slug: 'yoga' },
 } as unknown as Workshop;
