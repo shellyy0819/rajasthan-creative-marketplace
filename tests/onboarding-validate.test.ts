@@ -47,6 +47,23 @@ describe('validateOnboarding', () => {
     expect(errs({ instagram: '  ', website: undefined }).instagram).toBe('Add an Instagram handle or a website.');
     expect(validateOnboarding({ ...good, instagram: '', website: 'https://asha.test' }).ok).toBe(true);
   });
+  it('when Website is a chosen contact method, only the Website field is flagged (no "Instagram or website" on Instagram)', () => {
+    const e = errs({ instagram: '', website: '', contactMethods: ['website'] });
+    expect(e.website).toBe('Add your website.');
+    expect(e.instagram).toBeUndefined();
+  });
+  it('when Instagram is a chosen contact method, the Instagram field says "Add your Instagram handle."', () => {
+    const e = errs({ instagram: '', website: '', contactMethods: ['instagram'] });
+    expect(e.instagram).toBe('Add your Instagram handle.');
+    expect(e.website).toBeUndefined();
+  });
+  it('with Website and Instagram both chosen and both empty, each field gets its own message', () => {
+    const e = errs({ instagram: '', website: '', contactMethods: ['website', 'instagram'] });
+    expect(e).toMatchObject({ website: 'Add your website.', instagram: 'Add your Instagram handle.' });
+  });
+  it('website only: filling in the website is enough, Instagram can stay empty', () => {
+    expect(validateOnboarding({ ...good, instagram: '', website: 'https://asha.test', contactMethods: ['website'] }).ok).toBe(true);
+  });
   it('website must be http or https', () => {
     expect(errs({ website: 'ftp://asha.test' }).website).toBeTruthy();
     expect(errs({ website: 'javascript:alert(1)' }).website).toBeTruthy();
