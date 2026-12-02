@@ -7,6 +7,8 @@ import { authOptions } from '@/auth';
 import { setDb } from '@/db/client';
 import { ROLE_ID, ensureUser, grantRole } from '@/db/people';
 import { userRoles, users } from '@/db/schema';
+import { changeUserEmail, deleteUser } from '@/lib/users';
+import { admin } from './helpers/actors';
 import { getTestDb, giveRole, resetTestDb } from './helpers/testdb';
 
 const origAdmins = process.env.ADMIN_EMAILS;
@@ -37,7 +39,7 @@ describe('resolveAccess (users and roles are many-to-many)', () => {
   it('a deactivated user is a customer with active=false, whatever roles they hold', async () => {
     const u = await giveRole('s@x.co', 'seller');
     await (await getTestDb()).update(users).set({ active: false }).where(eq(users.id, u.id));
-    expect(await resolveAccess('s@x.co')).toEqual({ role: 'customer', active: false });
+    expect(await resolveAccess('s@x.co')).toEqual({ role: 'customer', active: false, id: u.id });
   });
   it('role changes apply on the very next lookup', async () => {
     const u = await giveRole('s@x.co', 'seller');
@@ -152,6 +154,55 @@ describe('a changed email ends the session', () => {
   });
   it('the bootstrap admin is never flagged gone, even with no row', async () => {
     expect(await resolveAccess('boss@shop.com')).toEqual({ role: 'admin', active: true });
+  });
+});
+
+describe('a session is tied to the account id', () => {
+  const jwt = (token: object) => authOptions.callbacks!.jwt!({ token } as never) as Promise<{ uid?: string; gone?: boolean; role?: string }>;
+  beforeEach(async () => { process.env.ADMIN_EMAILS = ''; await giveRole(admin.email, 'admin'); });
+
+  it('a session records the user id the first time it is read', async () => {
+    const u = await giveRole('first@x.co', 'seller');
+    expect(await jwt({ email: 'first@x.co' })).toMatchObject({ uid: u.id, gone: false, role: 'seller' });
+  });
+  it('an old session with no uid keeps working by email and adopts the id; later reads keep it', async () => {
+    const u = await giveRole('old@x.co', 'customer');
+    const t = await jwt({ email: 'old@x.co' });
+    expect(t).toMatchObject({ gone: false, uid: u.id });
+    expect(await jwt(t)).toMatchObject({ gone: false, uid: u.id });
+  });
+  it('a session whose email now belongs to a DIFFERENT account is gone (deleted, then the address is reused)', async () => {
+    const old = await giveRole('reuse@x.co', 'seller');
+    const oldToken = await jwt({ email: 'reuse@x.co' });
+    await deleteUser(old.id, admin.email);
+    await upsertUserOnSignIn({ email: 'reuse@x.co', name: 'New Owner', sub: 'g-new' });
+    const [fresh] = await (await getTestDb()).select().from(users).where(eq(users.email, 'reuse@x.co'));
+    expect(fresh.id).not.toBe(old.id);
+    expect(await jwt({ email: 'reuse@x.co', uid: old.id })).toMatchObject({ gone: true });
+    expect(await jwt(oldToken)).toMatchObject({ gone: true });
+    expect(await jwt({ email: 'reuse@x.co', uid: fresh.id })).toMatchObject({ gone: false });
+    expect(await jwt({ email: 'reuse@x.co' })).toMatchObject({ gone: false, uid: fresh.id });
+  });
+  it('a session whose email was freed by an email change and taken by someone else is gone', async () => {
+    const old = await giveRole('mover@x.co', 'seller');
+    await changeUserEmail(old.id, { email: 'moved@x.co' }, admin.email);
+    await upsertUserOnSignIn({ email: 'mover@x.co', name: 'Other', sub: 'g-other' });
+    expect(await jwt({ email: 'mover@x.co', uid: old.id })).toMatchObject({ gone: true });
+  });
+  it('an email change ends the old session; the new email with the same uid is fine', async () => {
+    const u = await giveRole('before@x.co', 'seller');
+    await changeUserEmail(u.id, { email: 'after@x.co' }, admin.email);
+    expect(await jwt({ email: 'before@x.co', uid: u.id })).toMatchObject({ gone: true });
+    expect(await jwt({ email: 'after@x.co', uid: u.id })).toMatchObject({ gone: false, role: 'seller', uid: u.id });
+  });
+  it('a database error does not end a session or change its uid', async () => {
+    setDb({ select() { throw new Error('db down'); } } as never);
+    const t = await jwt({ email: 'x@x.co', uid: 'some-id' });
+    expect(t).toMatchObject({ gone: false, role: 'customer', uid: 'some-id' });
+  });
+  it('a bootstrap admin has no row id, so no uid check applies', async () => {
+    process.env.ADMIN_EMAILS = 'boss@shop.com';
+    expect(await jwt({ email: 'boss@shop.com', uid: 'stale-id' })).toMatchObject({ gone: false, role: 'admin', uid: 'stale-id' });
   });
 });
 

@@ -53,7 +53,10 @@ export const buildAuthOptions = (): NextAuthOptions => ({
       const access: Access = token.email ? await resolveAccess(token.email) : { role: 'customer', active: true };
       token.role = access.role;
       token.active = access.active;
-      token.gone = access.gone === true;
+      // The session is tied to the account, not just the address: a freed email that someone else takes must not open the old owner's cookie.
+      // Sessions issued before this have no uid; they keep working by email and adopt the id here.
+      if (access.id && !token.uid) token.uid = access.id;
+      token.gone = access.gone === true || (!!access.id && !!token.uid && token.uid !== access.id);
       return token;
     },
     async session({ session, token }) {
