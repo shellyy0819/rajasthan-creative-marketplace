@@ -15,7 +15,7 @@ afterEach(() => { process.env.ADMIN_EMAILS = origAdmins; });
 
 describe('resolveAccess (users and roles are many-to-many)', () => {
   it('no row or no roles is a customer; seller row is a seller; admin row is an admin; email is case-insensitive', async () => {
-    expect(await resolveAccess('nobody@x.co')).toEqual({ role: 'customer', active: true });
+    expect(await resolveAccess('nobody@x.co')).toEqual({ role: 'customer', active: true, gone: true });
     await giveRole('plain@x.co', 'customer');
     expect((await resolveAccess('plain@x.co')).role).toBe('customer');
     await giveRole('s@x.co', 'seller');
@@ -118,6 +118,29 @@ describe('NextAuth callbacks', () => {
     expect(t).toMatchObject({ role: 'seller', active: true });
     const s = await authOptions.callbacks!.session!({ session: { user: { email: 'x' } }, token: { role: 'god', active: false } } as never);
     expect((s as { user: { role: string; active: boolean } }).user).toMatchObject({ role: 'customer', active: false });
+  });
+});
+
+describe('a changed email ends the session', () => {
+  it('after the email is edited, the old email is gone: jwt flags the token and session drops the user and sets revoked', async () => {
+    const u = await giveRole('old@x.co', 'seller');
+    const jwt = authOptions.callbacks!.jwt!, session = authOptions.callbacks!.session!;
+    expect(await jwt({ token: { email: 'old@x.co' } } as never)).toMatchObject({ role: 'seller', gone: false });
+    await (await getTestDb()).update(users).set({ email: 'new@x.co' }).where(eq(users.id, u.id));
+    const t = await jwt({ token: { email: 'old@x.co' } } as never);
+    expect(t).toMatchObject({ gone: true });
+    const s = (await session({ session: { user: { email: 'old@x.co' } }, token: t } as never)) as { revoked?: boolean; user?: unknown };
+    expect(s.revoked).toBe(true);
+    expect(s.user).toBeUndefined();
+    // The same person signing in with the new email lands on the same row and keeps the role.
+    expect(await jwt({ token: { email: 'new@x.co' } } as never)).toMatchObject({ role: 'seller', gone: false });
+  });
+  it('a database error does not end anyone\'s session', async () => {
+    setDb({ select() { throw new Error('db down'); } } as never);
+    expect(await resolveAccess('s@x.co')).toEqual({ role: 'customer', active: true });
+  });
+  it('the bootstrap admin is never flagged gone, even with no row', async () => {
+    expect(await resolveAccess('boss@shop.com')).toEqual({ role: 'admin', active: true });
   });
 });
 

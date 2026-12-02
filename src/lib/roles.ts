@@ -4,7 +4,8 @@ import { ROLE_ID, ensureUser, grantRole, normEmail } from '../db/people';
 import { userRoles, users } from '../db/schema';
 import { roleFor, type Role } from './authz';
 
-export type Access = { role: Role; active: boolean };
+/** `gone` is set when no user row holds this email any more (deleted, or the email was changed): the session must end. */
+export type Access = { role: Role; active: boolean; gone?: true };
 
 /**
  * The highest role a person holds: admin (ADMIN_EMAILS, or an admin row in user_roles) > seller > customer.
@@ -17,7 +18,7 @@ export async function resolveAccess(email: string): Promise<Access> {
     // One round trip: the user and every role they hold.
     const rows = await getDb().select({ active: users.active, roleId: userRoles.roleId }).from(users)
       .leftJoin(userRoles, eq(userRoles.userId, users.id)).where(sql`lower(${users.email}) = ${e}`);
-    if (!rows.length) return { role: 'customer', active: true };
+    if (!rows.length) return { role: 'customer', active: true, gone: true };
     if (!rows[0].active) return { role: 'customer', active: false };
     const ids = rows.flatMap(r => (r.roleId == null ? [] : [r.roleId]));
     return { role: ids.includes(ROLE_ID.admin) ? 'admin' : ids.includes(ROLE_ID.seller) ? 'seller' : 'customer', active: true };
