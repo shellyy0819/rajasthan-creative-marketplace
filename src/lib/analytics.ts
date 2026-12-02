@@ -34,6 +34,12 @@ export function loadGa(id: string): void {
   // gtag must push the `arguments` object itself (an Array would be ignored by gtag.js)
   win.gtag = function () { (win.dataLayer as unknown[]).push(arguments); };
   win.gtag('js', new Date());
+  // Consent Mode: all four signals must be declared before `config`, or GA4 sees events without session_start
+  // ("Missing session data", source/medium shows (not set)). We only load after the visitor accepts the analytics
+  // banner, so analytics_storage is granted; the banner says nothing about ads, so the ad signals stay denied.
+  const denied = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' };
+  win.gtag('consent', 'default', denied);
+  win.gtag('consent', 'update', { ...denied, analytics_storage: 'granted' });
   win.gtag('config', id, { send_page_view: false });
   const s = document.createElement('script');
   s.async = true;

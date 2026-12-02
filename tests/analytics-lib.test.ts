@@ -57,7 +57,19 @@ describe('loadGa / pageView / gaEvent / disableGa', () => {
     expect((scripts[0] as HTMLScriptElement).async).toBe(true);
     const queued = (window as never as { dataLayer: unknown[][] }).dataLayer.map(a => Array.from(a as ArrayLike<unknown>));
     expect(queued[0][0]).toBe('js');
-    expect(queued[1]).toEqual(['config', 'G-ABC123XYZ9', { send_page_view: false }]);
+    expect(queued.find(q => q[0] === 'config')).toEqual(['config', 'G-ABC123XYZ9', { send_page_view: false }]);
+  });
+  it('loadGa declares all four consent signals (ad_user_data included) before config, so GA4 gets session_start first', () => {
+    loadGa('G-ABC123XYZ9');
+    const queued = (window as never as { dataLayer: unknown[][] }).dataLayer.map(a => Array.from(a as ArrayLike<unknown>));
+    const denied = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' };
+    const iDefault = queued.findIndex(q => q[0] === 'consent' && q[1] === 'default');
+    const iUpdate = queued.findIndex(q => q[0] === 'consent' && q[1] === 'update');
+    const iConfig = queued.findIndex(q => q[0] === 'config');
+    expect(queued[iDefault][2]).toEqual(denied);
+    expect(queued[iUpdate][2]).toEqual({ ...denied, analytics_storage: 'granted' });
+    expect(iDefault).toBeLessThan(iUpdate);
+    expect(iUpdate).toBeLessThan(iConfig);
   });
   it('loadGa refuses an invalid id and injects nothing', () => {
     loadGa("G-1');alert(1)//");
