@@ -175,8 +175,7 @@ describe('onboarding submit', () => {
   it('success shows the done screen with both actions and clears the draft', async () => {
     await openStep2(); finish();
     expect(await screen.findByText('You are in, Meera.')).toBeTruthy();
-    expect(document.querySelector('.onboard-lead')?.textContent).toMatch(/Meera Pottery is ready/);
-    expect(document.querySelector('.onboard-lead strong.onboard-brand')?.textContent).toBe('Meera Pottery');
+    expect(document.querySelector('.onboard-lead')?.textContent).toBe('Your seller profile is ready. Here is what happens next.');
     expect(screen.getByRole('link', { name: 'Add your first product' }).getAttribute('href')).toBe(props.postsUrlNew);
     expect(screen.getByRole('link', { name: 'Go to my dashboard' }).getAttribute('href')).toBe(props.postsUrl);
     expect(sessionStorage.getItem(KEY)).toBeNull();

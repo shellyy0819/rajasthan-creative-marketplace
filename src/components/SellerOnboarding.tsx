@@ -51,7 +51,7 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
   const [noticeOpen, setNoticeOpen] = useState(false);
   const pendingPayload = useRef<OnboardingInput | null>(null); // validated payload waiting for the maker to confirm the draft notice
   const cardRef = useRef<HTMLDivElement>(null);
-  const [done, setDone] = useState<{ name: string; brand: string } | null>(null);
+  const [done, setDone] = useState<{ name: string } | null>(null);
 
   // Restore once on mount. Idempotent (safe under StrictMode double-effects): it only reads, never writes, and
   // skips a draft from another account or anything the user has already typed.
@@ -128,7 +128,7 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
       if (res.status === 200 && body) {
         if ((body as { status?: unknown }).status === 'created') gaSignUp('google'); // new seller account only: not an admin finishing their profile
         try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage blocked */ }
-        setDone({ name: payload.fullName.trim().split(/\s+/)[0] || payload.fullName, brand: payload.brandName });
+        setDone({ name: payload.fullName.trim().split(/\s+/)[0] || payload.fullName });
         return;
       }
       if (res.status === 422 && body && body.errors && typeof body.errors === 'object') {
@@ -196,7 +196,7 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
 
   function goBack() { moved.current = true; setStep(1); persist({ step: 1 }); }
 
-  if (done) return <section className="onboard-wrap"><div className="onboard-card"><OnboardingDone name={done.name} brand={done.brand} postsUrl={postsUrl} postsUrlNew={postsUrlNew} /></div></section>;
+  if (done) return <section className="onboard-wrap"><div className="onboard-card"><OnboardingDone name={done.name} postsUrl={postsUrl} postsUrlNew={postsUrlNew} /></div></section>;
 
   return (
     <section className="onboard-wrap">
