@@ -17,6 +17,13 @@ describe('GET /api/host-prefill', () => {
     expect(await r.json()).toEqual({});
     expect(r.headers.get('cache-control')).toBe('no-store');
   });
+  it('is empty for a deactivated person, even a seller with a profile: nothing is handed to a removed account', async () => {
+    const db = getDb();
+    const u = await ensureUser(db, 'off@x.co', 'Off Seller');
+    await db.insert(sellerProfiles).values({ userId: u.id, displayName: 'Off Studio', publicPhone: '9876543210' });
+    authMock.mockResolvedValue({ revoked: true, user: { email: 'off@x.co', name: 'Off Seller', role: 'seller', active: false } });
+    expect(await (await GET()).json()).toEqual({});
+  });
   it('gives a signed-in customer only their name and email', async () => {
     authMock.mockResolvedValue({ user: { email: 'c@x.co', name: 'Chitra Rao', role: 'customer' } });
     expect(await (await GET()).json()).toEqual({ name: 'Chitra Rao', email: 'c@x.co' });
