@@ -7,7 +7,7 @@ vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a hre
 vi.mock('@/components/StoreProvider', () => ({ useStore: () => ({ openBooking: () => {} }) }));
 import { WorkshopCard } from '@/components/WorkshopCard';
 
-const base = { id: 'w1', title: 'Trinket tray painting', host: 'Linking House', venue: 'Santacruz', date: '2026-11-28', time: '15:00', type: 'PAID', pricePaise: 99900, prices: [], images: [], languages: ['Hindi'], level: 'ALL', seats: 12, booked: 2, instagram: 'linkinghouse', whatsapp: null, publicPhone: null, website: null, kind: 'workshop', mode: 'in-person' } as never;
+const base = { id: 'w1', title: 'Trinket tray painting', host: 'Linking House', venue: 'Santacruz', date: '2099-01-02', time: '15:00', type: 'PAID', pricePaise: 99900, prices: [], images: [], languages: ['Hindi'], level: 'ALL', seats: 12, booked: 2, instagram: 'linkinghouse', whatsapp: null, publicPhone: null, website: null, kind: 'workshop', mode: 'in-person' } as never;
 
 describe('workshop card actions are the same for every kind of listing', () => {
   it('an in-person workshop with seats shows the host\'s Instagram beside Reserve spot', () => {
