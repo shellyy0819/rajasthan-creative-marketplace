@@ -4,7 +4,8 @@ import type { Product, Workshop } from './types';
 
 const CTX = 'https://schema.org';
 // Names Google may match to the brand. Not "Craftify": that is a different business.
-const ALTERNATE_NAMES = ['Craftofy Online', 'craftofy.online'];
+// The bare domain is left out: Google can pick an alternate name as the site name, and "craftofy.online" reads as a URL, not a brand.
+const ALTERNATE_NAMES = ['Craftofy Online'];
 
 export const serializeJsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
 
@@ -57,6 +58,8 @@ const DAY_IRI: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'W
 export function workshopJsonLd(w: Workshop) {
   const path = `/workshops/${workshopSlug(w)}`;
   const place = { '@type': 'Place', name: w.venue ?? '', address: { '@type': 'PostalAddress', addressLocality: w.city, ...(w.cityState ? { addressRegion: w.cityState } : {}), addressCountry: 'IN' } };
+  // The host's own page, only when it has one (a published listing whose host has an account); never a guessed address.
+  const organizer = { '@type': 'Organization', name: w.host, ...(w.hostSlug ? { url: abs(`/artists/${w.hostSlug}`) } : {}) };
   const virtual = { '@type': 'VirtualLocation', url: abs(path) }; // the join link is never published; the listing page is the place to find the class
   return {
     '@context': CTX, '@type': 'Event',
@@ -67,8 +70,9 @@ export function workshopJsonLd(w: Workshop) {
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: w.mode === 'online' ? 'https://schema.org/OnlineEventAttendanceMode' : w.mode === 'hybrid' ? 'https://schema.org/MixedEventAttendanceMode' : 'https://schema.org/OfflineEventAttendanceMode',
     location: w.mode === 'online' ? virtual : w.mode === 'hybrid' ? [place, virtual] : place,
-    organizer: { '@type': 'Organization', name: w.host },
-    ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' })) } : {}),
+    organizer, performer: organizer, // the host runs the session; Google lists both as optional
+    ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' })) }
+      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } } : {}), // a paid workshop with no price rows stays contact-only: no price is invented
     ...(w.schedule ? { eventSchedule: {
       '@type': 'Schedule', repeatFrequency: w.schedule.repeat === 'monthly' ? 'P1M' : 'P1W', scheduleTimezone: 'Asia/Kolkata', startTime: w.schedule.time, duration: `PT${w.schedule.durationMin}M`,
       byDay: w.schedule.days.map(d => `https://schema.org/${DAY_IRI[d]}`),

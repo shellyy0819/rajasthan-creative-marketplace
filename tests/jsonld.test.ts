@@ -52,6 +52,23 @@ describe('workshopJsonLd', () => {
     expect(j).not.toHaveProperty('offers');
     expect(j).not.toHaveProperty('remainingAttendeeCapacity');
   });
+  it('links the organizer to the host profile and names the host as performer, only when the host has a page', () => {
+    const withPage = workshopJsonLd({ ...workshop, hostSlug: 'shauk-and-stuff' }) as any;
+    expect(withPage.organizer).toEqual({ '@type': 'Organization', name: 'Shauk and Stuff', url: 'https://rr.test/artists/shauk-and-stuff' });
+    expect(withPage.performer).toEqual(withPage.organizer);
+    const noPage = workshopJsonLd(workshop) as any;
+    expect(noPage.organizer).toEqual({ '@type': 'Organization', name: 'Shauk and Stuff' });
+    expect(noPage.organizer).not.toHaveProperty('url');
+    expect(noPage.performer).toEqual(noPage.organizer);
+  });
+  it('offers a free workshop at price 0, and still invents no price for a paid one without price rows', () => {
+    const free = workshopJsonLd({ ...workshop, type: 'FREE', pricePaise: 0 }) as any;
+    expect(free.offers).toMatchObject({ '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: 'https://rr.test/workshops/beginner-crochet-w1', availability: 'https://schema.org/InStock' });
+    expect(workshopJsonLd({ ...workshop, type: 'PAID', prices: [] }) as any).not.toHaveProperty('offers');
+    const rows = workshopJsonLd({ ...workshop, prices: [{ label: 'Per person', amountPaise: 49900 } as any] }) as any;
+    expect(rows.offers).toHaveLength(1);
+    expect(rows.offers[0]).toMatchObject({ name: 'Per person', price: '499.00' });
+  });
   it('omits addressRegion when the city has no state', () => {
     const { cityState: _s, ...noState } = workshop;
     const j = workshopJsonLd(noState) as any;
@@ -98,7 +115,8 @@ describe('brand alternate names', () => {
   it('organization and website carry the same alternate names, never Craftify', () => {
     const org = organizationJsonLd() as any;
     const site = websiteJsonLd() as any;
-    expect(org.alternateName).toEqual(['Craftofy Online', 'craftofy.online']);
+    expect(org.alternateName).toEqual(['Craftofy Online']);
+    expect(org.alternateName).not.toContain('craftofy.online'); // a bare domain can be picked as the site name
     expect(site.alternateName).toEqual(org.alternateName);
     expect(JSON.stringify([org, site])).not.toMatch(/craftify/i);
   });
