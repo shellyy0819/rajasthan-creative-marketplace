@@ -82,7 +82,9 @@ export function CityInput({ name = 'city', defaultCity, defaultRef, required = f
       <span className={`place-field${loading ? ' busy' : ''}`}>
         <input
           ref={inputRef} name={name} value={value} required={required} maxLength={200}
-          placeholder="Search your city, e.g. Udaipur" title={CHOOSE} {...inputProps}
+          placeholder="Search your city, e.g. Udaipur" {...inputProps}
+          // While the suggestions are open they are the guidance: the browser's "Choose a city" bubble would sit on top of the first one. The form is still blocked.
+          onInvalid={e => { if (list) e.preventDefault(); }}
           aria-invalid={ariaInvalid ? true : undefined}
           aria-describedby={describedBy}
           onChange={e => {
