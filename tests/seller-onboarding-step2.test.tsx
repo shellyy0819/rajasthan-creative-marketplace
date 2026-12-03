@@ -369,6 +369,6 @@ describe('onboarding step 2: Other category', () => {
     finish();
     await waitFor(() => expect(toastMessage()).toBe('Category limit reached (100).'));
     expectToastFor(typed()!, 'Category limit reached (100).');
-    expect(document.activeElement).toBe(typed());
+    await waitFor(() => expect(document.activeElement).toBe(typed())); // after a server reply the focus moves in an effect, a moment after the toast
   });
 });
