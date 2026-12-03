@@ -90,6 +90,25 @@ describe('onboarding step 2 errors', () => {
     finish();
     expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add an Instagram handle or a website.');
   });
+  it('the combined error marks BOTH fields (red border) so the person sees it concerns either one; the message still shows once, and typing in either field clears both', async () => {
+    await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
+    finish();
+    const insta = screen.getByLabelText('Instagram') as HTMLInputElement;
+    const site = screen.getByLabelText('Website') as HTMLInputElement;
+    expect(insta.getAttribute('aria-invalid')).toBe('true');
+    expect(site.getAttribute('aria-invalid')).toBe('true');
+    expect(site.getAttribute('aria-describedby')).toContain('err-instagram'); // the website field reads the same message
+    expect(screen.getAllByText('Add an Instagram handle or a website.')).toHaveLength(1);
+    fireEvent.change(site, { target: { value: 'https://meera.example' } });
+    expect(insta.getAttribute('aria-invalid')).toBeNull();
+    expect(site.getAttribute('aria-invalid')).toBeNull();
+  });
+  it('a missing website the seller chose as a contact method marks only the Website field', async () => {
+    await openStep2({ instagram: '', website: '', contactMethods: ['website'] });
+    finish();
+    expect((screen.getByLabelText('Website') as HTMLInputElement).getAttribute('aria-invalid')).toBe('true');
+    expect((screen.getByLabelText('Instagram') as HTMLInputElement).getAttribute('aria-invalid')).toBeNull();
+  });
   it('logo is optional: no marker, no error, and Finish submits without a logoUrl', async () => {
     await openStep2({ logoUrl: '' });
     expect(screen.getByRole('heading', { name: 'Logo or profile photo (optional)' })).toBeTruthy();

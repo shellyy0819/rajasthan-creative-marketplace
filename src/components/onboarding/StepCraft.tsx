@@ -4,7 +4,7 @@ import { CityInput, type PickedCity } from '@/components/CityInput';
 import { FieldError } from '@/components/onboarding/FieldError';
 import { LogoUpload } from '@/components/onboarding/LogoUpload';
 import { collapseSpaces } from '@/lib/category-name';
-import { validateNewCategory, validateOnboarding, type FieldErrors, type OnboardingInput } from '@/lib/onboarding-validate';
+import { INSTAGRAM_OR_WEBSITE_ERROR, validateNewCategory, validateOnboarding, type FieldErrors, type OnboardingInput } from '@/lib/onboarding-validate';
 import type { ContactMethod } from '@/lib/types';
 
 export const DESCRIPTION_MAX = 200;
@@ -122,6 +122,8 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
   const errors: FieldErrors = { ...serverErrors, ...(submitted && !result.ok ? result.errors : {}) };
   const err = (k: keyof FieldErrors) => errors[k];
   const bad = (k: keyof FieldErrors) => (errors[k] ? true : undefined);
+  // "Instagram or website" belongs to both fields: the message shows once (under Instagram), both inputs get the red border, and the website field reads the same message.
+  const eitherLink = errors.instagram === INSTAGRAM_OR_WEBSITE_ERROR;
   const desc = (k: keyof FieldErrors, ...extra: string[]) => [errors[k] ? `err-${k}` : '', ...extra].filter(Boolean).join(' ') || undefined;
 
   const waValue = value.sameAsMobile ? mobile : value.whatsapp;
@@ -228,7 +230,7 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
       <label>
         <span className="lbl">Website</span>
         <input name="website" type="url" inputMode="url" maxLength={200} placeholder="https://" value={value.website} onChange={e => onChange({ website: e.target.value })}
-          aria-invalid={bad('website')} aria-describedby={desc('website')} />
+          aria-invalid={bad('website') ?? (eitherLink ? true : undefined)} aria-describedby={desc('website', ...(eitherLink ? ['err-instagram'] : []))} />
       </label>
       <FieldError id="err-website" message={err('website')} />
 
