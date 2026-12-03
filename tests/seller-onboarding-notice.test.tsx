@@ -42,11 +42,20 @@ describe('draft-review notice before submit', () => {
     const id = dlg.getAttribute('aria-describedby')!;
     expect(document.getElementById(id)?.textContent).toMatch(/starts as a draft/);
   });
-  it('does not open when Step 2 is invalid, and shows the inline errors', async () => {
-    await openStep2({ brandName: '' });
+  it('does not open when Step 2 is invalid, and shows the error toast', async () => {
+    await openStep2({ brandName: 'a'.repeat(101) }); // filled but wrong: an empty one keeps Finish disabled
+    expect(finishBtn().disabled).toBe(false);
     clickFinish();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Enter your brand name.')).toBeTruthy();
+    expect(document.querySelector('.rr-toast > span')?.textContent).toBe('Your brand name must be 100 characters or fewer.');
+    expect(screen.getByLabelText('Business or brand name').getAttribute('aria-invalid')).toBe('true');
+    expect(posts).toBe(0);
+  });
+  it('does not open while a mandatory field is empty: Finish stays disabled', async () => {
+    await openStep2({ brandName: '' });
+    expect(finishBtn().disabled).toBe(true);
+    clickFinish();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(posts).toBe(0);
   });
 

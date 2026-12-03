@@ -39,6 +39,8 @@ async function openStep2() {
 }
 const btn = () => screen.getByRole('button', { name: 'Finish and add my first product' }) as HTMLButtonElement;
 const finish = () => { fireEvent.click(btn()); fireEvent.click(screen.getByRole('button', { name: 'Got it, finish' })); };
+/** Every message is one toast at a time: its words (without the close button). */
+const toastMessage = () => document.querySelector('.rr-toast > span')?.textContent ?? null;
 
 describe('onboarding submit', () => {
   const pending = () => { onboarding = () => new Promise(() => {}); };
@@ -72,25 +74,32 @@ describe('onboarding submit', () => {
     expect(posts).toBe(1);
   });
 
-  it('422 shows server errors on fields and stays on step 2 when only step 2 fields are wrong', async () => {
+  it('422 shows the server error in one toast, marks the field and stays on step 2 when only step 2 fields are wrong', async () => {
     onboarding = async () => reply(422, { errors: { brandName: 'Brand taken.' } });
     await openStep2(); finish();
     const input = await screen.findByLabelText('Business or brand name');
     await waitFor(() => expect(input.getAttribute('aria-invalid')).toBe('true'));
-    expect(document.getElementById(input.getAttribute('aria-describedby')!.split(' ')[0])!.textContent).toBe('Brand taken.');
+    expect(document.querySelectorAll('.rr-toast')).toHaveLength(1);
+    expect(toastMessage()).toBe('Brand taken.');
+    expect(document.querySelectorAll('.field-error, .onboard-banner')).toHaveLength(0); // nothing inline
     expect(screen.getByText('Step 2 of 2: Your business')).toBeTruthy();
     fireEvent.change(input, { target: { value: 'Other' } });
+    expect(input.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByText('Brand taken.')).toBeNull();
   });
 
-  it('editing one field clears only that field server error; the others stay', async () => {
-    onboarding = async () => reply(422, { errors: { brandName: 'Brand taken.', category: 'That category was removed.' } });
+  it('several server errors: one toast with the first in page order; editing one field clears only that field\'s red border, the others stay', async () => {
+    onboarding = async () => reply(422, { errors: { category: 'That category was removed.', brandName: 'Brand taken.' } });
     await openStep2(); finish();
     const input = await screen.findByLabelText('Business or brand name');
-    await screen.findByText('That category was removed.');
+    const category = screen.getByLabelText('Category');
+    await waitFor(() => expect(toastMessage()).toBe('Brand taken.')); // brand name comes before category on the page
+    expect(document.querySelectorAll('.rr-toast')).toHaveLength(1);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(category.getAttribute('aria-invalid')).toBe('true');
     fireEvent.change(input, { target: { value: 'Other' } });
-    expect(screen.queryByText('Brand taken.')).toBeNull();
-    expect(screen.getByText('That category was removed.')).toBeTruthy();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(category.getAttribute('aria-invalid')).toBe('true');
   });
 
   it('focus moves to the new step heading on Continue and Back, but not on first mount', async () => {

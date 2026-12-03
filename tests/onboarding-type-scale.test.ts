@@ -18,7 +18,7 @@ describe('onboarding type scale', () => {
     expect(rule('.onboard-fine,.onboard-hint')).toContain('font-size:11px');
   });
   it('body text in lists, notes and the done screen is 12px', () => {
-    for (const s of ['.onboard-points', '.onboard-note', '.onboard-next', '.onboard-done-link', '.onboard-banner']) expect(rule(s), s).toContain('font-size:12px');
+    for (const s of ['.onboard-points', '.onboard-note', '.onboard-next', '.onboard-done-link']) expect(rule(s), s).toContain('font-size:12px');
     expect(rule('.onboard-form .onboard-check')).toContain('font-size:12px');
   });
   it('"Verified by Google" is a small note: 11px, not the browser\'s smaller default', () => { expect(rule('.onboard-verified')).toContain('font-size:11px'); });

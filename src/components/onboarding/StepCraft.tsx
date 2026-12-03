@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { CityInput, type PickedCity } from '@/components/CityInput';
-import { FieldError } from '@/components/onboarding/FieldError';
 import { LogoUpload } from '@/components/onboarding/LogoUpload';
 import { collapseSpaces } from '@/lib/category-name';
 import { INSTAGRAM_OR_WEBSITE_ERROR, validateNewCategory, validateOnboarding, type FieldErrors, type OnboardingInput } from '@/lib/onboarding-validate';
@@ -55,7 +54,7 @@ const METHODS: { id: ContactMethod; label: string; note?: string }[] = [
 const METHOD_IDS = METHODS.map(m => m.id);
 
 /** Where each error key is shown, in page order (the first one gets focus). */
-const ORDER = ['brandName', 'category', 'description', 'cityRef', 'instagram', 'website', 'logoUrl', 'contactMethods', 'whatsapp', 'mobile'] as const;
+export const ORDER = ['brandName', 'category', 'description', 'cityRef', 'instagram', 'website', 'logoUrl', 'contactMethods', 'whatsapp', 'mobile'] as const;
 const FOCUS: Record<string, string> = {
   brandName: '[name="brandName"]', category: '[name="category"]', description: '[name="description"]', cityRef: 'input[name="city"]',
   instagram: '[name="instagram"]', website: '[name="website"]', logoUrl: '[data-field="logoUrl"]',
@@ -86,7 +85,30 @@ export function buildPayload(c: Craft, fullName: string, mobile: string, known: 
   return { ok: false as const, errors };
 }
 
-export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit, submitting = false, serverErrors = {} }: {
+/** The words of a toast. The "Instagram or website" rule belongs to two fields, so the toast says that one is enough. */
+export const toastText = (message: string) => (message === INSTAGRAM_OR_WEBSITE_ERROR ? `${message} One is enough.` : message);
+
+/**
+ * Every mandatory field is filled (not yet checked for format: that is what the toast says after Finish). Finish stays disabled until then:
+ * name of the brand, a category (the typed name for Other), a description, a city picked from the list, an Instagram handle or a website,
+ * a way to reach them, and the value each chosen way needs.
+ */
+export function isCraftComplete(c: Craft, mobile: string): boolean {
+  const filled = (v: string) => v.trim().length > 0;
+  const has = (m: ContactMethod) => c.contactMethods.includes(m);
+  return filled(c.brandName)
+    && (c.category === OTHER_CATEGORY ? filled(c.newCategory) : filled(c.category))
+    && filled(c.description)
+    && !!c.city
+    && (filled(c.instagram) || filled(c.website))
+    && c.contactMethods.length > 0
+    && (!has('whatsapp') || filled(c.sameAsMobile ? mobile : c.whatsapp))
+    && (!has('instagram') || filled(c.instagram))
+    && (!has('website') || filled(c.website))
+    && (!has('phone') || filled(mobile));
+}
+
+export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit, submitting = false, serverErrors = {}, onToast }: {
   value: Craft;
   onChange: (patch: Partial<Craft>) => void;
   fullName: string;
@@ -96,6 +118,8 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
   submitting?: boolean;
   /** Field errors the server returned (422); they clear as soon as the seller edits anything. */
   serverErrors?: FieldErrors;
+  /** Where every message goes: one toast at a time (red for an error, green for a success). Nothing is written under the fields. */
+  onToast: (kind: 'success' | 'error', text: string) => void;
 }) {
   const [categories, setCategories] = useState<string[]>([]);
   const [categoriesDown, setCategoriesDown] = useState(false);
@@ -120,11 +144,9 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
   // After the first Finish attempt the errors follow the fields live, so each one clears as soon as it is fixed.
   const result = buildPayload(value, fullName, mobile, categories);
   const errors: FieldErrors = { ...serverErrors, ...(submitted && !result.ok ? result.errors : {}) };
-  const err = (k: keyof FieldErrors) => errors[k];
   const bad = (k: keyof FieldErrors) => (errors[k] ? true : undefined);
   // "Instagram or website" belongs to both fields: the message takes the place of the "Add at least one." hint under the heading (shown once), both inputs get the red border and both read it.
   const eitherLink = errors.instagram === INSTAGRAM_OR_WEBSITE_ERROR;
-  const desc = (k: keyof FieldErrors, ...extra: string[]) => [errors[k] ? `err-${k}` : '', ...extra].filter(Boolean).join(' ') || undefined;
 
   const waValue = value.sameAsMobile ? mobile : value.whatsapp;
   const toggle = (m: ContactMethod) => onChange({
@@ -151,6 +173,7 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
     setSubmitted(true);
     if (result.ok) { onSubmit(result.value); return; }
     const first = ORDER.find(k => result.errors[k]);
+    if (first) onToast('error', toastText(result.errors[first]!)); // one error at a time: the first in page order; every wrong field keeps its red border
     const el = first ? formRef.current?.querySelector<HTMLElement>(focusFor(first)) : null;
     el?.scrollIntoView?.({ block: 'center' });
     el?.focus();
@@ -164,38 +187,35 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
       <label>
         <span className="lbl">Business or brand name</span>
         <input name="brandName" required maxLength={100} value={value.brandName} onChange={e => onChange({ brandName: e.target.value })}
-          aria-invalid={bad('brandName')} aria-describedby={desc('brandName')} />
+          aria-invalid={bad('brandName')} />
       </label>
-      <FieldError id="err-brandName" message={err('brandName')} />
 
       <label>
         <span className="lbl">Category</span>
         <select name="category" required value={value.category}
           onChange={e => { focusOther.current = e.target.value === OTHER_CATEGORY; onChange({ category: e.target.value }); }}
-          aria-invalid={isOther ? undefined : bad('category')} aria-describedby={isOther ? undefined : desc('category')}>
+          aria-invalid={isOther ? undefined : bad('category')} aria-describedby={undefined}>
           <option value="">Choose a category</option>
           {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}
           <option value={OTHER_CATEGORY}>Other (add a new category)</option>
         </select>
         {categoriesDown && <small>Categories could not be loaded. Refresh the page to try again.</small>}
       </label>
-      {!isOther && <FieldError id="err-category" message={err('category')} />}
       {isOther && (
         <>
           <label>
             <span className="lbl">Your category</span>
             <input ref={otherRef} name="newCategory" required maxLength={100} value={value.newCategory} onChange={e => onChange({ newCategory: e.target.value })}
-              aria-invalid={bad('category')} aria-describedby={desc('category', 'hint-newCategory')} />
+              aria-invalid={bad('category')} aria-describedby="hint-newCategory" />
           </label>
           <p className="onboard-hint" id="hint-newCategory">Tell us what you make</p>
-          <FieldError id="err-category" message={err('category')} />
         </>
       )}
 
       <label>
         <span className="lbl">Short description</span>
         <textarea name="description" required rows={4} value={value.description} onChange={e => onChange({ description: e.target.value })}
-          aria-invalid={bad('description')} aria-describedby={desc('description', 'hint-description')} />
+          aria-invalid={bad('description')} aria-describedby="hint-description" />
       </label>
       <p className="onboard-counter" id="hint-description">
         <span>A line or two about what you make.</span>
@@ -203,13 +223,12 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
       </p>
       {/* Only the over-limit state is announced, once: the text is constant, so further keystrokes do not re-announce it. */}
       {value.description.length > DESCRIPTION_MAX && <span className="sr-only" role="status">Description is over {DESCRIPTION_MAX} characters.</span>}
-      <FieldError id="err-description" message={err('description')} />
 
       <div className="onboard-pair">
         <label>
           <span className="lbl">City</span>
           <CityInput required valueFormat="name" defaultRef={value.city ?? undefined} onPick={city => onChange({ city })}
-            ariaInvalid={!!errors.cityRef} describedBy={desc('cityRef', 'hint-city')} />
+            ariaInvalid={!!errors.cityRef} describedBy="hint-city" onMessage={onToast} />
         </label>
         <label>
           <span className="lbl">State</span>
@@ -217,32 +236,28 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
         </label>
       </div>
       <p className="onboard-hint" id="hint-city">Start typing your city and pick it from the list. The state fills in for you.</p>
-      <FieldError id="err-cityRef" message={err('cityRef')} />
 
       <h2 className="onboard-sub">Where can people see your work?</h2>
-      {eitherLink ? <FieldError id="err-links" message={`${INSTAGRAM_OR_WEBSITE_ERROR} One is enough.`} /> : <p className="onboard-hint">Add at least one.</p>}
+      <p className="onboard-hint">Add at least one.</p>
       <label>
         <span className="lbl">Instagram</span>
         <input name="instagram" autoCapitalize="none" maxLength={31} placeholder="@yourhandle" value={value.instagram} onChange={e => onChange({ instagram: e.target.value })}
-          aria-invalid={bad('instagram')} aria-describedby={eitherLink ? 'err-links' : desc('instagram')} />
+          aria-invalid={bad('instagram')} />
       </label>
-      <FieldError id="err-instagram" message={eitherLink ? undefined : err('instagram')} />
       <label>
         <span className="lbl">Website</span>
         <input name="website" type="url" inputMode="url" maxLength={200} placeholder="https://" value={value.website} onChange={e => onChange({ website: e.target.value })}
-          aria-invalid={bad('website') ?? (eitherLink ? true : undefined)} aria-describedby={desc('website', ...(eitherLink ? ['err-links'] : []))} />
+          aria-invalid={bad('website') ?? (eitherLink ? true : undefined)} />
       </label>
-      <FieldError id="err-website" message={err('website')} />
 
       <h2 className="onboard-sub">Logo or profile photo (optional)</h2>
       <p className="onboard-hint">A square photo works best, at least 400 by 400.</p>
       <LogoUpload value={value.logoUrl} onChange={logoUrl => onChange({ logoUrl })} onBusyChange={setLogoBusy}
-        invalid={!!errors.logoUrl} describedBy={desc('logoUrl')} />
-      <FieldError id="err-logoUrl" message={err('logoUrl')} />
+        invalid={!!errors.logoUrl} onMessage={onToast} />
 
       <h2 className="onboard-sub" id="contact-heading">How should customers reach you? <b className="onboard-req" aria-hidden="true">*</b></h2>
       <p className="onboard-hint">Choose at least one. You can add more later.</p>
-      <div className="onboard-toggles" role="group" aria-labelledby="contact-heading" aria-describedby={desc('contactMethods')}>
+      <div className="onboard-toggles" role="group" aria-labelledby="contact-heading">
         {METHODS.map(m => (
           <label key={m.id} className="onboard-check onboard-method">
             <input type="checkbox" data-method={m.id} name="contactMethods" value={m.id} checked={value.contactMethods.includes(m.id)} onChange={() => toggle(m.id)} />
@@ -250,8 +265,6 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
           </label>
         ))}
       </div>
-      <FieldError id="err-contactMethods" message={err('contactMethods')} />
-      <FieldError id="err-mobile" message={err('mobile')} />
       {value.contactMethods.includes('whatsapp') && (
         <div className="onboard-panel">
           <label>
@@ -259,10 +272,9 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
             <span className="onboard-mobile">
               <span className="onboard-prefix" aria-hidden="true">+91</span>
               <input name="whatsapp" type="tel" inputMode="numeric" autoComplete="off" maxLength={14} value={waValue} readOnly={value.sameAsMobile}
-                onChange={e => onChange({ whatsapp: e.target.value })} aria-invalid={bad('whatsapp')} aria-describedby={desc('whatsapp')} />
+                onChange={e => onChange({ whatsapp: e.target.value })} aria-invalid={bad('whatsapp')} />
             </span>
           </label>
-          <FieldError id="err-whatsapp" message={err('whatsapp')} />
           <label className="onboard-check">
             <input type="checkbox" checked={value.sameAsMobile} onChange={e => onChange({ sameAsMobile: e.target.checked, ...(e.target.checked ? {} : { whatsapp: mobile }) })} />
             <span>Same as my mobile number</span>
@@ -275,7 +287,7 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
 
       <div className="onboard-actions">
         <button type="button" className="button" onClick={onBack}>Back</button>
-        <button type="submit" className="button primary onboard-finish" disabled={logoBusy || submitting} aria-busy={logoBusy || submitting}>Finish and add my first product</button>
+        <button type="submit" className="button primary onboard-finish" disabled={!isCraftComplete(value, mobile) || logoBusy || submitting} aria-busy={logoBusy || submitting}>Finish and add my first product</button>
       </div>
     </form>
   );

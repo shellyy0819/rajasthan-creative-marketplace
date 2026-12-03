@@ -45,17 +45,28 @@ describe('onboarding step 1', () => {
     }
     expect(email.readOnly).toBe(true); // required does not make the pre-filled email editable
   });
-  it('blank name shows error and aria-invalid', () => {
+  it('a blank name keeps Continue disabled', () => {
     render(<SellerOnboarding {...props} initialName="" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.change(screen.getByLabelText(/Mobile number/), { target: { value: '9876543210' } });
+    const cont = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
+    expect(cont.disabled).toBe(true);
+    fireEvent.click(cont);
+    expect(screen.getByText('Step 1 of 2: You')).toBeTruthy();
+  });
+  it('a name that is filled but wrong shows its error in the toast, aria-invalid and focus; fixing it clears both', () => {
+    render(<SellerOnboarding {...props} initialName="" />);
     const input = screen.getByLabelText('Full name');
+    fireEvent.change(input, { target: { value: 'a'.repeat(101) } });
+    fireEvent.change(screen.getByLabelText(/Mobile number/), { target: { value: '9876543210' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    const id = input.getAttribute('aria-describedby')!;
-    expect(document.getElementById(id)?.textContent).toMatch(/full name/i);
+    expect(document.querySelectorAll('.rr-toast')).toHaveLength(1);
+    expect(document.querySelector('.rr-toast > span')?.textContent).toMatch(/full name/i);
+    expect(document.querySelectorAll('.field-error')).toHaveLength(0);
     expect(document.activeElement).toBe(input);
     fireEvent.change(input, { target: { value: 'Asha' } });
     expect(input.getAttribute('aria-invalid')).toBeNull();
-    expect(document.getElementById(id)).toBeNull();
+    expect(document.querySelector('.rr-toast')).toBeNull();
   });
   it('short mobile shows "Enter a 10-digit mobile number."', () => {
     render(<SellerOnboarding {...props} />);

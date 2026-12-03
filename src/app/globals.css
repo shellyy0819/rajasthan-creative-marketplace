@@ -3827,16 +3827,6 @@ button.onboard-stepper-btn {
 }
 
 /* Onboarding submit feedback and done screen */
-.onboard-banner {
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--danger-line);
-  border-radius: 6px;
-  background: var(--white);
-  color: var(--danger);
-  font-size: 12px;
-  line-height: 1.6;
-}
 .onboard-done h1:focus {
   outline: none;
 }

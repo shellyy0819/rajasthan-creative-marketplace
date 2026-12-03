@@ -40,9 +40,11 @@ async function readSize(file: File): Promise<{ width: number; height: number } |
  * Logo or profile photo: checks the file in the browser (JPG or PNG, at least 400 by 400, up to 5 MB), then sends it
  * straight to S3 with a signed form from /api/uploads/seller-logo. `value` is the uploaded public URL.
  */
-export function LogoUpload({ value, onChange, onBusyChange, invalid, describedBy }: {
+export function LogoUpload({ value, onChange, onBusyChange, invalid, describedBy, onMessage }: {
   value: string; onChange: (url: string) => void; onBusyChange: (busy: boolean) => void;
   invalid?: boolean; describedBy?: string;
+  /** Where an upload problem goes instead of under the button (a toast). Left out, it shows under the button. */
+  onMessage?: (kind: 'success' | 'error', text: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -53,6 +55,7 @@ export function LogoUpload({ value, onChange, onBusyChange, invalid, describedBy
   useEffect(() => { busyCb.current = onBusyChange; });
   useEffect(() => { busyCb.current(busy); }, [busy]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { if (error && onMessage) onMessage('error', error); }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(file: File) {
     setBusy(true); setError(''); setRetryable(false);
@@ -94,7 +97,7 @@ export function LogoUpload({ value, onChange, onBusyChange, invalid, describedBy
     await send(file);
   }
 
-  const describe = [describedBy, error ? 'err-logo-upload' : ''].filter(Boolean).join(' ') || undefined;
+  const describe = [describedBy, error && !onMessage ? 'err-logo-upload' : ''].filter(Boolean).join(' ') || undefined;
   return (
     <div className="logo-upload">
       <div className={`logo-preview${value ? ' has-photo' : ''}`}>
@@ -114,7 +117,7 @@ export function LogoUpload({ value, onChange, onBusyChange, invalid, describedBy
         <small className="onboard-hint">Camera or gallery. JPG or PNG, up to 5 MB.</small>
         <small className="onboard-hint logo-tip">Tip: a close-up photo is much easier for attendees to see in the small round frame.</small>
         {busy && <small className="onboard-hint" role="status">Uploading…</small>}
-        {error && (
+        {error && !onMessage && (
           <p className="field-error" id="err-logo-upload" role="alert"><span>{error}</span></p>
         )}
         {error && retryable && (

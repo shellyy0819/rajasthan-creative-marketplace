@@ -2,12 +2,12 @@
 import { gaSignUp } from '@/lib/ga-events';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { signIn } from 'next-auth/react';
-import { FieldError } from '@/components/onboarding/FieldError';
-import { EMPTY_CRAFT, StepCraft, sanitizeCraft, type Craft } from '@/components/onboarding/StepCraft';
+import { Toast, ERROR_TOAST_MS, TOAST_MS, type ToastState } from '@/components/Toast';
+import { EMPTY_CRAFT, ORDER, StepCraft, sanitizeCraft, toastText, type Craft } from '@/components/onboarding/StepCraft';
 import { Stepper } from '@/components/onboarding/Stepper';
 import { OnboardingDone } from '@/components/onboarding/OnboardingDone';
 import { DraftNoticeDialog } from '@/components/onboarding/DraftNoticeDialog';
-import { validateFullName, validateMobile, type FieldErrors, type OnboardingInput } from '@/lib/onboarding-validate';
+import { INSTAGRAM_OR_WEBSITE_ERROR, validateFullName, validateMobile, type FieldErrors, type OnboardingInput } from '@/lib/onboarding-validate';
 
 export type SellerOnboardingProps = {
   initialName: string; initialEmail: string; postsUrl: string; postsUrlNew: string;
@@ -44,7 +44,10 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
   const mobileRef = useRef<HTMLInputElement>(null);
   const touched = useRef(false);
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
-  const [notice, setNotice] = useState('');
+  // Every message is ONE toast at a time (red for an error, green for a success); nothing is written under the fields.
+  const [toast, setToast] = useState<ToastState>(null);
+  const notify = useCallback((kind: 'success' | 'error', text: string) => setToast({ id: Date.now() + Math.random(), kind, text }), []);
+  const closeToast = useCallback(() => setToast(null), []);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const pendingFocus = useRef<'fullName' | 'mobile' | null>(null);
@@ -89,7 +92,7 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
   function persist(patch: Partial<Draft>, edited: string[] = []) {
     touched.current = true;
     if (edited.length) setServerErrors(e => (edited.some(k => k in e) ? Object.fromEntries(Object.entries(e).filter(([k]) => !edited.includes(k))) : e));
-    setNotice('');
+    setToast(null);
     saveDraft({ email: initialEmail, step, fullName, mobile, craft: craftRef.current, ...patch });
   }
 
@@ -109,20 +112,22 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
   function onCraft(patch: Partial<Craft>) {
     const merged = { ...craftRef.current, ...patch };
     setCraft(merged);
-    const keyOf: Record<string, string[]> = { city: ['cityRef'], sameAsMobile: ['whatsapp'], newCategory: ['category'], contactMethods: ['contactMethods', 'whatsapp'] };
+    // The server says "Instagram or website" once, under Instagram, but it belongs to both fields: editing either one clears it.
+    const sharedLinkError = serverErrors.instagram === INSTAGRAM_OR_WEBSITE_ERROR;
+    const keyOf: Record<string, string[]> = { city: ['cityRef'], sameAsMobile: ['whatsapp'], newCategory: ['category'], contactMethods: ['contactMethods', 'whatsapp'], ...(sharedLinkError ? { website: ['website', 'instagram'] } : {}) };
     persist({ craft: merged }, Object.keys(patch).flatMap(k => keyOf[k] ?? [k]));
   }
   async function submit(payload: OnboardingInput) {
     if (inFlight.current) return;
     inFlight.current = true;
     setSubmitting(true);
-    setNotice('');
+    setToast(null);
     let keepLocked = false; // a 401 redirect is under way: the button stays disabled until the page leaves
     try {
       let res: Response;
       try {
         res = await fetch('/api/onboarding', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-      } catch { setNotice('We could not reach Craftofy. Check your connection and try again.'); return; }
+      } catch { notify('error', 'We could not reach Craftofy. Check your connection and try again.'); return; }
       let body: { errors?: unknown; error?: unknown } | null = null;
       try { body = await res.json(); } catch { /* not JSON */ }
       if (res.status === 200 && body) {
@@ -136,17 +141,17 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
       } else if (res.status === 401) {
         keepLocked = true;
         saveDraft({ email: initialEmail, step: 2, fullName, mobile, craft: craftRef.current }); // make sure nothing typed is lost
-        setNotice('Your session ended. Taking you to sign in again.');
+        notify('error', 'Your session ended. Taking you to sign in again.');
         // The draft is already in sessionStorage (written on every edit); a failed redirect unlocks the form.
         Promise.resolve(signIn('google', { callbackUrl: '/sell' })).catch(() => {
-          inFlight.current = false; setSubmitting(false); setNotice(RETRY);
+          inFlight.current = false; setSubmitting(false); notify('error', RETRY);
         });
       } else if (res.status === 403) {
-        setNotice(typeof body?.error === 'string' && body.error ? body.error : 'This account cannot sell on Craftofy.');
+        notify('error', typeof body?.error === 'string' && body.error ? body.error : 'This account cannot sell on Craftofy.');
       } else if (res.status === 429) {
-        setNotice('Too many attempts. Please wait a minute and try again.');
+        notify('error', 'Too many attempts. Please wait a minute and try again.');
       } else {
-        setNotice(RETRY);
+        notify('error', RETRY);
       }
     } finally {
       if (!keepLocked) { inFlight.current = false; setSubmitting(false); }
@@ -175,18 +180,22 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
       else loose.push(v); // e.g. `form` or an unknown key: no field to hang it on, so say it at the top
     }
     setServerErrors(clean);
-    setNotice(loose.join(' '));
+    // One toast: the first field message in page order, else what has no field to hang on.
+    const first = [...STEP1_KEYS, ...ORDER].find(k => clean[k as keyof FieldErrors]);
+    if (first) notify('error', toastText(clean[first as keyof FieldErrors]!));
+    else if (loose.length) notify('error', loose.join(' '));
     if (clean.fullName || clean.mobile) {
       setErrors({ fullName: clean.fullName, mobile: clean.mobile });
       pendingFocus.current = clean.fullName ? 'fullName' : 'mobile';
       setStep(1);
       saveDraft({ email: initialEmail, step: 1, fullName, mobile, craft: craftRef.current }); // not persist(): that would clear the errors just set
-    } else if (!Object.keys(clean).length && !loose.length) setNotice(RETRY);
+    } else if (!Object.keys(clean).length && !loose.length) notify('error', RETRY);
   }
   function next(e: React.FormEvent) {
     e.preventDefault();
     const errs: Errors = { fullName: nameError(fullName), mobile: mobileError(mobile) };
     setErrors(errs);
+    if (errs.fullName || errs.mobile) notify('error', (errs.fullName ?? errs.mobile)!);
     if (errs.fullName) { nameRef.current?.scrollIntoView?.({ block: 'center' }); nameRef.current?.focus(); return; }
     if (errs.mobile) { mobileRef.current?.scrollIntoView?.({ block: 'center' }); mobileRef.current?.focus(); return; }
     moved.current = true;
@@ -202,7 +211,6 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
     <section className="onboard-wrap">
       <div className="onboard-card" ref={cardRef}>
         <Stepper step={step} onGoTo={s => { if (s === 1) goBack(); }} />
-        {notice && <p className="onboard-banner" role="alert">{notice}</p>}
         {step === 1 ? (
           <form className="admin-form onboard-form" onSubmit={next} noValidate>
             <h1 tabIndex={-1}>Tell us about you</h1>
@@ -210,9 +218,8 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
             <label>
               <span className="lbl">Full name</span>
               <input ref={nameRef} name="fullName" required maxLength={100} autoComplete="name" value={fullName} onChange={e => onName(e.target.value)}
-                aria-invalid={errors.fullName ? true : undefined} aria-describedby={errors.fullName ? 'err-fullName' : undefined} />
+                aria-invalid={errors.fullName ? true : undefined} />
             </label>
-            <FieldError id="err-fullName" message={errors.fullName} />
             <label>
               <span className="lbl">Email address</span>
               <input name="email" type="email" value={initialEmail} readOnly required />
@@ -223,19 +230,19 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
               <span className="onboard-mobile">
                 <span className="onboard-prefix" aria-hidden="true">+91</span>
                 <input ref={mobileRef} name="mobile" type="tel" required inputMode="numeric" autoComplete="tel-national" maxLength={14} value={mobile} onChange={e => onMobile(e.target.value)}
-                  aria-invalid={errors.mobile ? true : undefined} aria-describedby={errors.mobile ? 'err-mobile hint-mobile' : 'hint-mobile'} />
+                  aria-invalid={errors.mobile ? true : undefined} aria-describedby="hint-mobile" />
               </span>
             </label>
-            <FieldError id="err-mobile" message={errors.mobile} />
             <p className="onboard-hint" id="hint-mobile">10-digit mobile number. We do not send a code. Customers do not see it unless you choose Phone as a contact method.</p>
-            <button type="submit" className="button primary onboard-cta">Continue</button>
+            <button type="submit" className="button primary onboard-cta" disabled={!fullName.trim() || !mobile.trim()}>Continue</button>
           </form>
         ) : (
           <StepCraft value={craft} onChange={onCraft} fullName={fullName} mobile={mobile}
-            onBack={goBack} onSubmit={askConfirm} submitting={submitting} serverErrors={serverErrors} />
+            onBack={goBack} onSubmit={askConfirm} submitting={submitting} serverErrors={serverErrors} onToast={notify} />
         )}
         <DraftNoticeDialog open={noticeOpen} onConfirm={confirmNotice} onCancel={cancelNotice} />
       </div>
+      <Toast toast={toast} onClose={closeToast} ms={toast?.kind === 'error' ? ERROR_TOAST_MS : TOAST_MS} />
     </section>
   );
 }
