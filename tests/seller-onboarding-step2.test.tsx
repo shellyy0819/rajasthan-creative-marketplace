@@ -88,13 +88,13 @@ describe('onboarding step 2 errors', () => {
   it('neither instagram nor website shows the combined error', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
     finish();
-    expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add an Instagram handle or a website. One is enough.');
+    expect(errorOf(screen.getByRole('textbox', { name: 'Instagram' }))).toBe('Add an Instagram handle or a website. One is enough.');
   });
   it('the combined error replaces the "Add at least one." hint right under the heading, once; both fields get the red border and read it; fixing either field brings the hint back', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
     finish();
-    const insta = screen.getByLabelText('Instagram') as HTMLInputElement;
-    const site = screen.getByLabelText('Website') as HTMLInputElement;
+    const insta = screen.getByRole('textbox', { name: 'Instagram' }) as HTMLInputElement;
+    const site = screen.getByRole('textbox', { name: 'Website' }) as HTMLInputElement;
     const heading = screen.getByRole('heading', { name: 'Where can people see your work?' });
     const message = 'Add an Instagram handle or a website. One is enough.';
     expect(heading.nextElementSibling?.textContent).toBe(message); // it takes the hint's place
@@ -114,8 +114,8 @@ describe('onboarding step 2 errors', () => {
   it('a missing website the seller chose as a contact method marks only the Website field', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['website'] });
     finish();
-    expect((screen.getByLabelText('Website') as HTMLInputElement).getAttribute('aria-invalid')).toBe('true');
-    expect((screen.getByLabelText('Instagram') as HTMLInputElement).getAttribute('aria-invalid')).toBeNull();
+    expect((screen.getByRole('textbox', { name: 'Website' }) as HTMLInputElement).getAttribute('aria-invalid')).toBe('true');
+    expect((screen.getByRole('textbox', { name: 'Instagram' }) as HTMLInputElement).getAttribute('aria-invalid')).toBeNull();
   });
   it('logo is optional: no marker, no error, and Finish submits without a logoUrl', async () => {
     await openStep2({ logoUrl: '' });
@@ -160,7 +160,7 @@ describe('onboarding step 2 errors', () => {
   it('a chosen Instagram contact method needs a handle', async () => {
     await openStep2({ instagram: '', website: 'https://x.co', contactMethods: ['instagram'] });
     finish();
-    expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add your Instagram handle.');
+    expect(errorOf(screen.getByRole('textbox', { name: 'Instagram' }))).toBe('Add your Instagram handle.');
   });
   it('errors clear as each field is fixed, and the first invalid field gets focus', async () => {
     await openStep2({ brandName: '', description: '' });
@@ -196,13 +196,19 @@ describe('onboarding step 2 behaviour', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ whatsapp: '9876543210', contactMethods: ['whatsapp'] });
   });
-  it('contact toggles use aria-pressed', async () => {
+  it('the ways customers can reach you are checkboxes in a group named by the question, and checking one shows its note', async () => {
     await openStep2({ contactMethods: [] });
-    const phone = screen.getByRole('button', { name: 'Phone' });
-    expect(phone.getAttribute('aria-pressed')).toBe('false');
+    const group = screen.getByRole('group', { name: /How should customers reach you/ });
+    const boxes = ['WhatsApp', 'Instagram', 'Website', 'Phone'].map(name => screen.getByRole('checkbox', { name }) as HTMLInputElement);
+    for (const box of boxes) { expect(group.contains(box)).toBe(true); expect(box.checked).toBe(false); }
+    expect(screen.queryByRole('button', { name: 'Phone' })).toBeNull(); // no longer toggle buttons
+    const phone = boxes[3];
     fireEvent.click(phone);
-    expect(phone.getAttribute('aria-pressed')).toBe('true');
+    expect(phone.checked).toBe(true);
     expect(screen.getByText(/Phone uses your mobile number/)).toBeTruthy();
+    fireEvent.click(phone);
+    expect(phone.checked).toBe(false);
+    expect(screen.queryByText(/Phone uses your mobile number/)).toBeNull();
   });
   it('picking a city fills the read-only state and submits its ref', async () => {
     await openStep2({ city: null });
@@ -257,7 +263,7 @@ describe('onboarding step 2 accessibility and drafts', () => {
     render(<SellerOnboarding {...props} />);
     await screen.findByText('Step 2 of 2: Your business');
     expect((screen.getByLabelText('Business or brand name') as HTMLInputElement).value).toBe('');
-    expect(screen.getByRole('button', { name: 'Phone' }).getAttribute('aria-pressed')).toBe('false');
+    expect((screen.getByRole('checkbox', { name: 'Phone' }) as HTMLInputElement).checked).toBe(false);
     expect((screen.getByLabelText('City') as HTMLInputElement).value).toBe('');
   });
 });

@@ -243,15 +243,12 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
       <h2 className="onboard-sub" id="contact-heading">How should customers reach you? <b className="onboard-req" aria-hidden="true">*</b></h2>
       <p className="onboard-hint">Choose at least one. You can add more later.</p>
       <div className="onboard-toggles" role="group" aria-labelledby="contact-heading" aria-describedby={desc('contactMethods')}>
-        {METHODS.map(m => {
-          const on = value.contactMethods.includes(m.id);
-          return (
-            <button key={m.id} type="button" data-method={m.id} className={`onboard-toggle${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(m.id)}>
-              {on && <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-              {m.label}
-            </button>
-          );
-        })}
+        {METHODS.map(m => (
+          <label key={m.id} className="onboard-check onboard-method">
+            <input type="checkbox" data-method={m.id} name="contactMethods" value={m.id} checked={value.contactMethods.includes(m.id)} onChange={() => toggle(m.id)} />
+            <span>{m.label}</span>
+          </label>
+        ))}
       </div>
       <FieldError id="err-contactMethods" message={err('contactMethods')} />
       <FieldError id="err-mobile" message={err('mobile')} />

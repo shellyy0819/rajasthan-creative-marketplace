@@ -3788,6 +3788,11 @@ button.onboard-stepper-btn {
   padding: 0;
   accent-color: var(--green);
 }
+/* The ways customers can reach you: the same checkbox row, in the ink colour and a little bolder so the options read as the choices. */
+.onboard-form .onboard-method {
+  font-weight: 600;
+  color: var(--ink);
+}
 .onboard-note {
   margin: 8px 0 0;
   padding: 10px 12px;
