@@ -2381,6 +2381,12 @@ label:has(> .place-field > :required) > .lbl::after {
   color: var(--required);
   font-weight: 700;
 }
+/* The onboarding mobile number sits inside .onboard-mobile (next to the +91 prefix), so it needs its own selector too */
+label:has(> .onboard-mobile > :required) > .lbl::after {
+  content: " *";
+  color: var(--required);
+  font-weight: 700;
+}
 .admin-form label small.field-error,
 .field-error {
   display: block;

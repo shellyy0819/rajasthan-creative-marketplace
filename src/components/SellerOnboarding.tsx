@@ -215,7 +215,7 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
             <FieldError id="err-fullName" message={errors.fullName} />
             <label>
               <span className="lbl">Email address</span>
-              <input name="email" type="email" value={initialEmail} readOnly />
+              <input name="email" type="email" value={initialEmail} readOnly required />
               <small className="onboard-verified"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>Verified by Google</small>
             </label>
             <label>

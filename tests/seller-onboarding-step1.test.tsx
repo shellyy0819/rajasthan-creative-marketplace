@@ -34,6 +34,17 @@ describe('onboarding step 1', () => {
     expect(tick?.getAttribute('aria-hidden')).toBe('true'); // decorative: the words already say it
     expect(verified.firstElementChild).toBe(tick); // the tick comes first
   });
+  it('every mandatory field on step 1 is marked required, so each label gets the red asterisk: name, the read-only email and the mobile number', () => {
+    render(<SellerOnboarding {...props} />);
+    const name = screen.getByLabelText('Full name') as HTMLInputElement;
+    const email = screen.getByLabelText(/Email address/) as HTMLInputElement;
+    const mobile = screen.getByLabelText(/Mobile number/) as HTMLInputElement;
+    for (const input of [name, email, mobile]) {
+      expect(input.required).toBe(true);
+      expect(input.closest('label')?.querySelector(':scope > .lbl')).toBeTruthy(); // the label text the asterisk hangs on
+    }
+    expect(email.readOnly).toBe(true); // required does not make the pre-filled email editable
+  });
   it('blank name shows error and aria-invalid', () => {
     render(<SellerOnboarding {...props} initialName="" />);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
