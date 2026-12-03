@@ -18,6 +18,9 @@ function sharedCookies(): NextAuthOptions['cookies'] {
   return { sessionToken: { name: `${secure ? '__Secure-' : ''}next-auth.session-token`, options: { domain, httpOnly: true, sameSite: 'lax', path: '/', secure } } };
 }
 
+/** The uid given to a session that predates its account: no account has this id, so the session can never match one. */
+const REVOKED_UID = 'revoked';
+
 export const buildAuthOptions = (): NextAuthOptions => ({
   // Getter: read at request time. Never let next-auth derive a dev secret (it is guessable).
   get secret() { return process.env.NEXTAUTH_SECRET; },
@@ -54,8 +57,13 @@ export const buildAuthOptions = (): NextAuthOptions => ({
       token.role = access.role;
       token.active = access.active;
       // The session is tied to the account, not just the address: a freed email that someone else takes must not open the old owner's cookie.
-      // Sessions issued before this have no uid; they keep working by email and adopt the id here.
-      if (access.id && !token.uid) token.uid = access.id;
+      // Sessions issued before this have no uid; they keep working by email and adopt the id here, but only if the account already existed when
+      // the cookie was issued (a fresh sign-in has no issue time yet). A cookie older than the account belongs to a previous holder of the address:
+      // it is marked with a uid no account has, so it stays revoked even when next-auth re-issues the cookie with a newer issue time.
+      if (access.id && !token.uid) {
+        const issuedMs = typeof token.iat === 'number' ? token.iat * 1000 : undefined;
+        token.uid = issuedMs !== undefined && access.createdAt && access.createdAt.getTime() > issuedMs ? REVOKED_UID : access.id;
+      }
       token.gone = access.gone === true || (!!access.id && !!token.uid && token.uid !== access.id);
       return token;
     },

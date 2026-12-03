@@ -39,7 +39,7 @@ describe('resolveAccess (users and roles are many-to-many)', () => {
   it('a deactivated user is a customer with active=false, whatever roles they hold', async () => {
     const u = await giveRole('s@x.co', 'seller');
     await (await getTestDb()).update(users).set({ active: false }).where(eq(users.id, u.id));
-    expect(await resolveAccess('s@x.co')).toEqual({ role: 'customer', active: false, id: u.id });
+    expect(await resolveAccess('s@x.co')).toEqual({ role: 'customer', active: false, id: u.id, createdAt: expect.any(Date) });
   });
   it('role changes apply on the very next lookup', async () => {
     const u = await giveRole('s@x.co', 'seller');
@@ -167,9 +167,25 @@ describe('a session is tied to the account id', () => {
   });
   it('an old session with no uid keeps working by email and adopts the id; later reads keep it', async () => {
     const u = await giveRole('old@x.co', 'customer');
-    const t = await jwt({ email: 'old@x.co' });
+    const issued = Math.floor(Date.now() / 1000) + 5; // a cookie issued after the account existed
+    const t = await jwt({ email: 'old@x.co', iat: issued });
     expect(t).toMatchObject({ gone: false, uid: u.id });
     expect(await jwt(t)).toMatchObject({ gone: false, uid: u.id });
+  });
+  it('an old session with no uid that predates the account row is gone, and stays gone when its cookie is re-issued', async () => {
+    // A cookie from before this deploy for an address that was freed and then taken by someone else: it must not adopt the new owner.
+    const old = await giveRole('stale@x.co', 'seller');
+    const cookieIssued = Math.floor(Date.now() / 1000) - 3600;
+    await deleteUser(old.id, admin.email);
+    await upsertUserOnSignIn({ email: 'stale@x.co', name: 'New Owner', sub: 'g-stale' });
+    const first = await jwt({ email: 'stale@x.co', iat: cookieIssued });
+    expect(first).toMatchObject({ gone: true });
+    // next-auth re-issues the cookie with a fresh issue time on the session read; that must not let it adopt the account now.
+    const reissued = await jwt({ ...first, iat: Math.floor(Date.now() / 1000) + 5 });
+    expect(reissued).toMatchObject({ gone: true });
+    // the new owner's own session (a fresh sign-in has no issue time yet) is fine
+    const [fresh] = await (await getTestDb()).select().from(users).where(eq(users.email, 'stale@x.co'));
+    expect(await jwt({ email: 'stale@x.co' })).toMatchObject({ gone: false, uid: fresh.id });
   });
   it('a session whose email now belongs to a DIFFERENT account is gone (deleted, then the address is reused)', async () => {
     const old = await giveRole('reuse@x.co', 'seller');
