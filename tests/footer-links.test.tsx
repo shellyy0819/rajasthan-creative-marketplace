@@ -13,6 +13,13 @@ afterEach(cleanup);
 const links = (name: string) => Array.from(within(screen.getByRole('navigation', { name })).getAllByRole('link')).map(a => [a.textContent, a.getAttribute('href')]);
 
 describe('footer', () => {
+  it('keeps its text out of the search snippet (data-nosnippet on the brand, the link columns and the copyright)', async () => {
+    const { container } = render(await Footer());
+    const marked = Array.from(container.querySelectorAll('[data-nosnippet]'));
+    expect(marked.length).toBe(3);
+    expect(marked.some(el => el.querySelector('nav'))).toBe(true);
+    expect(marked.some(el => /© 20\d\d/.test(el.textContent ?? ''))).toBe(true);
+  });
   it('shows the copyright notice', async () => {
     render(await Footer());
     expect(screen.getByText(/© 20\d\d(–20\d\d)? Craftofy\. All rights reserved\./)).toBeTruthy();

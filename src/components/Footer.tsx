@@ -28,8 +28,9 @@ export async function Footer() {
   const makerMail = `mailto:${contactEmail()}?subject=Marketplace%20seller%20interest`;
   return (
     <footer className="site-footer">
-      <div className="footer-top"><Brand /></div>
-      <div className="footer-grid">
+      {/* The link columns and the copyright are navigation text: kept out of Google's search snippet so it shows the page's description instead. */}
+      <div className="footer-top" data-nosnippet=""><Brand /></div>
+      <div className="footer-grid" data-nosnippet="">
         <Column title="Get to Know Us">
           <li><Link href="/about">About us</Link></li>
           {/* <li><Link href="/blogs">Blogs</Link></li> */}
@@ -74,7 +75,7 @@ export async function Footer() {
           </Column>
         )} */}
       </div>
-      <div className="footer-base">
+      <div className="footer-base" data-nosnippet="">
         <p className="copyright">© {years} Craftofy. All rights reserved.</p>
       </div>
     </footer>
