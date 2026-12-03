@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createUser, deleteUser, getProfileByEmail, listUsers, saveProfile, updateUser } from '@/lib/users';
+import { changeUserEmail, createUser, deleteUser, getProfileByEmail, getUserImpact, getProfileById, listUsers, saveProfile, updateUser } from '@/lib/users';
 import { createProduct, createWorkshop } from '@/lib/admin';
-import { createOrder } from '@/lib/orders';
+import { createBooking, createOrder } from '@/lib/orders';
 import { resolveRole } from '@/lib/roles';
-import { sellerProfiles, userRoles, users } from '@/db/schema';
+import { bookings, orders, products, sellerProfiles, userArchive, userRoles, users, workshops } from '@/db/schema';
+import { tombstoneEmail } from '@/db/people';
 import { admin } from './helpers/actors';
 import { getTestDb, giveRole, makeSeller, resetTestDb } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
@@ -82,34 +83,89 @@ describe('updateUser', () => {
   });
 });
 
-describe('deleteUser (admin only; blocked when the user owns anything)', () => {
-  it('deletes a user who owns nothing, with their roles and profile', async () => {
+describe('deleteUser (a soft delete: the account is backed up, hidden and its email freed)', () => {
+  const ws = (hostId: string, status: 'APPROVED' | 'DRAFT') => ({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 5, host: 'H', hostId, description: 'D', status });
+  const rowOf = async (id: string) => (await (await getTestDb()).select().from(users).where(eq(users.id, id)))[0];
+
+  it('soft delete keeps the row: deleted_at set, active false, google_sub null, email is tombstoneEmail(id), roles and seller profile still there; listUsers no longer shows it', async () => {
+    const u = await createUser({ email: 's@x.co', roles: ['seller'] }, admin.email);
+    const db = await getTestDb();
+    await db.update(users).set({ googleSub: 'g-123' }).where(eq(users.id, u.id));
+    await deleteUser(u.id, admin.email);
+    const row = await rowOf(u.id);
+    expect(row.deletedAt).toBeInstanceOf(Date);
+    expect(row).toMatchObject({ active: false, googleSub: null, email: tombstoneEmail(u.id) });
+    expect(tombstoneEmail(u.id)).toBe(`deleted+${u.id}@deleted.invalid`);
+    expect(await db.select().from(userRoles).where(eq(userRoles.userId, u.id))).toHaveLength(1);
+    expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, u.id))).toHaveLength(1);
+    expect((await listUsers()).some(x => x.id === u.id)).toBe(false);
+  });
+
+  it("a 'deleted' archive row holds the ORIGINAL email, the Google id and the snapshot", async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const db = await getTestDb();
+    await db.update(users).set({ googleSub: 'g-123' }).where(eq(users.id, s.id));
+    const me = await byEmail(admin.email);
+    await deleteUser(s.id, admin.email);
+    const rows = await db.select().from(userArchive).where(eq(userArchive.userId, s.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: s.id, email: 's@x.co', googleSub: 'g-123', reason: 'deleted', archivedBy: me.id });
+    const snap = rows[0].snapshot as Record<string, any>;
+    expect(snap.user).toMatchObject({ id: s.id, email: 's@x.co', googleSub: 'g-123', active: true, deletedAt: null });
+    expect(snap.roles).toHaveLength(1);
+    expect(snap.sellerProfile).toMatchObject({ userId: s.id, displayName: 'S' });
+  });
+
+  it('works for a seller who owns products, workshops, orders and bookings; APPROVED products and workshops become ARCHIVED, DRAFT ones stay DRAFT, orders and bookings are untouched', async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const db = await getTestDb();
+    const live = await createProduct(base, s.actor);
+    const draft = await createProduct(base, s.actor);
+    await db.update(products).set({ status: 'APPROVED' }).where(eq(products.id, live.id));
+    const wLive = await createWorkshop(ws(s.id, 'APPROVED'));
+    const wDraft = await createWorkshop(ws(s.id, 'DRAFT'));
+    await createOrder({ items: [{ productId: live.id, quantity: 1 }] }, 's@x.co');
+    await createBooking({ workshopId: wLive.id }, 's@x.co');
+    await deleteUser(s.id, admin.email);
+    const status = async (t: typeof products | typeof workshops, id: string) => (await db.select({ status: t.status }).from(t).where(eq(t.id, id)))[0].status;
+    expect(await status(products, live.id)).toBe('ARCHIVED');
+    expect(await status(products, draft.id)).toBe('DRAFT');
+    expect(await status(workshops, wLive.id)).toBe('ARCHIVED');
+    expect(await status(workshops, wDraft.id)).toBe('DRAFT');
+    expect(await db.select().from(orders).where(eq(orders.userId, s.id))).toHaveLength(1);
+    expect(await db.select().from(bookings).where(eq(bookings.userId, s.id))).toHaveLength(1);
+    // the backup was taken before the statuses changed
+    const [arch] = await db.select().from(userArchive).where(eq(userArchive.userId, s.id));
+    const snap = arch.snapshot as Record<string, any>;
+    expect(snap.products).toEqual(expect.arrayContaining([{ id: live.id, status: 'APPROVED' }, { id: draft.id, status: 'DRAFT' }]));
+    expect(snap.workshops).toEqual(expect.arrayContaining([{ id: wLive.id, status: 'APPROVED' }]));
+  });
+
+  it("refuses yourself, a bootstrap admin, the last active admin; an unknown or already deleted id is 404; with a second admin the first can be deleted", async () => {
+    const me = await byEmail(admin.email);
+    await expect(deleteUser(me.id, admin.email)).rejects.toMatchObject({ status: 409, message: 'You cannot delete yourself.' });
+    await expect(deleteUser('00000000-0000-0000-0000-000000000000', admin.email)).rejects.toMatchObject({ status: 404 });
+
+    process.env.ADMIN_EMAILS = 'env@x.co';
+    const env = await createUser({ email: 'env@x.co' }, admin.email);
+    await expect(deleteUser(env.id, admin.email)).rejects.toMatchObject({ status: 409, message: 'Bootstrap admins (ADMIN_EMAILS) cannot be deleted.' });
+    process.env.ADMIN_EMAILS = '';
+
+    const other = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
+    await updateUser(other.id, { active: false }, admin.email);
+    await expect(deleteUser(me.id, other.email)).rejects.toMatchObject({ status: 409, message: 'At least one active admin is required.' });
+    await updateUser(other.id, { active: true }, admin.email);
+
+    await deleteUser(me.id, other.email); // `other` is a second active admin
+    await expect(deleteUser(me.id, other.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+  });
+
+  it('the same email can create a new user right after a delete (createUser succeeds, new id)', async () => {
     const u = await createUser({ email: 's@x.co', roles: ['seller'] }, admin.email);
     await deleteUser(u.id, admin.email);
-    expect(await listUsers().then(l => l.some(x => x.id === u.id))).toBe(false);
-    expect(await (await getTestDb()).select().from(userRoles).where(eq(userRoles.userId, u.id))).toHaveLength(0);
-    expect(await (await getTestDb()).select().from(sellerProfiles).where(eq(sellerProfiles.userId, u.id))).toHaveLength(0);
-  });
-  it('409 with a "deactivate instead" message when the user has products, workshops, orders or bookings', async () => {
-    const s = await makeSeller('s@x.co', 'S');
-    await createProduct(base, s.actor);
-    await expect(deleteUser(s.id, admin.email)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('Deactivate them instead') });
-    const host = await createUser({ email: 'host@x.co', roles: ['seller'] }, admin.email);
-    const w = await createWorkshop({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 5, host: 'H', hostId: host.id, description: 'D' });
-    expect(w.hostId).toBe(host.id);
-    await expect(deleteUser(host.id, admin.email)).rejects.toMatchObject({ status: 409 });
-    const buyer = await createUser({ email: 'buyer@x.co' }, admin.email);
-    await createOrder({ items: [{ productId: 'p1', quantity: 1 }] }, 'buyer@x.co');
-    await expect(deleteUser(buyer.id, admin.email)).rejects.toMatchObject({ status: 409 });
-    expect((await byEmail('buyer@x.co')).orders).toBe(1);
-  });
-  it('cannot delete yourself, unknown ids are 404, and the last admin cannot be deleted', async () => {
-    const me = await byEmail(admin.email);
-    await expect(deleteUser(me.id, admin.email)).rejects.toMatchObject({ status: 409 });
-    await expect(deleteUser('00000000-0000-0000-0000-000000000000', admin.email)).rejects.toMatchObject({ status: 404 });
-    const other = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
-    await updateUser(me.id, { roles: ['seller'] }, other.email).catch(() => undefined);
-    await expect(deleteUser(other.id, me.email)).rejects.toMatchObject({ status: 409 });
+    const again = await createUser({ email: 's@x.co', roles: ['seller'] }, admin.email);
+    expect(again.id).not.toBe(u.id);
+    expect(again.email).toBe('s@x.co');
   });
 });
 
@@ -153,7 +209,7 @@ describe('bootstrap (ADMIN_EMAILS) admins are protected', () => {
     await expect(updateUser(boot.id, { roles: ['seller'] }, admin.email)).rejects.toMatchObject({ status: 409 });
     await expect(updateUser(boot.id, { roles: [] }, admin.email)).rejects.toMatchObject({ status: 409 });
     expect((await updateUser(boot.id, { roles: ['admin', 'seller'] }, admin.email)).roles).toEqual(['admin', 'seller']);
-    await expect(deleteUser(boot.id, admin.email)).resolves.toBeUndefined(); // owns nothing: deleting the row is harmless, they re-create at sign-in
+    await expect(deleteUser(boot.id, admin.email)).rejects.toMatchObject({ status: 409, message: 'Bootstrap admins (ADMIN_EMAILS) cannot be deleted.' });
   });
 });
 
@@ -234,5 +290,232 @@ describe('seller profiles: onboarding fields', () => {
       await expect(saveProfile(s.id, { displayName: 'S', logoUrl: 'https://cdn.example.com/b.png' })).rejects.toMatchObject({ status: 400, field: 'logoUrl', message: 'Upload your logo.' });
       expect((await saveProfile(s.id, { displayName: 'S', logoUrl: 'https://cdn.example.com/a.png' })).logoUrl).toBe('https://cdn.example.com/a.png'); // the stored one may be saved again
     } finally { vi.unstubAllEnvs(); }
+  });
+});
+
+describe('archive and deleted users', () => {
+  const markDeleted = async (id: string) => (await getTestDb()).update(users).set({ deletedAt: new Date() }).where(eq(users.id, id));
+  const archiveRows = async (id: string) => (await getTestDb()).select().from(userArchive).where(eq(userArchive.userId, id));
+
+  it("deactivating a live user writes one 'deactivated' archive row (snapshot has user, roles, products, workshops, archivedBy = the admin's id); activating again writes none; deactivating an already inactive user writes none", async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const p = await createProduct(base, s.actor);
+    const w = await createWorkshop({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 5, host: 'H', hostId: s.id, description: 'D' });
+    const me = await byEmail(admin.email);
+    await updateUser(s.id, { active: false }, admin.email);
+    const rows = await archiveRows(s.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: s.id, email: 's@x.co', reason: 'deactivated', archivedBy: me.id });
+    const snap = rows[0].snapshot as Record<string, any>;
+    expect(snap.user).toMatchObject({ id: s.id, email: 's@x.co', active: true });
+    expect(snap.roles).toHaveLength(1);
+    expect(snap.sellerProfile).toMatchObject({ userId: s.id, displayName: 'S' });
+    expect(snap.products).toEqual([{ id: p.id, status: p.status }]);
+    expect(snap.workshops).toEqual([{ id: w.id, status: w.status }]);
+    await updateUser(s.id, { active: true }, admin.email);
+    await updateUser(s.id, { name: 'Renamed' }, admin.email);
+    expect(await archiveRows(s.id)).toHaveLength(1);
+    await updateUser(s.id, { active: false }, admin.email);
+    expect(await archiveRows(s.id)).toHaveLength(2);
+    await updateUser(s.id, { active: false }, admin.email); // already inactive
+    expect(await archiveRows(s.id)).toHaveLength(2);
+  });
+
+  it('listUsers, updateUser and the last-admin count ignore a user whose deleted_at is set', async () => {
+    const other = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
+    const me = await byEmail(admin.email);
+    await markDeleted(other.id);
+    expect((await listUsers()).some(u => u.id === other.id)).toBe(false);
+    await expect(updateUser(other.id, { active: true }, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    // the deleted admin no longer counts, so `me` is the last active admin
+    await expect(updateUser(me.id, { active: false }, 'actor@x.co')).rejects.toMatchObject({ status: 409, message: 'At least one active admin is required.' });
+  });
+
+  it('getProfileById and saveProfile answer 404 for a deleted user', async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    await markDeleted(s.id);
+    await expect(getProfileById(s.id)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    await expect(saveProfile(s.id, { displayName: 'S' })).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+  });
+});
+
+describe('changeUserEmail', () => {
+  const NIL = '00000000-0000-0000-0000-000000000000';
+  const rowOf = async (id: string) => (await (await getTestDb()).select().from(users).where(eq(users.id, id)))[0];
+  const archiveRows = async (id: string) => (await getTestDb()).select().from(userArchive).where(eq(userArchive.userId, id));
+
+  it("changes the email (lower-case, trimmed), keeps roles, products and seller profile, nulls google_sub, and writes an 'email_changed' archive row with previousEmail and newEmail", async () => {
+    const s = await makeSeller('old@x.co', 'S');
+    const db = await getTestDb();
+    await db.update(users).set({ googleSub: 'g-1' }).where(eq(users.id, s.id));
+    const p = await createProduct(base, s.actor);
+    const me = await byEmail(admin.email);
+    const out = await changeUserEmail(s.id, { email: '  New.Addr@X.co ' }, admin.email);
+    expect(out).toMatchObject({ id: s.id, email: 'new.addr@x.co', roles: ['seller'], products: 1, active: true });
+    expect(out).toEqual(await byEmail('new.addr@x.co'));
+    expect(await rowOf(s.id)).toMatchObject({ email: 'new.addr@x.co', googleSub: null });
+    expect(await db.select().from(userRoles).where(eq(userRoles.userId, s.id))).toHaveLength(1);
+    expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, s.id))).toHaveLength(1);
+    expect((await db.select().from(products).where(eq(products.id, p.id)))[0].sellerId).toBe(s.id);
+    const rows = await archiveRows(s.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: s.id, email: 'old@x.co', googleSub: 'g-1', reason: 'email_changed', archivedBy: me.id });
+    expect(rows[0].snapshot).toMatchObject({ user: { id: s.id, email: 'old@x.co' }, previousEmail: 'old@x.co', newEmail: 'new.addr@x.co' });
+  });
+
+  it('refuses an invalid, empty or non-string email (400)', async () => {
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    for (const email of ['', '   ', 'nope', 'a@b', 'a b@c.co', 'x'.repeat(260) + '@x.co', 5, null, undefined])
+      await expect(changeUserEmail(u.id, { email }, admin.email)).rejects.toMatchObject({ status: 400, message: 'Enter a valid email address.' });
+    await expect(changeUserEmail(u.id, null, admin.email)).rejects.toMatchObject({ status: 400 });
+    expect(await archiveRows(u.id)).toHaveLength(0);
+  });
+
+  it('refuses the same email as the current one (ignoring case), and an email another account holds (ignoring case and spaces)', async () => {
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    await createUser({ email: 'taken@x.co' }, admin.email);
+    await expect(changeUserEmail(u.id, { email: ' U@X.co ' }, admin.email)).rejects.toMatchObject({ status: 400, message: 'The new email is the same as the current one.' });
+    await expect(changeUserEmail(u.id, { email: '  TAKEN@x.co ' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'That email already belongs to another account.' });
+    expect(await archiveRows(u.id)).toHaveLength(0);
+    expect((await rowOf(u.id)).email).toBe('u@x.co');
+  });
+
+  it('refuses yourself, a bootstrap admin (current email in ADMIN_EMAILS), a new email in ADMIN_EMAILS, and a deleted or unknown id (404)', async () => {
+    const me = await byEmail(admin.email);
+    await expect(changeUserEmail(me.id, { email: 'me2@x.co' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'You cannot change your own email.' });
+
+    process.env.ADMIN_EMAILS = 'Boot@x.co';
+    const boot = await createUser({ email: 'boot@x.co' }, admin.email);
+    await expect(changeUserEmail(boot.id, { email: 'else@x.co' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'This account is a bootstrap admin (ADMIN_EMAILS). Change ADMIN_EMAILS first.' });
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    await expect(changeUserEmail(u.id, { email: ' BOOT@x.co ' }, admin.email)).rejects.toMatchObject({ status: 409 });
+    await expect(changeUserEmail(u.id, { email: 'new-boot@x.co' }, admin.email)).resolves.toMatchObject({ email: 'new-boot@x.co' });
+    process.env.ADMIN_EMAILS = 'new2@x.co';
+    await expect(changeUserEmail(u.id, { email: 'new2@x.co' }, admin.email)).rejects.toMatchObject({ status: 409, message: 'That email is a bootstrap admin address (ADMIN_EMAILS).' });
+    process.env.ADMIN_EMAILS = '';
+
+    await expect(changeUserEmail(NIL, { email: 'z@x.co' }, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    const gone = await createUser({ email: 'gone@x.co' }, admin.email);
+    await deleteUser(gone.id, admin.email);
+    await expect(changeUserEmail(gone.id, { email: 'z@x.co' }, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+  });
+
+  it("a deleted user's original email is free again: another user can take it", async () => {
+    const gone = await createUser({ email: 'gone@x.co' }, admin.email);
+    const u = await createUser({ email: 'u@x.co' }, admin.email);
+    await deleteUser(gone.id, admin.email);
+    expect(await changeUserEmail(u.id, { email: 'Gone@x.co' }, admin.email)).toMatchObject({ id: u.id, email: 'gone@x.co' });
+  });
+
+  it("the public email follows the login email only when it equals it; a customer with no roles and a seller with no profile row change without error", async () => {
+    const db = await getTestDb();
+    const same = await makeSeller('same@x.co', 'Same');
+    await db.update(sellerProfiles).set({ publicEmail: 'same@x.co' }).where(eq(sellerProfiles.userId, same.id));
+    await changeUserEmail(same.id, { email: 'same2@x.co' }, admin.email);
+    expect((await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, same.id)))[0].publicEmail).toBe('same2@x.co');
+
+    const diff = await makeSeller('diff@x.co', 'Diff');
+    await db.update(sellerProfiles).set({ publicEmail: 'shop@x.co' }).where(eq(sellerProfiles.userId, diff.id));
+    await changeUserEmail(diff.id, { email: 'diff2@x.co' }, admin.email);
+    expect((await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, diff.id)))[0].publicEmail).toBe('shop@x.co');
+
+    const customer = await createUser({ email: 'cust@x.co' }, admin.email);
+    expect(await changeUserEmail(customer.id, { email: 'cust2@x.co' }, admin.email)).toMatchObject({ roles: [], email: 'cust2@x.co' });
+
+    const noProfile = await createUser({ email: 'np@x.co', roles: ['seller'] }, admin.email);
+    await db.delete(sellerProfiles).where(eq(sellerProfiles.userId, noProfile.id));
+    expect(await changeUserEmail(noProfile.id, { email: 'np2@x.co' }, admin.email)).toMatchObject({ roles: ['seller'], email: 'np2@x.co' });
+    expect(await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, noProfile.id))).toHaveLength(0);
+  });
+});
+
+describe('impact summary: getUserImpact (what a deactivate or delete would change)', () => {
+  const NIL = '00000000-0000-0000-0000-000000000000';
+  const ws = (hostId: string, status: 'APPROVED' | 'DRAFT') => ({ title: 'T', type: 'FREE', pricePaise: 0, cityRef: cityRef('Jaipur'), venue: 'V', date: '2099-12-01', time: '10:00', seats: 50, host: 'H', hostId, description: 'D', status });
+  const setStatus = async (t: typeof products | typeof workshops, id: string, status: string) => { await (await getTestDb()).update(t).set({ status }).where(eq(t.id, id)); };
+
+  it('counts live and draft products and live workshops separately; archived ones count nowhere', async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const live1 = await createProduct(base, s.actor);
+    const live2 = await createProduct(base, s.actor);
+    const draft = await createProduct(base, s.actor);
+    const archived = await createProduct(base, s.actor);
+    await setStatus(products, live1.id, 'APPROVED'); await setStatus(products, live2.id, 'APPROVED');
+    await setStatus(products, draft.id, 'DRAFT'); await setStatus(products, archived.id, 'ARCHIVED');
+    const wLive = await createWorkshop(ws(s.id, 'APPROVED'));
+    await createWorkshop(ws(s.id, 'DRAFT'));
+    const wOld = await createWorkshop(ws(s.id, 'APPROVED'));
+    await setStatus(workshops, wOld.id, 'ARCHIVED');
+    const out = await getUserImpact(s.id, admin.email);
+    expect(out).toMatchObject({ email: 's@x.co', roles: ['seller'], liveProducts: 2, draftProducts: 1, liveWorkshops: 1, ordersPlaced: 0, bookingsMade: 0, bookingsOnLiveWorkshops: 0 });
+    expect(out.protectedReason).toBeUndefined();
+    expect(wLive.id).toBeTruthy();
+  });
+
+  it("bookingsOnLiveWorkshops counts bookings on the person's APPROVED workshops only (not on DRAFT or ARCHIVED ones)", async () => {
+    const host = await makeSeller('host@x.co', 'H');
+    const wLive = await createWorkshop(ws(host.id, 'APPROVED'));
+    const wDraft = await createWorkshop(ws(host.id, 'DRAFT'));
+    const wArch = await createWorkshop(ws(host.id, 'APPROVED'));
+    const other = await makeSeller('other@x.co', 'O');
+    const wOther = await createWorkshop(ws(other.id, 'APPROVED'));
+    await createBooking({ workshopId: wLive.id }, 'a@x.co');
+    await createBooking({ workshopId: wLive.id }, 'b@x.co');
+    await createBooking({ workshopId: wArch.id }, 'a@x.co');
+    await createBooking({ workshopId: wOther.id }, 'a@x.co');
+    await setStatus(workshops, wArch.id, 'ARCHIVED');
+    await setStatus(workshops, wDraft.id, 'DRAFT');
+    const db = await getTestDb();
+    await db.insert(bookings).values({ id: 'bk-draft', userId: host.id, workshopId: wDraft.id, title: 'T', attendeeName: 'A', email: 'a@x.co', quantity: 1, totalPaise: 0, status: 'CONFIRMED', note: '' });
+    const out = await getUserImpact(host.id, admin.email);
+    expect(out).toMatchObject({ liveWorkshops: 1, bookingsOnLiveWorkshops: 2, bookingsMade: 1 });
+  });
+
+  it("ordersPlaced and bookingsMade count the person's own rows", async () => {
+    const s = await makeSeller('s@x.co', 'S');
+    const p = await createProduct({ ...base, stock: 10 }, s.actor);
+    await setStatus(products, p.id, 'APPROVED');
+    const w = await createWorkshop(ws(s.id, 'APPROVED'));
+    await createOrder({ items: [{ productId: p.id, quantity: 1 }] }, 'buyer@x.co');
+    await createOrder({ items: [{ productId: p.id, quantity: 1 }] }, 'buyer@x.co');
+    await createOrder({ items: [{ productId: p.id, quantity: 1 }] }, 'x@x.co');
+    await createBooking({ workshopId: w.id }, 'buyer@x.co');
+    await createBooking({ workshopId: w.id }, 'x@x.co');
+    const buyer = await byEmail('buyer@x.co');
+    expect(await getUserImpact(buyer.id, admin.email)).toMatchObject({ email: 'buyer@x.co', roles: [], ordersPlaced: 2, bookingsMade: 1, liveProducts: 0, liveWorkshops: 0, bookingsOnLiveWorkshops: 0 });
+  });
+
+  it("roles lists the stored seller and admin roles, sorted", async () => {
+    const u = await createUser({ email: 'both@x.co', roles: ['seller', 'admin'] }, admin.email);
+    expect((await getUserImpact(u.id, admin.email)).roles).toEqual(['admin', 'seller']);
+  });
+
+  it("protectedReason is 'yourself' for the actor, 'bootstrap admin' for an ADMIN_EMAILS address, 'last active admin' for the only active admin, and undefined otherwise (a second admin removes the last-admin reason)", async () => {
+    const me = await byEmail(admin.email);
+    const plain = await createUser({ email: 'plain@x.co' }, admin.email);
+    expect((await getUserImpact(plain.id, admin.email)).protectedReason).toBeUndefined();
+    // the only active admin, seen by someone else
+    expect((await getUserImpact(me.id, 'someone@x.co')).protectedReason).toBe('last active admin');
+    // the actor outranks every other reason
+    expect((await getUserImpact(me.id, admin.email)).protectedReason).toBe('yourself');
+    // a second admin removes the last-admin reason
+    const second = await createUser({ email: 'second@x.co', roles: ['admin'] }, admin.email);
+    expect((await getUserImpact(me.id, 'someone@x.co')).protectedReason).toBeUndefined();
+    expect((await getUserImpact(second.id, admin.email)).protectedReason).toBeUndefined();
+    // bootstrap admin outranks last active admin; with ADMIN_EMAILS set, the DB admin rows still count
+    process.env.ADMIN_EMAILS = 'second@x.co';
+    expect((await getUserImpact(second.id, admin.email)).protectedReason).toBe('bootstrap admin');
+    expect((await getUserImpact(second.id, 'second@x.co')).protectedReason).toBe('yourself');
+    // a deactivated second admin no longer counts
+    process.env.ADMIN_EMAILS = '';
+    await updateUser(second.id, { active: false }, admin.email);
+    expect((await getUserImpact(me.id, 'someone@x.co')).protectedReason).toBe('last active admin');
+  });
+
+  it('a deleted or unknown id answers 404', async () => {
+    const gone = await createUser({ email: 'gone@x.co' }, admin.email);
+    await deleteUser(gone.id, admin.email);
+    await expect(getUserImpact(gone.id, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
+    await expect(getUserImpact(NIL, admin.email)).rejects.toMatchObject({ status: 404, message: 'User not found.' });
   });
 });

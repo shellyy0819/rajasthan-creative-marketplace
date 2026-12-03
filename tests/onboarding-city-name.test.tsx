@@ -74,9 +74,11 @@ describe('onboarding city field shows only the name', () => {
     await type('Kot');
     expect(stateBox().value).toBe('');
     expect(document.querySelector('input[name="cityRef"]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Finish and add my first product' }));
-    expect(screen.getByText('Pick your city from the list.')).toBeTruthy();
+    const finish = screen.getByRole('button', { name: 'Finish and add my first product' }) as HTMLButtonElement;
+    expect(finish.disabled).toBe(true); // no city picked: Finish cannot be pressed
+    fireEvent.click(finish);
     expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('a restored draft shows the name and the state', async () => {
     await openStep2({ ref: 'REF-KOTA', label: 'Kota, Rajasthan', name: 'Kota', state: 'Rajasthan' });

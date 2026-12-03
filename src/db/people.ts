@@ -7,6 +7,8 @@ export const ROLE_ID = { seller: 1, admin: 2 } as const;
 export type StoredRole = keyof typeof ROLE_ID;
 
 export const normEmail = (e: string) => e.trim().toLowerCase();
+/** The placeholder email a deleted account keeps, so its real address is free for a new account. The .invalid domain can never receive mail. */
+export const tombstoneEmail = (id: string): string => `deleted+${id}@deleted.invalid`;
 export const nameFromEmail = (email: string) => email.split('@')[0] || email;
 
 /** Find the user by email (case-insensitive) or create a role-less one. Returns the row. */

@@ -16,7 +16,7 @@ const CHOOSE = 'Choose a city from the suggestions.';
  */
 export type PickedCity = { ref: string; label: string; /** The bare city name (the label without the state). */ name?: string; state?: string };
 
-export function CityInput({ name = 'city', defaultCity, defaultRef, required = false, onPick: onPicked, ariaInvalid, describedBy, valueFormat = 'label', allowRequest = false }: {
+export function CityInput({ name = 'city', defaultCity, defaultRef, required = false, onPick: onPicked, ariaInvalid, describedBy, valueFormat = 'label', allowRequest = false, onMessage }: {
   name?: 'city';
   defaultCity?: { id: number; label: string };
   /** A previously picked (signed) suggestion, e.g. restored from a draft. */
@@ -30,6 +30,8 @@ export function CityInput({ name = 'city', defaultCity, defaultRef, required = f
   valueFormat?: 'label' | 'name';
   /** Sellers: offer "Cannot find your city? Add it", which adds a place the search did not offer, live at once, for the team to review. */
   allowRequest?: boolean;
+  /** Where messages go instead of under the field (a toast): an error (search down, the add-a-city panel) or a success (the city was added). Left out, they show under the field. */
+  onMessage?: (kind: 'success' | 'error', text: string) => void;
 }) {
   const shown = (c: { label: string; name?: string }) => (valueFormat === 'name' ? c.name ?? c.label : c.label);
   const initial: Choice | null = defaultRef ? { kind: 'ref', ref: defaultRef.ref, label: defaultRef.label, name: defaultRef.name, state: defaultRef.state }
@@ -68,6 +70,9 @@ export function CityInput({ name = 'city', defaultCity, defaultRef, required = f
     onPicked?.({ ref: c.ref, label: c.label, name: c.name, state: c.state });
   };
 
+  useEffect(() => { if (down && onMessage) onMessage('error', CITY_SEARCH_DOWN); }, [down]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (added && !adding && onMessage) onMessage('success', added); }, [added, adding]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Free text that is not a chosen city makes the form invalid; an empty optional field is fine.
   const invalid = value.trim() !== '' && !choice;
   useEffect(() => { inputRef.current?.setCustomValidity(invalid ? CHOOSE : ''); }, [invalid]);
@@ -93,10 +98,10 @@ export function CityInput({ name = 'city', defaultCity, defaultRef, required = f
       </span>
       {choice?.kind === 'id' && <input type="hidden" name="cityId" value={choice.id} />}
       {choice?.kind === 'ref' && <input type="hidden" name="cityRef" value={choice.ref} />}
-      {down && <small role="alert" className="field-error">{CITY_SEARCH_DOWN}</small>}
-      {added && !adding && <small role="status" className="field-hint">{added}</small>}
+      {down && !onMessage && <small role="alert" className="field-error">{CITY_SEARCH_DOWN}</small>}
+      {added && !adding && !onMessage && <small role="status" className="field-hint">{added}</small>}
       {allowRequest && !adding && <button type="button" className="text-link city-request-link" onClick={() => { setAdding(true); setAdded(''); }}>Cannot find your city? Add it</button>}
-      {allowRequest && adding && <CityRequestPanel query={value} onAdded={adopt} onClose={() => setAdding(false)} />}
+      {allowRequest && adding && <CityRequestPanel query={value} onAdded={adopt} onClose={() => setAdding(false)} onMessage={onMessage} />}
     </>
   );
 }

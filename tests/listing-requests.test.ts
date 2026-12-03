@@ -67,8 +67,8 @@ describe('confirmListingRequest', () => {
     const c = await confirmListingRequest(r.id, admin);
     expect(c).toMatchObject({ id: r.id, status: 'confirmed' });
     expect(c.confirmedAt).toBeTruthy();
-    expect(await resolveAccess('MEERA@pottery.in')).toEqual({ role: 'seller', active: true });
     const u = (await listUsers()).find(x => x.email === 'meera@pottery.in')!;
+    expect(await resolveAccess('MEERA@pottery.in')).toEqual({ role: 'seller', active: true, id: u.id, createdAt: expect.any(Date) });
     expect(u).toMatchObject({ name: 'Meera Sharma', roles: ['seller'], active: true });
     expect(await getProfileByEmail('meera@pottery.in')).toMatchObject({ displayName: 'Meera Pottery' });
     const [row] = await (await getTestDb()).select().from(listingRequests).where(eq(listingRequests.id, r.id));

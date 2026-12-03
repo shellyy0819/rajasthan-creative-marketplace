@@ -41,11 +41,19 @@ const finish = () => {
   const ok = screen.queryByRole('button', { name: 'Got it, finish' });
   if (ok) fireEvent.click(ok);
 };
-/** The error text linked to a control through aria-describedby, and that the control is flagged invalid. */
-function errorOf(control: HTMLElement) {
+const finishButton = () => screen.getByRole('button', { name: 'Finish and add my first product' }) as HTMLButtonElement;
+/** Every message is one toast at a time: its words (without the close button). */
+const toastMessage = () => document.querySelector('.rr-toast > span')?.textContent ?? null;
+/** Nothing is written under the fields or in a banner any more. */
+const inlineErrors = () => document.querySelectorAll('.field-error, .onboard-banner');
+/** A filled but wrong field: one red toast with its message, the red border, and nothing inline. */
+function expectToastFor(control: HTMLElement, message: string | RegExp) {
+  expect(document.querySelectorAll('.rr-toast')).toHaveLength(1);
+  expect(document.querySelector('.rr-toast')!.className).toContain('error');
+  if (typeof message === 'string') expect(toastMessage()).toBe(message);
+  else expect(toastMessage()).toMatch(message);
   expect(control.getAttribute('aria-invalid')).toBe('true');
-  const ids = control.getAttribute('aria-describedby')!.split(' ');
-  return ids.map(id => document.getElementById(id)).find(el => el?.getAttribute('role') === 'alert')?.textContent;
+  expect(inlineErrors()).toHaveLength(0);
 }
 
 describe('onboarding step 2 errors', () => {
@@ -58,37 +66,81 @@ describe('onboarding step 2 errors', () => {
     }));
     expect(screen.queryByRole('alert')).toBeNull();
   });
-  it('blank brand name shows its error and focuses it', async () => {
+  it('a blank brand name keeps Finish disabled; a filled but wrong one shows its error in the toast and focuses it', async () => {
     await openStep2({ brandName: '  ' });
-    finish();
+    expect(finishButton().disabled).toBe(true);
     const input = screen.getByLabelText('Business or brand name');
-    expect(errorOf(input)).toBe('Enter your brand name.');
+    fireEvent.change(input, { target: { value: 'a'.repeat(101) } });
+    expect(finishButton().disabled).toBe(false);
+    finish();
+    expectToastFor(input, 'Your brand name must be 100 characters or fewer.');
     expect(document.activeElement).toBe(input);
     expect(onSubmit).not.toHaveBeenCalled();
   });
-  it('missing category shows its error', async () => {
+  it('missing category keeps Finish disabled until one is chosen', async () => {
     await openStep2({ category: '' });
-    finish();
-    expect(errorOf(screen.getByLabelText('Category'))).toBe('Enter a category.');
+    expect(finishButton().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Textiles' } });
+    expect(finishButton().disabled).toBe(false);
   });
   it('description over 200 shows its error, counter 201 / 200', async () => {
     await openStep2({ description: 'a'.repeat(201) });
     expect(screen.getByText('201 / 200')).toBeTruthy();
     finish();
-    expect(errorOf(screen.getByLabelText('Short description'))).toBe('A short description must be 200 characters or fewer.');
+    const area = screen.getByLabelText('Short description');
+    expectToastFor(area, 'A short description must be 200 characters or fewer.');
+    expect(document.activeElement).toBe(area);
     expect(onSubmit).not.toHaveBeenCalled();
   });
-  it('city not picked shows "Pick your city from the list." and typed text does not count', async () => {
+  it('city not picked keeps Finish disabled, and typed text does not count', async () => {
     await openStep2({ city: null });
+    expect(finishButton().disabled).toBe(true);
     const city = screen.getByLabelText('City');
     fireEvent.change(city, { target: { value: 'Kota' } });
+    expect(finishButton().disabled).toBe(true);
     finish();
-    expect(errorOf(city)).toBe('Pick your city from the list.');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(toastMessage()).toBeNull();
   });
-  it('neither instagram nor website shows the combined error', async () => {
+  it('neither instagram nor website keeps Finish disabled; the server\'s combined error is one toast that says one is enough', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
+    expect(finishButton().disabled).toBe(true);
+    cleanup();
+    await openStep2({ contactMethods: ['phone'] });
+    fetchMock422({ instagram: 'Add an Instagram handle or a website.' });
     finish();
-    expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add an Instagram handle or a website.');
+    await waitFor(() => expect(toastMessage()).toBe('Add an Instagram handle or a website. One is enough.'));
+    expectToastFor(screen.getByRole('textbox', { name: 'Instagram' }), 'Add an Instagram handle or a website. One is enough.');
+  });
+  it.each([['Instagram', '@meera'], ['Website', 'https://meera.example']])('the combined (server) error is said once, in the toast; the "Add at least one." hint stays; both fields get the red border; fixing %s clears both', async (field, typed) => {
+    await openStep2({ contactMethods: ['phone'] });
+    fetchMock422({ instagram: 'Add an Instagram handle or a website.' });
+    finish();
+    const message = 'Add an Instagram handle or a website. One is enough.';
+    await waitFor(() => expect(toastMessage()).toBe(message));
+    const insta = screen.getByRole('textbox', { name: 'Instagram' }) as HTMLInputElement;
+    const site = screen.getByRole('textbox', { name: 'Website' }) as HTMLInputElement;
+    const heading = screen.getByRole('heading', { name: 'Where can people see your work?' });
+    expect(heading.nextElementSibling?.textContent).toBe('Add at least one.'); // the hint is no longer replaced
+    expect(screen.getAllByText(message)).toHaveLength(1); // only in the toast
+    expect(inlineErrors()).toHaveLength(0);
+    for (const input of [insta, site]) expect(input.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(field === 'Instagram' ? insta : site, { target: { value: typed } });
+    expect(insta.getAttribute('aria-invalid')).toBeNull();
+    expect(site.getAttribute('aria-invalid')).toBeNull();
+    expect(heading.nextElementSibling?.textContent).toBe('Add at least one.');
+  });
+  it('a missing website the seller chose as a contact method keeps Finish disabled; the server\'s "Add your website." marks only the Website field', async () => {
+    await openStep2({ instagram: '', website: '', contactMethods: ['website'] });
+    expect(finishButton().disabled).toBe(true);
+    cleanup();
+    await openStep2({ website: 'https://meera.example', contactMethods: ['website'] });
+    fetchMock422({ website: 'Add your website.' });
+    finish();
+    const site = screen.getByRole('textbox', { name: 'Website' }) as HTMLInputElement;
+    await waitFor(() => expect(site.getAttribute('aria-invalid')).toBe('true'));
+    expectToastFor(site, 'Add your website.');
+    expect((screen.getByRole('textbox', { name: 'Instagram' }) as HTMLInputElement).getAttribute('aria-invalid')).toBeNull();
   });
   it('logo is optional: no marker, no error, and Finish submits without a logoUrl', async () => {
     await openStep2({ logoUrl: '' });
@@ -119,27 +171,21 @@ describe('onboarding step 2 errors', () => {
     expect(onSubmit).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: 'Finish and add my first product' }) as HTMLButtonElement).disabled).toBe(true);
   });
-  it('no contact method shows the required message', async () => {
-    await openStep2({ contactMethods: [] });
-    finish();
-    expect(screen.getByText('Choose at least one way for customers to reach you.')).toBeTruthy();
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
   it('invalid WhatsApp number shows its error', async () => {
     await openStep2({ contactMethods: ['whatsapp'], sameAsMobile: false, whatsapp: '12345' });
     finish();
-    expect(errorOf(screen.getByLabelText(/WhatsApp number/))).toBe('Enter a valid WhatsApp number.');
-  });
-  it('a chosen Instagram contact method needs a handle', async () => {
-    await openStep2({ instagram: '', website: 'https://x.co', contactMethods: ['instagram'] });
-    finish();
-    expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add your Instagram handle.');
+    const wa = screen.getByLabelText(/WhatsApp number/);
+    expectToastFor(wa, 'Enter a valid WhatsApp number.');
+    expect(document.activeElement).toBe(wa);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
   it('errors clear as each field is fixed, and the first invalid field gets focus', async () => {
-    await openStep2({ brandName: '', description: '' });
+    await openStep2({ brandName: 'a'.repeat(101), description: 'a'.repeat(201) });
     finish();
     const brand = screen.getByLabelText('Business or brand name');
     expect(document.activeElement).toBe(brand);
+    expectToastFor(brand, 'Your brand name must be 100 characters or fewer.'); // the first in page order
+    expect(screen.getByLabelText('Short description').getAttribute('aria-invalid')).toBe('true');
     fireEvent.change(brand, { target: { value: 'Meera' } });
     expect(brand.getAttribute('aria-invalid')).toBeNull();
     expect(screen.getByLabelText('Short description').getAttribute('aria-invalid')).toBe('true');
@@ -169,13 +215,19 @@ describe('onboarding step 2 behaviour', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ whatsapp: '9876543210', contactMethods: ['whatsapp'] });
   });
-  it('contact toggles use aria-pressed', async () => {
+  it('the ways customers can reach you are checkboxes in a group named by the question, and checking one shows its note', async () => {
     await openStep2({ contactMethods: [] });
-    const phone = screen.getByRole('button', { name: 'Phone' });
-    expect(phone.getAttribute('aria-pressed')).toBe('false');
+    const group = screen.getByRole('group', { name: /How should customers reach you/ });
+    const boxes = ['WhatsApp', 'Instagram', 'Website', 'Phone'].map(name => screen.getByRole('checkbox', { name }) as HTMLInputElement);
+    for (const box of boxes) { expect(group.contains(box)).toBe(true); expect(box.checked).toBe(false); }
+    expect(screen.queryByRole('button', { name: 'Phone' })).toBeNull(); // no longer toggle buttons
+    const phone = boxes[3];
     fireEvent.click(phone);
-    expect(phone.getAttribute('aria-pressed')).toBe('true');
+    expect(phone.checked).toBe(true);
     expect(screen.getByText(/Phone uses your mobile number/)).toBeTruthy();
+    fireEvent.click(phone);
+    expect(phone.checked).toBe(false);
+    expect(screen.queryByText(/Phone uses your mobile number/)).toBeNull();
   });
   it('picking a city fills the read-only state and submits its ref', async () => {
     await openStep2({ city: null });
@@ -230,15 +282,16 @@ describe('onboarding step 2 accessibility and drafts', () => {
     render(<SellerOnboarding {...props} />);
     await screen.findByText('Step 2 of 2: Your business');
     expect((screen.getByLabelText('Business or brand name') as HTMLInputElement).value).toBe('');
-    expect(screen.getByRole('button', { name: 'Phone' }).getAttribute('aria-pressed')).toBe('false');
+    expect((screen.getByRole('checkbox', { name: 'Phone' }) as HTMLInputElement).checked).toBe(false);
     expect((screen.getByLabelText('City') as HTMLInputElement).value).toBe('');
   });
 });
 
-function fetchMock422(msg: string) {
+/** The next POST /api/onboarding is rejected with these field errors (422). */
+function fetchMock422(errors: Record<string, string>) {
   const prev = globalThis.fetch as unknown as (u: string, i?: unknown) => Promise<Response>;
   vi.stubGlobal('fetch', vi.fn(async (u: string, i?: unknown) =>
-    u === '/api/onboarding' ? ({ ok: false, status: 422, json: () => Promise.resolve({ errors: { category: msg } }) } as Response) : prev(u, i)));
+    u === '/api/onboarding' ? ({ ok: false, status: 422, json: () => Promise.resolve({ errors }) } as Response) : prev(u, i)));
 }
 
 describe('onboarding step 2: Other category', () => {
@@ -273,20 +326,26 @@ describe('onboarding step 2: Other category', () => {
     expect(typed()!.value).toBe('Bamboo Craft');
     expect(document.activeElement).not.toBe(typed());
   });
-  it('empty Other shows the required error at the input, focused and described', async () => {
+  it('empty Other keeps Finish disabled; the typed input is still described by its hint', async () => {
     await openStep2({ category: '__other__', newCategory: '  ' });
+    expect(finishButton().disabled).toBe(true);
     finish();
-    expect(errorOf(typed()!)).toBe('Enter your category.');
-    expect(document.activeElement).toBe(typed());
     expect(onSubmit).not.toHaveBeenCalled();
+    expect(typed()!.getAttribute('aria-describedby')).toBe('hint-newCategory');
+    fireEvent.change(typed()!, { target: { value: 'Bamboo Craft' } });
+    expect(finishButton().disabled).toBe(false);
   });
   it('a name over 40 characters, or with a bad character, shows the rule error and does not submit', async () => {
     await openStep2({ category: '__other__', newCategory: 'a'.repeat(41) });
     finish();
-    expect(errorOf(typed()!)).toMatch(/2-40 characters/);
+    expectToastFor(typed()!, /2-40 characters/);
+    expect(document.activeElement).toBe(typed());
     fireEvent.change(typed()!, { target: { value: '<b>x</b>' } });
-    expect(errorOf(typed()!)).toMatch(/2-40 characters/);
+    expect(typed()!.getAttribute('aria-invalid')).toBe('true'); // still wrong: the red border stays
+    finish();
+    expectToastFor(typed()!, /2-40 characters/);
     fireEvent.change(typed()!, { target: { value: 'Bamboo Craft' } });
+    expect(typed()!.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -302,11 +361,12 @@ describe('onboarding step 2: Other category', () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0].category).toBe('Pottery');
   });
-  it('a server error on category shows at the typed input', async () => {
+  it('a server error on category is the toast and marks the typed input', async () => {
     await openStep2({ category: '__other__', newCategory: 'Bamboo Craft' });
-    fetchMock422('Category limit reached (100).');
+    fetchMock422({ category: 'Category limit reached (100).' });
     finish();
-    await screen.findByText('Category limit reached (100).');
-    expect(errorOf(typed()!)).toBe('Category limit reached (100).');
+    await waitFor(() => expect(toastMessage()).toBe('Category limit reached (100).'));
+    expectToastFor(typed()!, 'Category limit reached (100).');
+    expect(document.activeElement).toBe(typed());
   });
 });
