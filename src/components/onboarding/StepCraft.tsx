@@ -148,6 +148,7 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
   // "Instagram or website" belongs to both fields: the message takes the place of the "Add at least one." hint under the heading (shown once), both inputs get the red border and both read it.
   const eitherLink = errors.instagram === INSTAGRAM_OR_WEBSITE_ERROR;
 
+  const ready = isCraftComplete(value, mobile);
   const waValue = value.sameAsMobile ? mobile : value.whatsapp;
   const toggle = (m: ContactMethod) => onChange({
     contactMethods: value.contactMethods.includes(m) ? value.contactMethods.filter(x => x !== m) : [...value.contactMethods, m],
@@ -287,7 +288,8 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
 
       <div className="onboard-actions">
         <button type="button" className="button" onClick={onBack}>Back</button>
-        <button type="submit" className="button primary onboard-finish" disabled={!isCraftComplete(value, mobile) || logoBusy || submitting} aria-busy={logoBusy || submitting}>Finish and add my first product</button>
+        {/* Not ready: it looks disabled (dimmed, announced as unavailable) but still takes the click, which says in a toast what is missing. Only a busy upload or a request in flight really disables it. */}
+        <button type="submit" className={`button primary onboard-finish${ready ? '' : ' is-disabled'}`} aria-disabled={ready ? undefined : true} disabled={logoBusy || submitting} aria-busy={logoBusy || submitting}>Finish and add my first product</button>
       </div>
     </form>
   );

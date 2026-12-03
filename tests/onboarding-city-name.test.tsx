@@ -75,7 +75,7 @@ describe('onboarding city field shows only the name', () => {
     expect(stateBox().value).toBe('');
     expect(document.querySelector('input[name="cityRef"]')).toBeNull();
     const finish = screen.getByRole('button', { name: 'Finish and add my first product' }) as HTMLButtonElement;
-    expect(finish.disabled).toBe(true); // no city picked: Finish cannot be pressed
+    expect(finish.getAttribute('aria-disabled')).toBe('true'); // no city picked: Finish cannot be pressed
     fireEvent.click(finish);
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();

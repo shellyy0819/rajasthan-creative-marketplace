@@ -44,7 +44,7 @@ describe('draft-review notice before submit', () => {
   });
   it('does not open when Step 2 is invalid, and shows the error toast', async () => {
     await openStep2({ brandName: 'a'.repeat(101) }); // filled but wrong: an empty one keeps Finish disabled
-    expect(finishBtn().disabled).toBe(false);
+    expect(finishBtn().getAttribute('aria-disabled')).toBeNull();
     clickFinish();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('.rr-toast > span')?.textContent).toBe('Your brand name must be 100 characters or fewer.');
@@ -53,7 +53,7 @@ describe('draft-review notice before submit', () => {
   });
   it('does not open while a mandatory field is empty: Finish stays disabled', async () => {
     await openStep2({ brandName: '' });
-    expect(finishBtn().disabled).toBe(true);
+    expect(finishBtn().getAttribute('aria-disabled')).toBe('true');
     clickFinish();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(posts).toBe(0);

@@ -6,7 +6,8 @@ import { SellerOnboarding } from '@/components/SellerOnboarding';
 import type { Craft } from '@/components/onboarding/StepCraft';
 
 // Onboarding shows its messages in ONE toast at a time (red for an error, green for a success) instead of under the fields.
-// The wrong field keeps its red border (aria-invalid) and takes focus; Continue and Finish stay disabled until every mandatory field is filled.
+// The wrong field keeps its red border (aria-invalid) and takes focus. Continue and Finish look disabled (dimmed, aria-disabled) until every mandatory field is filled,
+// but they still take the click: it says in a toast what is missing, because a button that silently does nothing reads as broken.
 const props = { initialName: 'Chai Maker', initialEmail: 'c@x.co', postsUrl: '/dashboard/posts', postsUrlNew: '/dashboard/posts?new=1' };
 const valid: Craft = {
   brandName: 'Meera Pottery', category: 'Pottery', newCategory: '', description: 'Hand-thrown mugs.', city: { ref: 'REF-KOTA', label: 'Kota, Rajasthan', state: 'Rajasthan' },
@@ -39,13 +40,20 @@ const toast = () => document.querySelector('.rr-toast');
 const inlineErrors = () => document.querySelectorAll('.field-error, .onboard-banner');
 
 describe('onboarding step 1', () => {
-  it('Continue stays disabled until the name and the mobile number are filled', () => {
+  it('Continue looks disabled until the name and the mobile number are filled, and clicking it says what is missing', () => {
     render(<SellerOnboarding {...props} />);
-    expect(continueButton().disabled).toBe(true); // the name is prefilled, the mobile is empty
+    expect(continueButton().getAttribute('aria-disabled')).toBe('true'); // the name is prefilled, the mobile is empty
+    expect(continueButton().disabled).toBe(false); // not a hard disable: the click must reach us
+    expect(continueButton().className).toContain('is-disabled');
+    fireEvent.click(continueButton());
+    expect(toast()!.textContent).toContain('Enter a 10-digit mobile number.');
+    expect(screen.queryByText('Step 2 of 2: Your business')).toBeNull();
     fireEvent.change(screen.getByLabelText(/Mobile number/), { target: { value: '9' } });
-    expect(continueButton().disabled).toBe(false);
+    expect(continueButton().getAttribute('aria-disabled')).toBeNull();
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: '  ' } });
-    expect(continueButton().disabled).toBe(true);
+    expect(continueButton().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(continueButton());
+    expect(toast()!.textContent).toContain('Enter your full name.');
   });
   it('a mobile number that is filled but wrong gives one red toast, the red border and focus, and nothing under the field', () => {
     render(<SellerOnboarding {...props} />);
@@ -72,26 +80,32 @@ describe('onboarding step 1', () => {
 });
 
 describe('onboarding step 2', () => {
-  it('Finish is enabled for a complete craft', async () => {
+  it('Finish is ready for a complete craft', async () => {
     await openStep2();
-    expect(finishButton().disabled).toBe(false);
+    expect(finishButton().getAttribute('aria-disabled')).toBeNull();
   });
   it.each([
-    ['no brand name', { brandName: '  ' }],
-    ['no description', { description: '' }],
-    ['no city picked', { city: null }],
-    ['neither Instagram nor a website', { instagram: '', website: '', contactMethods: ['phone'] as Craft['contactMethods'] }],
-    ['no way to reach them chosen', { contactMethods: [] as Craft['contactMethods'] }],
-    ['Instagram chosen as a contact method but empty', { instagram: '', website: 'https://meera.example', contactMethods: ['instagram'] as Craft['contactMethods'] }],
-    ['Website chosen as a contact method but empty', { website: '', contactMethods: ['website'] as Craft['contactMethods'] }],
-    ['WhatsApp chosen with its own number empty', { sameAsMobile: false, whatsapp: '', contactMethods: ['whatsapp'] as Craft['contactMethods'] }],
-  ])('Finish stays disabled with %s', async (_label, over) => {
+    ['no brand name', { brandName: '  ' }, 'Enter your brand name.'],
+    ['no description', { description: '' }, 'Enter a short description.'],
+    ['no city picked', { city: null }, 'Pick your city from the list.'],
+    ['neither Instagram nor a website', { instagram: '', website: '', contactMethods: ['phone'] as Craft['contactMethods'] }, 'Add an Instagram handle or a website. One is enough.'],
+    ['no way to reach them chosen', { contactMethods: [] as Craft['contactMethods'] }, 'Choose at least one way for customers to reach you.'],
+    ['Instagram chosen as a contact method but empty', { instagram: '', website: 'https://meera.example', contactMethods: ['instagram'] as Craft['contactMethods'] }, 'Add your Instagram handle.'],
+    ['Website chosen as a contact method but empty', { website: '', contactMethods: ['website'] as Craft['contactMethods'] }, 'Add your website.'],
+    ['WhatsApp chosen with its own number empty', { sameAsMobile: false, whatsapp: '', contactMethods: ['whatsapp'] as Craft['contactMethods'] }, 'Enter a valid WhatsApp number.'],
+  ])('Finish looks disabled with %s, and clicking it says what is missing', async (_label, over, message) => {
     await openStep2(over);
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
+    expect(finishButton().className).toContain('is-disabled');
+    expect(finishButton().disabled).toBe(false);
+    fireEvent.click(finishButton());
+    expect(toast()!.className).toContain('error');
+    expect(toast()!.textContent).toContain(message);
+    expect(screen.queryByRole('dialog')).toBeNull(); // nothing is submitted, no confirmation opens
   });
   it('a filled but wrong field gives one red toast with its message, the red border and focus, and nothing inline', async () => {
     await openStep2({ instagram: '', website: 'not a url', contactMethods: ['website'] });
-    expect(finishButton().disabled).toBe(false);
+    expect(finishButton().getAttribute('aria-disabled')).toBeNull(); // everything is filled: only the format is wrong
     fireEvent.click(finishButton());
     expect(toast()!.className).toContain('error');
     expect(toast()!.textContent).toContain('Enter a website starting with http:// or https://.');

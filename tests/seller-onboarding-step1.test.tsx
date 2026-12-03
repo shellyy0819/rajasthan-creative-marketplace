@@ -49,7 +49,7 @@ describe('onboarding step 1', () => {
     render(<SellerOnboarding {...props} initialName="" />);
     fireEvent.change(screen.getByLabelText(/Mobile number/), { target: { value: '9876543210' } });
     const cont = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
-    expect(cont.disabled).toBe(true);
+    expect(cont.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(cont);
     expect(screen.getByText('Step 1 of 2: You')).toBeTruthy();
   });
