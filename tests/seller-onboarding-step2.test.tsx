@@ -88,20 +88,28 @@ describe('onboarding step 2 errors', () => {
   it('neither instagram nor website shows the combined error', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
     finish();
-    expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add an Instagram handle or a website.');
+    expect(errorOf(screen.getByLabelText('Instagram'))).toBe('Add an Instagram handle or a website. One is enough.');
   });
-  it('the combined error marks BOTH fields (red border) so the person sees it concerns either one; the message still shows once, and typing in either field clears both', async () => {
+  it('the combined error replaces the "Add at least one." hint right under the heading, once; both fields get the red border and read it; fixing either field brings the hint back', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
     finish();
     const insta = screen.getByLabelText('Instagram') as HTMLInputElement;
     const site = screen.getByLabelText('Website') as HTMLInputElement;
-    expect(insta.getAttribute('aria-invalid')).toBe('true');
-    expect(site.getAttribute('aria-invalid')).toBe('true');
-    expect(site.getAttribute('aria-describedby')).toContain('err-instagram'); // the website field reads the same message
-    expect(screen.getAllByText('Add an Instagram handle or a website.')).toHaveLength(1);
+    const heading = screen.getByRole('heading', { name: 'Where can people see your work?' });
+    const message = 'Add an Instagram handle or a website. One is enough.';
+    expect(heading.nextElementSibling?.textContent).toBe(message); // it takes the hint's place
+    expect(heading.nextElementSibling?.getAttribute('role')).toBe('alert');
+    expect(screen.getAllByText(message)).toHaveLength(1); // nothing repeated between the fields
+    expect(screen.queryByText('Add at least one.')).toBeNull();
+    for (const input of [insta, site]) {
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.getAttribute('aria-describedby')).toContain(heading.nextElementSibling!.id);
+    }
     fireEvent.change(site, { target: { value: 'https://meera.example' } });
     expect(insta.getAttribute('aria-invalid')).toBeNull();
     expect(site.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByText(message)).toBeNull();
+    expect(heading.nextElementSibling?.textContent).toBe('Add at least one.');
   });
   it('a missing website the seller chose as a contact method marks only the Website field', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['website'] });

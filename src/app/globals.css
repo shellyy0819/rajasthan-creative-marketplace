@@ -3683,7 +3683,8 @@ button.onboard-stepper-btn {
   font-size: 18px;
   margin: 22px 0 2px;
 }
-.onboard-sub + .onboard-hint {
+.onboard-sub + .onboard-hint,
+.onboard-form .onboard-sub + .field-error {
   margin: 0 0 6px;
 }
 .onboard-req {

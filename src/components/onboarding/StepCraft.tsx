@@ -122,7 +122,7 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
   const errors: FieldErrors = { ...serverErrors, ...(submitted && !result.ok ? result.errors : {}) };
   const err = (k: keyof FieldErrors) => errors[k];
   const bad = (k: keyof FieldErrors) => (errors[k] ? true : undefined);
-  // "Instagram or website" belongs to both fields: the message shows once (under Instagram), both inputs get the red border, and the website field reads the same message.
+  // "Instagram or website" belongs to both fields: the message takes the place of the "Add at least one." hint under the heading (shown once), both inputs get the red border and both read it.
   const eitherLink = errors.instagram === INSTAGRAM_OR_WEBSITE_ERROR;
   const desc = (k: keyof FieldErrors, ...extra: string[]) => [errors[k] ? `err-${k}` : '', ...extra].filter(Boolean).join(' ') || undefined;
 
@@ -220,17 +220,17 @@ export function StepCraft({ value, onChange, fullName, mobile, onBack, onSubmit,
       <FieldError id="err-cityRef" message={err('cityRef')} />
 
       <h2 className="onboard-sub">Where can people see your work?</h2>
-      <p className="onboard-hint">Add at least one.</p>
+      {eitherLink ? <FieldError id="err-links" message={`${INSTAGRAM_OR_WEBSITE_ERROR} One is enough.`} /> : <p className="onboard-hint">Add at least one.</p>}
       <label>
         <span className="lbl">Instagram</span>
         <input name="instagram" autoCapitalize="none" maxLength={31} placeholder="@yourhandle" value={value.instagram} onChange={e => onChange({ instagram: e.target.value })}
-          aria-invalid={bad('instagram')} aria-describedby={desc('instagram')} />
+          aria-invalid={bad('instagram')} aria-describedby={eitherLink ? 'err-links' : desc('instagram')} />
       </label>
-      <FieldError id="err-instagram" message={err('instagram')} />
+      <FieldError id="err-instagram" message={eitherLink ? undefined : err('instagram')} />
       <label>
         <span className="lbl">Website</span>
         <input name="website" type="url" inputMode="url" maxLength={200} placeholder="https://" value={value.website} onChange={e => onChange({ website: e.target.value })}
-          aria-invalid={bad('website') ?? (eitherLink ? true : undefined)} aria-describedby={desc('website', ...(eitherLink ? ['err-instagram'] : []))} />
+          aria-invalid={bad('website') ?? (eitherLink ? true : undefined)} aria-describedby={desc('website', ...(eitherLink ? ['err-links'] : []))} />
       </label>
       <FieldError id="err-website" message={err('website')} />
 
