@@ -94,7 +94,8 @@ export function UserActionDialog({ kind, user, impact, impactLoading, busy, erro
               <li>They are signed out now.</li>
               <li>They sign in again with the new Google account and keep their roles and products.</li>
               <li>The old email becomes free: signing in with it creates a new empty account.</li>
-              <li>Their public email on their profile follows the change.</li>
+              <li>The new address must be a Google account.</li>
+              <li>If their public email was their login email, it changes too.</li>
             </ul>
           </>
         ) : kind === 'activate' ? (

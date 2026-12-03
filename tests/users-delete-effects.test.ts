@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { deleteUser, createUser, getUserImpact } from '@/lib/users';
+import { deleteUser, createUser, getUserImpact, changeUserEmail } from '@/lib/users';
+import { listSellerWorkshops, updateOwnWorkshop } from '@/lib/seller-workshops';
+import { listWorkshopBookings } from '@/lib/workshop-bookings';
 import { createProduct, createWorkshop } from '@/lib/admin';
 import { createBooking, createOrder, listOrders } from '@/lib/orders';
 import { resolveAccess, upsertUserOnSignIn } from '@/lib/roles';
@@ -140,5 +142,55 @@ describe('getUserImpact.bookingsOnLiveWorkshops leaves out the host\'s own booki
     await createBooking({ workshopId: w.id }, 'host@x.co');
     await createBooking({ workshopId: w.id }, 'guest@x.co');
     expect(await getUserImpact(host.id, admin.email)).toMatchObject({ bookingsOnLiveWorkshops: 1, bookingsMade: 1 });
+  });
+});
+
+describe('a workshop linked to an account follows the account, never whoever next holds its email', () => {
+  const linked = (hostId: string | undefined, contactEmail: string) => ws(hostId, { contactEmail });
+
+  it('after delete: a new account on the freed email does not see, edit or read the bookings of the old linked workshop', async () => {
+    const old = await makeSeller('maker@x.co', 'Maker');
+    const w = await createWorkshop(linked(old.id, 'maker@x.co'));
+    await createBooking({ workshopId: w.id }, 'guest@x.co');
+    await deleteUser(old.id, admin.email);
+
+    await upsertUserOnSignIn({ email: 'maker@x.co', name: 'New Person', sub: 'google-sub-new' });
+    await makeSeller('maker@x.co', 'New Maker');
+    expect(await idOf('maker@x.co')).not.toBe(old.id);
+    expect(await listSellerWorkshops('maker@x.co')).toEqual([]);
+    expect(await listWorkshopBookings(w.id, { email: 'maker@x.co', role: 'seller' })).toBeUndefined();
+    await expect(updateOwnWorkshop(w.id, { title: 'Taken over' }, 'maker@x.co')).rejects.toThrow();
+  });
+
+  it('after an email change: whoever takes the old address does not get the linked workshop; the account keeps it under its new email', async () => {
+    const s = await makeSeller('old@x.co', 'Maker');
+    const w = await createWorkshop(linked(s.id, 'old@x.co'));
+    await createBooking({ workshopId: w.id }, 'guest@x.co');
+    await changeUserEmail(s.id, { email: 'new@x.co' }, admin.email);
+
+    await makeSeller('old@x.co', 'Someone Else');
+    expect(await listSellerWorkshops('old@x.co')).toEqual([]);
+    expect(await listWorkshopBookings(w.id, { email: 'old@x.co', role: 'seller' })).toBeUndefined();
+    await expect(updateOwnWorkshop(w.id, { title: 'Taken over' }, 'old@x.co')).rejects.toThrow();
+    expect((await listSellerWorkshops('new@x.co')).map(x => x.id)).toEqual([w.id]);
+  });
+
+  it('a workshop with no linked account belongs to the mailbox in its contact email, and to no other email', async () => {
+    await makeSeller('studio@x.co', 'Studio');
+    await makeSeller('other@x.co', 'Other');
+    const w = await createWorkshop(linked(undefined, 'Studio@X.co'));
+    expect((await listSellerWorkshops('studio@x.co')).map(x => x.id)).toEqual([w.id]);
+    expect(await listWorkshopBookings(w.id, { email: 'studio@x.co', role: 'seller' })).toBeDefined();
+    expect(await listSellerWorkshops('other@x.co')).toEqual([]);
+    expect(await listWorkshopBookings(w.id, { email: 'other@x.co', role: 'seller' })).toBeUndefined();
+  });
+
+  it('a live seller still sees, edits and reads the bookings of their own linked workshop', async () => {
+    const s = await makeSeller('maker@x.co', 'Maker');
+    const w = await createWorkshop(linked(s.id, 'maker@x.co'));
+    await createBooking({ workshopId: w.id }, 'guest@x.co');
+    expect((await listSellerWorkshops('maker@x.co')).map(x => x.id)).toEqual([w.id]);
+    expect((await listWorkshopBookings(w.id, { email: 'maker@x.co', role: 'seller' }))?.bookings).toHaveLength(1);
+    expect((await updateOwnWorkshop(w.id, { title: 'Renamed' }, 'maker@x.co')).title).toBe('Renamed');
   });
 });

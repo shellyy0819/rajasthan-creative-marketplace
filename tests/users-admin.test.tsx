@@ -195,7 +195,7 @@ describe('account dialogs', () => {
     for (const name of [/Change email of root@x.co/, /Deactivate root@x.co/, /Delete root@x.co/]) expect(btn(me, name).disabled).toBe(true);
   });
 
-  it('Change email: dialog shows the current email, says the person is signed out and keeps roles and products and that the old email becomes free and the public email follows; Change email stays disabled until a valid new email is typed; confirm sends POST /email with the lower-cased trimmed address and the list shows the new email; a 409 shows the server message in the dialog and keeps it open', async () => {
+  it('Change email: dialog shows the current email, says the person is signed out and keeps roles and products and that the old email becomes free, that the public email changes only if it was the login email and that the new address must be a Google account; Change email stays disabled until a valid new email is typed; confirm sends POST /email with the lower-cased trimmed address and the list shows the new email; a 409 shows the server message in the dialog and keeps it open', async () => {
     mount();
     fireEvent.click(btn(row('seller@x.co'), /Change email of seller@x.co/));
     const dialog = await screen.findByRole('dialog');
@@ -205,7 +205,9 @@ describe('account dialogs', () => {
     expect(text).toMatch(/keep(s)? their roles and products/i);
     expect(text).toMatch(/old email .*free/i);
     expect(text).toMatch(/new empty account/i);
-    expect(text).toMatch(/public email .*follows/i);
+    expect(text).toContain('If their public email was their login email, it changes too.');
+    expect(text).toContain('The new address must be a Google account.');
+    expect(text).not.toMatch(/public email on their profile follows/i);
     expect(called('GET', '/api/admin/users/2/impact')).toBe(false);
     const input = within(dialog).getByLabelText(/New email/) as HTMLInputElement;
     expect(input.type).toBe('email');
