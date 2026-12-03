@@ -234,7 +234,8 @@ export function SellerOnboarding({ initialName, initialEmail, postsUrl, postsUrl
               </span>
             </label>
             <p className="onboard-hint" id="hint-mobile">10-digit mobile number. We do not send a code. Customers do not see it unless you choose Phone as a contact method.</p>
-            <button type="submit" className="button primary onboard-cta" disabled={!fullName.trim() || !mobile.trim()}>Continue</button>
+            {/* Not ready: it looks disabled (dimmed, announced as unavailable) but still takes the click, which says in a toast what is missing: a button that silently does nothing reads as broken. */}
+            <button type="submit" className={`button primary onboard-cta${!fullName.trim() || !mobile.trim() ? ' is-disabled' : ''}`} aria-disabled={!fullName.trim() || !mobile.trim() ? true : undefined}>Continue</button>
           </form>
         ) : (
           <StepCraft value={craft} onChange={onCraft} fullName={fullName} mobile={mobile}

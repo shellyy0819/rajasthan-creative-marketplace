@@ -68,10 +68,10 @@ describe('onboarding step 2 errors', () => {
   });
   it('a blank brand name keeps Finish disabled; a filled but wrong one shows its error in the toast and focuses it', async () => {
     await openStep2({ brandName: '  ' });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     const input = screen.getByLabelText('Business or brand name');
     fireEvent.change(input, { target: { value: 'a'.repeat(101) } });
-    expect(finishButton().disabled).toBe(false);
+    expect(finishButton().getAttribute('aria-disabled')).toBeNull();
     finish();
     expectToastFor(input, 'Your brand name must be 100 characters or fewer.');
     expect(document.activeElement).toBe(input);
@@ -79,9 +79,9 @@ describe('onboarding step 2 errors', () => {
   });
   it('missing category keeps Finish disabled until one is chosen', async () => {
     await openStep2({ category: '' });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Textiles' } });
-    expect(finishButton().disabled).toBe(false);
+    expect(finishButton().getAttribute('aria-disabled')).toBeNull();
   });
   it('description over 200 shows its error, counter 201 / 200', async () => {
     await openStep2({ description: 'a'.repeat(201) });
@@ -92,19 +92,21 @@ describe('onboarding step 2 errors', () => {
     expect(document.activeElement).toBe(area);
     expect(onSubmit).not.toHaveBeenCalled();
   });
-  it('city not picked keeps Finish disabled, and typed text does not count', async () => {
+  it('city not picked: Finish looks disabled, typed text does not count, and clicking says to pick the city from the list', async () => {
     await openStep2({ city: null });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     const city = screen.getByLabelText('City');
     fireEvent.change(city, { target: { value: 'Kota' } });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true'); // typing a name is not picking it
     finish();
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(toastMessage()).toBeNull();
+    expect(toastMessage()).toBe('Pick your city from the list.');
+    expect((city as HTMLInputElement).getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(city);
   });
   it('neither instagram nor website keeps Finish disabled; the server\'s combined error is one toast that says one is enough', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['phone'] });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     cleanup();
     await openStep2({ contactMethods: ['phone'] });
     fetchMock422({ instagram: 'Add an Instagram handle or a website.' });
@@ -132,7 +134,7 @@ describe('onboarding step 2 errors', () => {
   });
   it('a missing website the seller chose as a contact method keeps Finish disabled; the server\'s "Add your website." marks only the Website field', async () => {
     await openStep2({ instagram: '', website: '', contactMethods: ['website'] });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     cleanup();
     await openStep2({ website: 'https://meera.example', contactMethods: ['website'] });
     fetchMock422({ website: 'Add your website.' });
@@ -328,12 +330,12 @@ describe('onboarding step 2: Other category', () => {
   });
   it('empty Other keeps Finish disabled; the typed input is still described by its hint', async () => {
     await openStep2({ category: '__other__', newCategory: '  ' });
-    expect(finishButton().disabled).toBe(true);
+    expect(finishButton().getAttribute('aria-disabled')).toBe('true');
     finish();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(typed()!.getAttribute('aria-describedby')).toBe('hint-newCategory');
     fireEvent.change(typed()!, { target: { value: 'Bamboo Craft' } });
-    expect(finishButton().disabled).toBe(false);
+    expect(finishButton().getAttribute('aria-disabled')).toBeNull();
   });
   it('a name over 40 characters, or with a bad character, shows the rule error and does not submit', async () => {
     await openStep2({ category: '__other__', newCategory: 'a'.repeat(41) });
