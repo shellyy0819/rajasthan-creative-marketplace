@@ -3502,8 +3502,8 @@ main {
 }
 .onboard-lead {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.8;
   margin: 0 0 18px;
 }
 .onboard-stepper {
@@ -3586,8 +3586,8 @@ button.onboard-stepper-btn {
   margin: 0 0 22px;
   display: grid;
   gap: 12px;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .onboard-points li {
   padding-left: 14px;
@@ -3613,6 +3613,7 @@ button.onboard-stepper-btn {
   align-items: center;
   gap: 5px;
   color: var(--green);
+  font-size: 11px;
   font-weight: 700;
 }
 /* The label's own small-text rule (.admin-form label small) wins over the text colour above, so the tick carries the green itself. */
@@ -3833,8 +3834,8 @@ button.onboard-stepper-btn {
   border-radius: 6px;
   background: var(--white);
   color: var(--danger);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .onboard-done h1:focus {
   outline: none;
@@ -3854,8 +3855,8 @@ button.onboard-stepper-btn {
   padding: 0;
   display: grid;
   gap: 16px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .onboard-next li {
   display: flex;
@@ -3891,8 +3892,18 @@ button.onboard-stepper-btn {
   align-items: center;
   justify-content: center;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 12px;
   color: var(--green);
+}
+/* Phones: like the host form, fields are 16px and 44px tall (iOS Safari zooms the page in when a smaller field is focused),
+   dropdowns 14px (16px on iOS), and the +91 prefix matches the field beside it. */
+@media (max-width: 900px) {
+  .onboard-form input:not([type='checkbox']):not([type='radio']):not([type='file']), .onboard-form textarea { font-size: 16px; min-height: 44px; }
+  .onboard-form select { font-size: 14px; min-height: 44px; }
+  .onboard-form .onboard-prefix { font-size: 16px; }
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 900px) { .onboard-form select { font-size: 16px; } }
 }
 
 body.modal-open {
