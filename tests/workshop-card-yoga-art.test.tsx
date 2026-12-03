@@ -15,7 +15,7 @@ import type { Workshop } from '@/lib/types';
 /** A listing with the fields a card reads; invented data. */
 const base = {
   id: 'w1', title: 'Morning flow', kind: 'class', mode: 'online', platform: 'Zoom', host: 'Sample Host', city: null,
-  date: '2026-12-01', time: '06:30', venue: '', seats: null, booked: 0, type: 'FREE', pricePaise: 0, prices: [],
+  date: '2099-12-01', time: '06:30', venue: '', seats: null, booked: 0, type: 'FREE', pricePaise: 0, prices: [],
   images: [], level: null, languages: [], freeTrial: false, freeTrialDays: null, schedule: null, topicId: 1,
   topic: { id: 1, name: 'Yoga', slug: 'yoga' },
 } as unknown as Workshop;
@@ -158,10 +158,13 @@ describe('the level and language tags on phones', () => {
 });
 
 describe('who runs it, the free trial tag and the seats by the price on phones', () => {
-  it('names the role: Instructor for an online class, Host for an in-person workshop', () => {
-    expect(renderToStaticMarkup(<WorkshopCard w={base} />)).toContain('Instructor: ');
+  it('shows who runs it by name and photo, without an Instructor or Host title (the title is commented out), and keeps the seats', () => {
+    const online = renderToStaticMarkup(<WorkshopCard w={base} />);
+    expect(online).toContain('ws-host');
+    expect(online).not.toContain('Instructor:');
     const inPerson = renderToStaticMarkup(<WorkshopCard w={{ ...base, kind: 'workshop', mode: 'in_person', type: 'FREE', seats: 12, booked: 4, venue: 'Studio 9', time: '16:30', date: '2099-12-01', topic: undefined, topicId: null } as never} />);
-    expect(inPerson).toContain('Host: ');
+    expect(inPerson).toContain('ws-host');
+    expect(inPerson).not.toContain('Host:');
     expect(inPerson).toContain('8 seats left');
   });
   it('the free trial tag by the price repeats the one on the photo, for phones only', () => {

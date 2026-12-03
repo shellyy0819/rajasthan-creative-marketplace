@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { PageLoader } from './PageLoader';
 import { ProfileDialog } from './ProfileDialog';
 import { Toast, type ToastState } from './Toast';
-import type { AdminUser, SellerProfile } from '@/lib/types';
+import { UserActionDialog, type UserActionKind } from './UserActionDialog';
+import type { AdminUser, SellerProfile, UserImpact } from '@/lib/types';
 
 const HEADERS = { 'content-type': 'application/json' };
 type StoredRole = 'seller' | 'admin';
@@ -15,7 +16,13 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
   const [newRoles, setNewRoles] = useState<StoredRole[]>(['seller']);
   const [busy, setBusy] = useState<string | null>(null);
   const [pageBusy, setPageBusy] = useState(''); // label of the page-wide loader ("" = idle)
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // The open Change email / Deactivate / Activate / Delete dialog, the impact it shows, and its own pending state and error.
+  const [dialog, setDialog] = useState<{ kind: UserActionKind; user: AdminUser } | null>(null);
+  const [impact, setImpact] = useState<UserImpact | undefined>();
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | undefined>();
+  const openSeq = useRef(0); // a late impact answer for a dialog that was closed or replaced is dropped
   const [profile, setProfile] = useState<{ user: AdminUser; data: SellerProfile } | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
   const notify = (kind: 'success' | 'error', text: string) => setToast({ id: Date.now() + Math.random(), kind, text });
@@ -46,6 +53,36 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
     setBusy(null);
     return !res.error;
   }
+  async function openDialog(kind: UserActionKind, u: AdminUser) {
+    const seq = ++openSeq.current;
+    setDialog({ kind, user: u }); setImpact(undefined); setDialogError(undefined);
+    const needsImpact = kind === 'deactivate' || kind === 'delete';
+    setImpactLoading(needsImpact);
+    if (!needsImpact) return;
+    try {
+      const r = await call(`/api/admin/users/${u.id}/impact`, 'GET');
+      if (seq !== openSeq.current) return;
+      if (r.error) setDialogError(r.error); else setImpact(r.data as UserImpact);
+    } finally { if (seq === openSeq.current) setImpactLoading(false); }
+  }
+  const closeDialog = useCallback(() => { openSeq.current++; setDialog(null); }, []);
+  // A failed action keeps the dialog open with the server's message; a successful one closes it, toasts and refreshes the list.
+  async function confirmDialog(value?: string) {
+    if (!dialog || dialogBusy) return;
+    const { kind, user: u } = dialog;
+    setDialogBusy(true); setDialogError(undefined);
+    try {
+      const r = kind === 'email' ? await call(`/api/admin/users/${u.id}/email`, 'POST', { email: value })
+        : kind === 'delete' ? await call(`/api/admin/users/${u.id}`, 'DELETE')
+        : await call(`/api/admin/users/${u.id}`, 'PATCH', { active: kind === 'activate' });
+      if (r.error) { setDialogError(r.error); return; }
+      closeDialog();
+      if (kind === 'delete') setUsers(list => list.filter(x => x.id !== u.id));
+      if (kind === 'email' && r.data) setUsers(list => list.map(x => (x.id === u.id ? (r.data as AdminUser) : x)));
+      notify('success', kind === 'email' ? `${u.email} is now ${value}.` : kind === 'delete' ? `Deleted ${u.email}.` : `${u.email} ${kind === 'activate' ? 'activated' : 'deactivated'}.`);
+      await reload();
+    } finally { setDialogBusy(false); }
+  }
   const toggleRole = (u: AdminUser, role: StoredRole) => {
     const roles = u.roles.includes(role) ? u.roles.filter(r => r !== role) : [...u.roles, role];
     return act(`roles-${u.id}`, () => call(`/api/admin/users/${u.id}`, 'PATCH', { roles }), `${u.email} updated.`, 'Updating roles…');
@@ -55,7 +92,7 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
     <section className="admin-posts">
       <div className="page-head">
         <h1>Users</h1>
-        <p>Give people the seller or admin role. Sellers manage their own products; only admins publish. Deactivate a user instead of deleting when they own products, workshops, orders or bookings.</p>
+        <p>Give people the seller or admin role. Sellers manage their own products; only admins publish. Deactivate is reversible and keeps their products and workshops visible; Delete hides them and frees the email. Both dialogs show what changes first.</p>
       </div>
       <Toast toast={toast} onClose={closeToast} />
       <PageLoader show={!!pageBusy} label={pageBusy} />
@@ -83,7 +120,6 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
           </form>
           {users.length === 0 ? <div className="empty">No users yet.</div> : users.map(u => {
             const me = u.email.toLowerCase() === currentEmail.toLowerCase();
-            const owns = u.products + u.workshops + u.orders + u.bookings > 0;
             return (
               <article key={u.id} className="admin-row" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }} data-testid="user-row">
                 <div className="admin-row-main">
@@ -103,34 +139,31 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
                     ))}
                   </p>
                 </div>
-                {confirming === u.id ? (
-                  <div className="admin-confirm" role="group" aria-label={`Confirm delete ${u.email}`}>
-                    <span>Delete {u.email}? This can’t be undone.</span>
-                    <button type="button" className="button" onClick={() => setConfirming(null)}>Cancel</button>
-                    <button type="button" className="button danger" disabled={busy === `del-${u.id}`} aria-busy={busy === `del-${u.id}`} onClick={() => { void act(`del-${u.id}`, () => call(`/api/admin/users/${u.id}`, 'DELETE'), `Deleted ${u.email}.`).then(() => setConfirming(null)); }}>Yes, delete</button>
-                  </div>
-                ) : (
-                  <div className="admin-row-actions">
-                    {u.roles.length > 0 && (
-                      <button type="button" className="button" aria-label={`Edit profile of ${u.email}`} onClick={async () => {
-                        setPageBusy('Loading profile…');
-                        const r = await call(`/api/admin/users/${u.id}/profile`, 'GET');
-                        setPageBusy('');
-                        if (r.error) notify('error', r.error); else setProfile({ user: u, data: r.data as SellerProfile });
-                      }}>Profile</button>
-                    )}
-                    <button type="button" className="button" aria-label={u.active ? `Deactivate ${u.email}` : `Activate ${u.email}`} aria-busy={busy === `active-${u.id}`} disabled={!!busy || me}
-                      onClick={() => void act(`active-${u.id}`, () => call(`/api/admin/users/${u.id}`, 'PATCH', { active: !u.active }), `${u.email} ${u.active ? 'deactivated' : 'activated'}.`)}>
-                      {u.active ? 'Deactivate' : 'Activate'}
-                    </button>
-                    <button type="button" className="button danger-outline" aria-label={`Delete ${u.email}`} disabled={!!busy || me} title={owns ? 'Owns products, workshops, orders or bookings: deactivate instead' : undefined} onClick={() => setConfirming(u.id)}>Delete</button>
-                  </div>
-                )}
+                <div className="admin-row-actions">
+                  {u.roles.length > 0 && (
+                    <button type="button" className="button" aria-label={`Edit profile of ${u.email}`} onClick={async () => {
+                      setPageBusy('Loading profile…');
+                      const r = await call(`/api/admin/users/${u.id}/profile`, 'GET');
+                      setPageBusy('');
+                      if (r.error) notify('error', r.error); else setProfile({ user: u, data: r.data as SellerProfile });
+                    }}>Profile</button>
+                  )}
+                  <button type="button" className="button" aria-label={`Change email of ${u.email}`} disabled={!!busy || me} onClick={() => void openDialog('email', u)}>Change email</button>
+                  <button type="button" className="button" aria-label={u.active ? `Deactivate ${u.email}` : `Activate ${u.email}`} disabled={!!busy || me}
+                    onClick={() => void openDialog(u.active ? 'deactivate' : 'activate', u)}>
+                    {u.active ? 'Deactivate' : 'Activate'}
+                  </button>
+                  <button type="button" className="button danger-outline" aria-label={`Delete ${u.email}`} disabled={!!busy || me} onClick={() => void openDialog('delete', u)}>Delete</button>
+                </div>
               </article>
             );
           })}
         </div>
       </div>
+      {dialog && (
+        <UserActionDialog key={`${dialog.kind}-${dialog.user.id}`} kind={dialog.kind} user={dialog.user} impact={impact} impactLoading={impactLoading}
+          busy={dialogBusy} error={dialogError} onCancel={closeDialog} onConfirm={v => void confirmDialog(v)} />
+      )}
       {profile && (
         <ProfileDialog title={`Profile of ${profile.user.email}`} initial={profile.data} url={`/api/admin/users/${profile.user.id}/profile`} accountEmail={profile.user.email} canUploadLogo={false}
           onSaved={() => { setProfile(null); notify('success', 'Profile saved.'); }} onCancel={() => setProfile(null)} />

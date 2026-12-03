@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { users, workshops } from '../db/schema';
 import { workshopSlug } from './catalog-shared';
@@ -12,13 +12,13 @@ import type { Booking, Workshop } from './types';
 const oneLine = (v: string) => v.replace(/[\r\n]+/g, ' ').trim();
 const line = (label: string, value: string | number | undefined | null) => (value === undefined || value === null || value === '' ? '' : `${label}: ${value}\n`);
 
-/** Where a booking is announced: the host's account email (the account linked to the workshop), else the workshop's private contact email; null when neither is known. */
+/** Where a booking is announced: the host's account email (the account linked to the workshop, unless it was deleted), else the workshop's private contact email; null when neither is known. */
 export async function hostEmailFor(workshopId: string): Promise<string | null> {
   const db = getDb();
   const [w] = await db.select({ hostId: workshops.hostId, contactEmail: workshops.contactEmail }).from(workshops).where(eq(workshops.id, workshopId));
   if (!w) return null;
   if (w.hostId) {
-    const [u] = await db.select({ email: users.email }).from(users).where(eq(users.id, w.hostId));
+    const [u] = await db.select({ email: users.email }).from(users).where(and(eq(users.id, w.hostId), isNull(users.deletedAt)));
     if (u?.email) return u.email;
   }
   return w.contactEmail || null;

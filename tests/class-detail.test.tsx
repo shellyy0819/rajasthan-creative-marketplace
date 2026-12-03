@@ -117,6 +117,18 @@ describe('online class page', () => {
     expect(one).not.toContain('view all');
     expect(html({ images: [...imgs, 'https://img.test/d.jpg'] })).not.toContain('photo 4 of');
   });
+  it('each photo has a blurred copy behind it, the same look as the product cards, shown only where the photo is shown whole', () => {
+    const imgs = ['https://img.test/a.jpg', 'https://img.test/b.jpg'];
+    const out = html({ images: imgs });
+    const css = readFileSync('src/components/class/ClassDetail.css', 'utf8').replace(/\s+/g, ' ');
+    expect(out.match(/class="product-photo-bg is-loaded"/g)).toHaveLength(2); // one blurred copy per photo
+    expect(out).toContain('alt="Sunrise Vinyasa, photo 1 of 2"'); // the real photo keeps its alt text
+    expect(css).toMatch(/\.cd-tile > img\.product-photo-bg \{ object-fit: cover; \}/);
+    expect(css).toMatch(/\.cd-tile > img:not\(\.product-photo-bg\) \{ position: relative; z-index: 1; \}/);
+    expect(css).toMatch(/@media \(min-width: 901px\) \{ \.cd-tile > img\.product-photo-bg \{ display: none; \} \}/);
+    const globals = readFileSync('src/app/globals.css', 'utf8').replace(/\s+/g, ' ');
+    expect(globals).toMatch(/\.product-photo-bg \{[^}]*filter: blur\(22px\)/); // the shared look this reuses
+  });
   it('contact follows what is public: WhatsApp, else the shown phone, else the other channels; the private phone never appears', () => {
     expect(html({ whatsapp: null, publicPhone: '+919989898999' } as never)).toContain('href="tel:+919989898999"');
     const noPhone = html({ whatsapp: null, website: 'https://anaya.in' });
@@ -128,9 +140,15 @@ describe('online class page', () => {
   });
   it('the instructor card shows the seller\'s profile photo when there is one, and the initials when there is not', () => {
     const withPhoto = html({}, false, 'https://img.test/swati.jpg');
-    expect(withPhoto).toMatch(/class="cd-avatar"[^>]*><img src="https:\/\/img\.test\/swati\.jpg"/);
+    expect(withPhoto).toMatch(/class="cd-avatar"[^>]*><button[^>]*class="photo-open"[^>]*><img src="https:\/\/img\.test\/swati\.jpg"/);
     expect(withPhoto).not.toContain('>AS<');
     expect(html()).toContain('>AS<');
+  });
+  it('the instructor photo opens full size from a button named after the instructor; the initials stay hidden from screen readers', () => {
+    const withPhoto = html({}, false, 'https://img.test/swati.jpg');
+    expect(withPhoto).toContain('aria-label="View photo of Sunrise Vinyasa"'.replace('Sunrise Vinyasa', base.host));
+    expect(withPhoto).not.toMatch(/class="cd-avatar" aria-hidden/);
+    expect(html()).toMatch(/class="cd-avatar" aria-hidden="true">AS</);
   });
   it('a free class says so, with no plan cards; an ended class has no contact button and says it ended', () => {
     const free = html({ type: 'FREE', pricePaise: 0, prices: [], freeTrial: false } as never);
@@ -320,18 +338,18 @@ describe('the green tags line up on laptops too (source contract)', () => {
 });
 
 describe('the contact icons of the instructor and host (source contract)', () => {
-  it('are the mark alone with no ring, and still a 44px target', () => {
+  it('are the mark alone with no ring and no extra padding: a 28px box, the size of the profile avatar', () => {
     const css = readFileSync('src/components/class/ClassDetail.css', 'utf8').replace(/\s+/g, ' ');
-    expect(css).toMatch(/\.cd-icons a \{ width: 44px; height: 44px; border-radius: 50%; border: 0;/);
+    expect(css).toMatch(/\.cd-icons a \{ width: 28px; height: 28px; border-radius: 50%; border: 0;/);
     expect(css).not.toMatch(/\.cd-icons a \{[^}]*border: 1px solid/);
     expect(css).toMatch(/\.cd-icons a:hover \{ opacity: \.8; \}/);
   });
 });
 
 describe('the contact icons line up with the text beside them (source contract)', () => {
-  it('the host icon row is pulled left by the difference between its 44px target and 20px mark, so the first mark lines up with the name', () => {
+  it('the host icon row starts flush with the name, with no negative margin to offset padding', () => {
     const css = readFileSync('src/components/class/ClassDetail.css', 'utf8').replace(/\s+/g, ' ');
-    expect(css).toMatch(/\.cd-icons \{ display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0 -12px; \}/);
+    expect(css).toMatch(/\.cd-icons \{ display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; \}/);
   });
   it('the last icon on a workshop card is pushed out so it lines up with the price above it (7px on laptops, 9px on tablets and phones)', () => {
     const css = readFileSync('src/components/WorkshopListings.css', 'utf8').replace(/\s+/g, ' ');

@@ -4,7 +4,12 @@ import { ROLE_ID, ensureUser, grantRole, normEmail } from '../db/people';
 import { userRoles, users } from '../db/schema';
 import { roleFor, type Role } from './authz';
 
-export type Access = { role: Role; active: boolean };
+/**
+ * `gone` is set when no user row holds this email any more (deleted, or the email was changed): the session must end.
+ * `id` is the id of the user row found by email (absent when there is no row, and for bootstrap admins), so a session can be tied to the account;
+ * `createdAt` is when that row was created, so a session from before the row existed can be told apart from one that belongs to it.
+ */
+export type Access = { role: Role; active: boolean; gone?: true; id?: string; createdAt?: Date };
 
 /**
  * The highest role a person holds: admin (ADMIN_EMAILS, or an admin row in user_roles) > seller > customer.
@@ -15,12 +20,13 @@ export async function resolveAccess(email: string): Promise<Access> {
   if (roleFor(e) === 'admin') return { role: 'admin', active: true }; // the bootstrap admin can never be locked out
   try {
     // One round trip: the user and every role they hold.
-    const rows = await getDb().select({ active: users.active, roleId: userRoles.roleId }).from(users)
+    const rows = await getDb().select({ id: users.id, active: users.active, createdAt: users.createdAt, roleId: userRoles.roleId }).from(users)
       .leftJoin(userRoles, eq(userRoles.userId, users.id)).where(sql`lower(${users.email}) = ${e}`);
-    if (!rows.length) return { role: 'customer', active: true };
-    if (!rows[0].active) return { role: 'customer', active: false };
+    if (!rows.length) return { role: 'customer', active: true, gone: true };
+    const { id, createdAt } = rows[0];
+    if (!rows[0].active) return { role: 'customer', active: false, id, createdAt };
     const ids = rows.flatMap(r => (r.roleId == null ? [] : [r.roleId]));
-    return { role: ids.includes(ROLE_ID.admin) ? 'admin' : ids.includes(ROLE_ID.seller) ? 'seller' : 'customer', active: true };
+    return { role: ids.includes(ROLE_ID.admin) ? 'admin' : ids.includes(ROLE_ID.seller) ? 'seller' : 'customer', active: true, id, createdAt };
   } catch (err) {
     console.error('role lookup failed; treating the user as a customer', err);
     return { role: 'customer', active: true };

@@ -278,8 +278,15 @@
     {
       "idx": 39,
       "version": "7",
-      "when": 1795598098948,
-      "tag": "0039_trend_digests",
+      "when": 1796228106355,
+      "tag": "0039_admin_account_flows",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796319715736,
+      "tag": "0040_trend_digests",
       "breakpoints": true
     }
   ]

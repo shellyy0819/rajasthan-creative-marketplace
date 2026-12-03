@@ -1011,6 +1011,25 @@ dialog::backdrop {
   font: 500 27px var(--font-display);
   margin: 0;
 }
+/* Users screen: the change email / deactivate / activate / delete confirmation (UserActionDialog). Body text on the card scale. */
+.user-action-dialog p,
+.user-action-dialog ul {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.user-action-dialog ul {
+  padding-left: 18px;
+}
+.user-action-dialog .user-action-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted-2);
+}
+.user-action-dialog .admin-error {
+  margin: 12px 0;
+}
 .icon-btn {
   border: 0;
   background: transparent;
@@ -1178,19 +1197,17 @@ form label select {
   .section-heading .muted {
     padding-top: 20px;
   }
+  /* A section's "See all" link shares the small label's line (the same baseline) and never wraps. Before, it was pinned to the top of the row, 7px above the label, and broke into three lines. */
+  .section-heading:has(> .text-link) {
+    align-items: baseline;
+  }
+  .section-heading > .text-link {
+    flex: none;
+    white-space: nowrap;
+  }
   /* Product page sections (Similar products, More from the maker): the "See all" link shares the small label's line instead of sitting higher than it */
   .section-heading.related-head {
     align-items: baseline;
-  }
-  .filters {
-    flex-wrap: wrap;
-  }
-  .filters input {
-    flex-basis: 100%;
-  }
-  .filters select {
-    flex: 1;
-    min-width: 0;
   }
   .product-grid {
     gap: 16px 12px;
@@ -1619,6 +1636,16 @@ a.maker-head:hover .maker-name {
     600 11px var(--font-sans),
     sans-serif;
   cursor: pointer;
+}
+/* The filter row (/shop, /workshops): the search box gets its own line once four 190px dropdowns no longer fit beside it. On tablets and phones the dropdowns go two to a row, each wide enough to read its label ("In person & online"), a lone last one fills its row, and Search is a full-width bar. Squeezed into one row they were about 70px wide on a phone. */
+@media (max-width: 1100px) {
+  .filters { flex-wrap: wrap; }
+  .filters input { flex-basis: 100%; }
+  .filters select { flex: 1 1 150px; width: auto; min-width: 0; }
+  .filters button { flex: 1 1 100%; height: var(--control-h); }
+}
+@media (max-width: 900px) {
+  .filters select { flex-basis: calc(50% - 6px); }
 }
 .link-row {
   display: flex;
@@ -2202,6 +2229,18 @@ select:disabled {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
+/* Text fields, selects and textareas: the ring above is an outline 2px OUTSIDE the field, which next to the field's own border reads as two borders.
+   A focused field shows ONE border instead: 2px (border plus an inset line) in the brand's dark green, red when the field has an error.
+   Checkboxes, radios, ranges, files, colours and buttons keep the ring. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+:is(input, select, textarea)[aria-invalid='true']:focus-visible {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
 
 .rr-toast-wrap {
   position: fixed;
@@ -2363,6 +2402,12 @@ select:disabled {
 }
 /* CityInput: the control sits inside .place-field, so the required asterisk needs its own selector */
 label:has(> .place-field > :required) > .lbl::after {
+  content: " *";
+  color: var(--required);
+  font-weight: 700;
+}
+/* The onboarding mobile number sits inside .onboard-mobile (next to the +91 prefix), so it needs its own selector too */
+label:has(> .onboard-mobile > :required) > .lbl::after {
   content: " *";
   color: var(--required);
   font-weight: 700;
@@ -3470,8 +3515,8 @@ main {
 }
 .onboard-lead {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.8;
   margin: 0 0 18px;
 }
 .onboard-stepper {
@@ -3554,8 +3599,8 @@ button.onboard-stepper-btn {
   margin: 0 0 22px;
   display: grid;
   gap: 12px;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .onboard-points li {
   padding-left: 14px;
@@ -3577,9 +3622,15 @@ button.onboard-stepper-btn {
   color: var(--muted);
 }
 .onboard-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--green);
+  font-size: 11px;
   font-weight: 700;
 }
+/* The label's own small-text rule (.admin-form label small) wins over the text colour above, so the tick carries the green itself. */
+.onboard-verified svg { flex: none; width: 1.2em; height: 1.2em; margin-block: -.25em; color: var(--green); }
 .onboard-mobile {
   display: flex;
   align-items: stretch;
@@ -3658,7 +3709,8 @@ button.onboard-stepper-btn {
   font-size: 18px;
   margin: 22px 0 2px;
 }
-.onboard-sub + .onboard-hint {
+.onboard-sub + .onboard-hint,
+.onboard-form .onboard-sub + .field-error {
   margin: 0 0 6px;
 }
 .onboard-req {
@@ -3750,6 +3802,11 @@ button.onboard-stepper-btn {
   padding: 0;
   accent-color: var(--green);
 }
+/* The ways customers can reach you: the same checkbox row, in the ink colour and a little bolder so the options read as the choices. */
+.onboard-form .onboard-method {
+  font-weight: 600;
+  color: var(--ink);
+}
 .onboard-note {
   margin: 8px 0 0;
   padding: 10px 12px;
@@ -3783,16 +3840,6 @@ button.onboard-stepper-btn {
 }
 
 /* Onboarding submit feedback and done screen */
-.onboard-banner {
-  margin: 0 0 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--danger-line);
-  border-radius: 6px;
-  background: var(--white);
-  color: var(--danger);
-  font-size: 13px;
-  line-height: 1.5;
-}
 .onboard-done h1:focus {
   outline: none;
 }
@@ -3811,8 +3858,8 @@ button.onboard-stepper-btn {
   padding: 0;
   display: grid;
   gap: 16px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.6;
 }
 .onboard-next li {
   display: flex;
@@ -3842,22 +3889,24 @@ button.onboard-stepper-btn {
   margin-top: 0;
   text-decoration: none;
 }
-.onboard-brand {
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: var(--orange);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
 .onboard-done-link {
   min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 12px;
   color: var(--green);
+}
+/* Phones: like the host form, fields are 16px and 44px tall (iOS Safari zooms the page in when a smaller field is focused),
+   dropdowns 14px (16px on iOS), and the +91 prefix matches the field beside it. */
+@media (max-width: 900px) {
+  .onboard-form input:not([type='checkbox']):not([type='radio']):not([type='file']), .onboard-form textarea { font-size: 16px; min-height: 44px; }
+  .onboard-form select { font-size: 14px; min-height: 44px; }
+  .onboard-form .onboard-prefix { font-size: 16px; }
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 900px) { .onboard-form select { font-size: 16px; } }
 }
 
 body.modal-open {
@@ -4579,6 +4628,7 @@ body.modal-open {
   position: relative;
 }
 .ah-avatar {
+  position: relative;
   width: 88px;
   height: 88px;
   border-radius: 50%;
@@ -4590,6 +4640,7 @@ body.modal-open {
   box-shadow: 0 0 0 4px var(--white), 0 0 0 6px var(--orange);
   overflow: hidden;
 }
+.ah-avatar .photo-open:focus-visible { outline-offset: -3px; }
 .ah-logo {
   display: block;
   width: 100%;
