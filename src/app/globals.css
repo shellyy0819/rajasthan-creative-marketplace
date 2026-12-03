@@ -2229,6 +2229,18 @@ select:disabled {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
+/* Text fields, selects and textareas: the ring above is an outline 2px OUTSIDE the field, which next to the field's own border reads as two borders.
+   A focused field shows ONE border instead: 2px (border plus an inset line) in the brand's dark green, red when the field has an error.
+   Checkboxes, radios, ranges, files, colours and buttons keep the ring. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+:is(input, select, textarea)[aria-invalid='true']:focus-visible {
+  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
+}
 
 .rr-toast-wrap {
   position: fixed;
@@ -3637,17 +3649,6 @@ button.onboard-stepper-btn {
 }
 .onboard-form input[aria-invalid='true'] {
   border-color: var(--danger);
-}
-/* Focus: the site-wide ring is an outline 2px outside the field, which next to the field's own border reads as two borders.
-   In the form the focused field shows ONE border instead, 2px (border plus an inset line) in the focus colour, red when it has an error. */
-.onboard-form :is(input, select, textarea):focus-visible {
-  outline: none;
-  border-color: var(--orange);
-  box-shadow: inset 0 0 0 1px var(--orange);
-}
-.onboard-form :is(input, select, textarea)[aria-invalid='true']:focus-visible {
-  border-color: var(--danger);
-  box-shadow: inset 0 0 0 1px var(--danger);
 }
 /* Step 2: your craft */
 .onboard-form input:not([type='checkbox']),
