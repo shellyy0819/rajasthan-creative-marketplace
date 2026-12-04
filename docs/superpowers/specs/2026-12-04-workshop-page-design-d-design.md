@@ -55,7 +55,7 @@ The in-person workshop page (for example `/workshops/trinket-tray-painting-works
   - `getWorkshopDesignSetting()`, `saveWorkshopDesign(input, actorEmail)` (validates with `oneOf`, upserts, clears cache).
   - `workshopDesign()` cached in memory 15 s; on any read error returns `'current'`.
 - No migration: `app_settings` already exists.
-- API: `PATCH /api/admin/workshop-design` (admin only via `requireAdmin`) saves the setting. The workshop page is rendered per request, so the only lag is the 15 s in-memory cache on each server instance: publishing or switching back reaches every visitor within about 15 seconds (builder's call; acceptable as "instant").
+- API: `GET` / `PUT /api/admin/settings/workshop-design` (admin only via `requireAdmin`, same shape as the Share setting route) reads and saves the setting. The workshop page is rendered per request, so the only lag is the 15 s in-memory cache on each server instance: publishing or switching back reaches every visitor within about 15 seconds (builder's call; acceptable as "instant").
 
 ### 2. Admin preview (cookie)
 
