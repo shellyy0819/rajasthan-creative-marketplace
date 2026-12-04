@@ -5,9 +5,12 @@ import { users, workshops as workshopsT } from '../db/schema';
 import { updateWorkshop } from './admin';
 import type { Workshop } from './types';
 
-/** A workshop is a seller's own when it is linked to their account, or was made with their account email as its private contact. */
+/**
+ * A workshop is a seller's own when it is linked to their account. Only a workshop with no linked account falls back to its private contact
+ * email: a linked one follows its account, so a deleted or renamed account's workshops never pass to whoever next holds its old email.
+ */
 const mine = (w: Workshop, userId: string | undefined, email: string) =>
-  (!!userId && w.hostId === userId) || (!!w.contactEmail && w.contactEmail.toLowerCase() === email.toLowerCase());
+  (!!userId && w.hostId === userId) || (!w.hostId && !!w.contactEmail && w.contactEmail.toLowerCase() === email.toLowerCase());
 
 async function userIdOf(email: string): Promise<string | undefined> {
   const [u] = await getDb().select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email.toLowerCase()}`);

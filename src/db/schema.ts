@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { TrendItem } from '../lib/trend-types';
 import { type AnyPgColumn, bigint, bigserial, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 export const roles = pgTable('roles', {
@@ -55,9 +56,27 @@ export const users = pgTable('users', {
   phone: text('phone'),
   cityId: integer('city_id').references(() => cities.id, { onDelete: 'set null' }),
   active: boolean('active').notNull().default(true),
+  /** Set when an admin deletes the account (soft delete). A deleted user is invisible to every lookup. */
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, t => [uniqueIndex('users_email_lower_idx').on(sql`lower(${t.email})`), index('users_city_idx').on(t.cityId)]);
+
+/** Backup of an account taken before an admin deactivates, deletes or re-emails it. No foreign key on purpose: it outlives the user. */
+export const userArchive = pgTable('user_archive', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  email: text('email').notNull(),
+  googleSub: text('google_sub'),
+  reason: text('reason').notNull(),
+  snapshot: jsonb('snapshot').notNull(),
+  archivedBy: uuid('archived_by'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, t => [
+  check('user_archive_reason_valid', sql`${t.reason} in ('deactivated', 'deleted', 'email_changed')`),
+  index('user_archive_user_idx').on(t.userId),
+]);
+export type UserArchiveRow = typeof userArchive.$inferSelect;
 
 export const userRoles = pgTable('user_roles', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -307,6 +326,27 @@ export const workshopEvents = pgTable('workshop_events', {
   index('workshop_events_day_idx').on(t.day),
 ]);
 
+/**
+ * One market-trends research run, kept as a draft until an admin publishes it. status 'ok' (items found), 'empty' (nothing usable) or 'failed' (error holds why).
+ * Only one row may have published_at set: publishing replaces the previous digest. createdBy and publishedBy are admin ids kept as text, so a removed admin never blocks history.
+ */
+export const trendDigests = pgTable('trend_digests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: text('created_by').notNull(),
+  model: text('model').notNull(),
+  status: text('status').notNull(),
+  error: text('error'),
+  items: jsonb('items').$type<TrendItem[]>().notNull().default(sql`'[]'::jsonb`),
+  publishedAt: timestamp('published_at', { withTimezone: true, mode: 'date' }),
+  publishedBy: text('published_by'),
+}, t => [
+  check('trend_digests_status_valid', sql`${t.status} in ('ok', 'empty', 'failed')`),
+  uniqueIndex('trend_digests_one_published_idx').on(sql`(true)`).where(sql`${t.publishedAt} is not null`),
+  index('trend_digests_created_idx').on(t.createdAt),
+]);
+export type TrendDigestRow = typeof trendDigests.$inferSelect;
+
 /** People who want to sell on the marketplace (public form). Phone is format-checked, not verified: an admin calls, then confirms. */
 export const listingRequests = pgTable('listing_requests', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -490,3 +530,31 @@ export const fairQuestDays = pgTable('fair_quest_days', {
   progress: jsonb('progress').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.code, t.day] })]);
+
+/**
+ * What a fair player did at the exhibition, one row per action, for the admin "Fair players" page. Holds no personal data: a random player code,
+ * the kind of action and a short public detail (a maker id, an item key, an activity or a quest id). Rows older than 90 days are deleted.
+ */
+export const fairEvents = pgTable('fair_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  code: text('code').notNull(),
+  kind: text('kind').notNull(),
+  detail: text('detail').notNull(),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, t => [
+  check('fair_events_kind_valid', sql`${t.kind} in ('stall', 'shortlist', 'activity', 'quest')`),
+  index('fair_events_code_idx').on(t.code, t.at),
+  index('fair_events_at_idx').on(t.at),
+]);
+
+/** Seconds a player code spent in the exhibition on one IST day, counted from the heartbeat. Holds no personal data. Rows older than 90 days are deleted. */
+export const fairPlayDays = pgTable('fair_play_days', {
+  code: text('code').notNull(),
+  day: text('day').notNull(),
+  seconds: integer('seconds').notNull().default(0),
+  firstAt: timestamp('first_at', { withTimezone: true, mode: 'date' }).notNull(),
+  lastAt: timestamp('last_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, t => [
+  primaryKey({ columns: [t.code, t.day] }),
+  index('fair_play_days_day_idx').on(t.day),
+]);

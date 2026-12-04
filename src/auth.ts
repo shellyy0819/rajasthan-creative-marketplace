@@ -4,7 +4,7 @@ import GoogleProvider from 'next-auth/providers/google';
 import { asRole, type AppSession } from '@/lib/authz';
 import { DEFAULT_CALLBACK, allowedCallbackHosts, onDashboardHost, safeCallback } from '@/lib/callback-url';
 import { hostConfig, normalizeHost } from '@/lib/hosts';
-import { resolveAccess, upsertUserOnSignIn } from '@/lib/roles';
+import { resolveAccess, upsertUserOnSignIn, type Access } from '@/lib/roles';
 
 /** Session cookie shared by the public and dashboard hosts. Only when COOKIE_DOMAIN is set and really covers both hosts. */
 function sharedCookies(): NextAuthOptions['cookies'] {
@@ -17,6 +17,9 @@ function sharedCookies(): NextAuthOptions['cookies'] {
   const secure = (process.env.NEXTAUTH_URL ?? '').startsWith('https://');
   return { sessionToken: { name: `${secure ? '__Secure-' : ''}next-auth.session-token`, options: { domain, httpOnly: true, sameSite: 'lax', path: '/', secure } } };
 }
+
+/** The uid given to a session that predates its account: no account has this id, so the session can never match one. */
+const REVOKED_UID = 'revoked';
 
 export const buildAuthOptions = (): NextAuthOptions => ({
   // Getter: read at request time. Never let next-auth derive a dev secret (it is guessable).
@@ -50,12 +53,25 @@ export const buildAuthOptions = (): NextAuthOptions => ({
     },
     // Re-resolved on every session read, so role changes and deactivation apply on the next request.
     async jwt({ token }) {
-      const access = token.email ? await resolveAccess(token.email) : { role: 'customer' as const, active: true };
+      const access: Access = token.email ? await resolveAccess(token.email) : { role: 'customer', active: true };
       token.role = access.role;
       token.active = access.active;
+      // The session is tied to the account, not just the address: a freed email that someone else takes must not open the old owner's cookie.
+      // Sessions issued before this have no uid; they keep working by email and adopt the id here, but only if the account already existed when
+      // the cookie was issued (a fresh sign-in has no issue time yet). A cookie older than the account belongs to a previous holder of the address:
+      // it is marked with a uid no account has, so it stays revoked even when next-auth re-issues the cookie with a newer issue time.
+      if (access.id && !token.uid) {
+        const issuedMs = typeof token.iat === 'number' ? token.iat * 1000 : undefined;
+        token.uid = issuedMs !== undefined && access.createdAt && access.createdAt.getTime() > issuedMs ? REVOKED_UID : access.id;
+      }
+      token.gone = access.gone === true || (!!access.id && !!token.uid && token.uid !== access.id);
       return token;
     },
     async session({ session, token }) {
+      // No user row holds this email any more (its email was changed or the row removed): no user on the session, and a flag so the browser signs out and drops the cookie.
+      if (token.gone) { delete session.user; session.revoked = true; return session; }
+      // Deactivated: the user stays on the session (server code answers 403 "Account is deactivated."), and the flag makes the browser sign out.
+      if (token.active === false) session.revoked = true;
       if (session.user) {
         session.user.role = asRole(token.role);
         session.user.active = token.active !== false;

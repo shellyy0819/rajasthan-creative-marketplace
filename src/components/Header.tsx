@@ -25,6 +25,7 @@ export function Header({ fair = true }: { fair?: boolean }) {
         <MobileNav dashboardUrl={hostConfig().dashboardOrigin ?? ''} fair={fair} />
         <Brand />
       </div>
+      <div data-nosnippet="" style={{ display: 'contents' }}>{/* keeps the menu words out of the search snippet without changing the layout */}
       <nav aria-label="Primary">
         <Link href="/shop">Shop products</Link>
         <Link href="/workshops">Workshops &amp; pop-ups</Link>
@@ -33,6 +34,7 @@ export function Header({ fair = true }: { fair?: boolean }) {
         {/* <CartButton /> */}
         <ThemeToggle />
       </nav>
+      </div>
     </header>
   );
 }

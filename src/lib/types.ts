@@ -22,6 +22,8 @@ export type Workshop = {
   host: string; description: string; status: string; hostId?: string;
   /** The host's public profile page, /artists/<hostSlug>. Only for a published listing whose host has an account. */
   hostSlug?: string;
+  /** The host's profile photo (https), only for a published listing whose host has uploaded one. */
+  hostLogo?: string;
   platform: string | null; schedule: Schedule | null; languages: string[]; level: Level | null;
   experience: string | null; certifications: string | null; freeTrial: boolean; freeTrialDays: number | null;
   makes: { title: string; text: string }[]; included: string[]; bring: string[]; minAge: number | null;
@@ -51,6 +53,12 @@ export type SellerProfile = {
 export type AdminUser = {
   id: string; email: string; name: string; active: boolean; roles: ('seller' | 'admin')[]; createdAt: string;
   products: number; workshops: number; orders: number; bookings: number;
+};
+/** What deactivating or deleting an account would change; shown to an admin before they confirm. */
+export type UserImpact = {
+  email: string; roles: ('seller' | 'admin')[];
+  liveProducts: number; draftProducts: number; liveWorkshops: number; bookingsOnLiveWorkshops: number; ordersPlaced: number; bookingsMade: number;
+  protectedReason?: 'yourself' | 'bootstrap admin' | 'last active admin';
 };
 /** Shape of data/db.json (the old JSON-file store); still the seed format. */
 export type LegacyProduct = Product & { artistName?: string };

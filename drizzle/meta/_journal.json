@@ -267,6 +267,27 @@
       "when": 1795349145818,
       "tag": "0037_shilpgram_theme_draft",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795520074706,
+      "tag": "0038_marvelous_stepford_cuckoos",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796228106355,
+      "tag": "0039_admin_account_flows",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796319715736,
+      "tag": "0040_trend_digests",
+      "breakpoints": true
     }
   ]
 }

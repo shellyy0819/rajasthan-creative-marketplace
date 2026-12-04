@@ -15,6 +15,10 @@ describe('required marker contract', () => {
     expect(required.length).toBeGreaterThan(0);
     for (const l of required) expect(l).toContain('className="lbl"');
   });
+  it('the asterisk also reaches a required control wrapped inside the label (the onboarding mobile number sits in .onboard-mobile)', () => {
+    const css = readCss();
+    expect(css).toMatch(/label:has\(> \.onboard-mobile > :required\) > \.lbl::after|label:has\(> \.onboard-mobile > :required\)>\.lbl::after/);
+  });
   it('the stylesheet draws a red asterisk for required labels', () => {
     const css = readCss();
     expect(css).toMatch(/label:has\(> :required\)>\.lbl::after\{content:["']\s?\*["'];color:(#d0312d|var\(--required\))/);

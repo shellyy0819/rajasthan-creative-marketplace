@@ -6,7 +6,9 @@ vi.mock('@/auth', () => ({ auth: authMock }));
 
 import { GET as listUsersRoute, POST as postUser } from '@/app/api/admin/users/route';
 import { PATCH as patchUser, DELETE as deleteUserRoute } from '@/app/api/admin/users/[id]/route';
-import { PUT as putUserProfile } from '@/app/api/admin/users/[id]/profile/route';
+import { POST as postEmail } from '@/app/api/admin/users/[id]/email/route';
+import { GET as getImpact } from '@/app/api/admin/users/[id]/impact/route';
+import { GET as getAdminProfile, PUT as putUserProfile } from '@/app/api/admin/users/[id]/profile/route';
 import { GET as getProfile, PUT as putProfile } from '@/app/api/profile/route';
 import { POST as postProduct } from '@/app/api/products/route';
 import { PATCH as patchProduct, DELETE as deleteProductRoute } from '@/app/api/products/[id]/route';
@@ -18,9 +20,11 @@ import { GET as adminProduct } from '@/app/api/admin/products/[id]/route';
 import { GET as adminArtists } from '@/app/api/admin/artists/route';
 import { GET as publicProducts } from '@/app/api/products/route';
 import { POST as postOrder } from '@/app/api/orders/route';
+import { eq } from 'drizzle-orm';
+import { users } from '@/db/schema';
 import { createProduct } from '@/lib/admin';
 import { admin } from './helpers/actors';
-import { giveRole, makeSeller, resetTestDb, snapshot } from './helpers/testdb';
+import { getTestDb, giveRole, makeSeller, resetTestDb, snapshot } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
 
 const as = (email: string | null, role: string, extra: Record<string, unknown> = {}) =>
@@ -67,7 +71,7 @@ describe('/api/admin/users (admin only)', () => {
     expect((await postUser(req('POST', { email: 'ok@x.co', roles: ['root'] }))).status).toBe(400);
     expect((await postUser(new Request('http://x', { method: 'POST', body: 'email=a', headers: { 'content-type': 'text/plain' } }))).status).toBe(415);
   });
-  it('PATCH changes roles/active; DELETE blocked when the user owns data (409), allowed otherwise; bad ids are 404', async () => {
+  it('PATCH changes roles/active; DELETE soft-deletes a user who owns data (then 404), refuses the actor (409); bad ids are 404', async () => {
     asAdmin();
     expect((await (await patchUser(req('PATCH', { roles: ['seller', 'admin'] }), idCtx(A.id))).json()).roles).toEqual(['admin', 'seller']);
     expect((await (await patchUser(req('PATCH', { active: false }), idCtx(A.id))).json()).active).toBe(false);
@@ -76,9 +80,8 @@ describe('/api/admin/users (admin only)', () => {
     expect((await patchUser(req('PATCH', {}), idCtx('00000000-0000-0000-0000-000000000000'))).status).toBe(404);
     expect((await patchUser(req('PATCH', { active: false }), idCtx(rootId))).status).toBe(409);
     await createProduct(product, A.actor);
-    const blocked = await deleteUserRoute(req('DELETE'), idCtx(A.id));
-    expect(blocked.status).toBe(409);
-    expect((await blocked.json()).error).toContain('Deactivate');
+    expect((await deleteUserRoute(req('DELETE'), idCtx(A.id))).status).toBe(200);
+    expect((await deleteUserRoute(req('DELETE'), idCtx(A.id))).status).toBe(404);
     const fresh = await (await postUser(req('POST', { email: 'gone@x.co' }))).json();
     expect((await deleteUserRoute(req('DELETE'), idCtx(fresh.id))).status).toBe(200);
     expect((await deleteUserRoute(req('DELETE'), idCtx(rootId))).status).toBe(409);
@@ -89,6 +92,44 @@ describe('/api/admin/users (admin only)', () => {
     await patchUser(req('PATCH', { active: false }), idCtx(A.id));
     as('alpha@x.co', 'seller', { active: false });
     expect((await postProduct(req('POST', product))).status).toBe(403);
+  });
+});
+
+describe('POST /api/admin/users/[id]/email (admin only)', () => {
+  it('401 anonymous; 403 customer and seller; nothing changes', async () => {
+    expect((await postEmail(req('POST', { email: 'n@x.co' }), idCtx(A.id))).status).toBe(401);
+    for (const who of [asCustomer, () => asSeller()]) { who(); expect((await postEmail(req('POST', { email: 'n@x.co' }), idCtx(A.id))).status).toBe(403); }
+    expect((await (await getTestDb()).select().from(users).where(eq(users.id, A.id)))[0].email).toBe('alpha@x.co');
+  });
+  it('an admin changes the email (200 with the user); errors pass through with their status; bad and unknown ids are 404', async () => {
+    asAdmin();
+    const ok = await postEmail(req('POST', { email: 'Alpha2@x.co' }), idCtx(A.id));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ id: A.id, email: 'alpha2@x.co', roles: ['seller'] });
+    expect((await postEmail(req('POST', { email: 'nope' }), idCtx(A.id))).status).toBe(400);
+    expect((await postEmail(req('POST', { email: 'alpha2@x.co' }), idCtx(A.id))).status).toBe(400);
+    expect((await postEmail(req('POST', { email: 'root@x.co' }), idCtx(A.id))).status).toBe(409);
+    expect((await postEmail(req('POST', { email: 'me2@x.co' }), idCtx(rootId))).status).toBe(409);
+    expect((await postEmail(req('POST', { email: 'z@x.co' }), idCtx('not-a-uuid'))).status).toBe(404);
+    expect((await postEmail(req('POST', { email: 'z@x.co' }), idCtx('00000000-0000-0000-0000-000000000000'))).status).toBe(404);
+  });
+});
+
+describe('GET /api/admin/users/[id]/impact (admin only)', () => {
+  it('401 anonymous; 403 customer and seller', async () => {
+    expect((await getImpact(req('GET'), idCtx(A.id))).status).toBe(401);
+    for (const who of [asCustomer, () => asSeller()]) { who(); expect((await getImpact(req('GET'), idCtx(A.id))).status).toBe(403); }
+  });
+  it('an admin gets the impact summary (200); the actor is protected as yourself; bad, unknown and deleted ids are 404', async () => {
+    asAdmin();
+    const ok = await getImpact(req('GET'), idCtx(A.id));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ email: 'alpha@x.co', roles: ['seller'], liveProducts: 0, draftProducts: 0, liveWorkshops: 0, bookingsOnLiveWorkshops: 0, ordersPlaced: 0, bookingsMade: 0 });
+    expect(await (await getImpact(req('GET'), idCtx(rootId))).json()).toMatchObject({ email: 'root@x.co', protectedReason: 'yourself' });
+    expect((await getImpact(req('GET'), idCtx('not-a-uuid'))).status).toBe(404);
+    expect((await getImpact(req('GET'), idCtx('00000000-0000-0000-0000-000000000000'))).status).toBe(404);
+    await deleteUserRoute(req('DELETE'), idCtx(A.id));
+    expect((await getImpact(req('GET'), idCtx(A.id))).status).toBe(404);
   });
 });
 
@@ -117,6 +158,13 @@ describe('profile routes', () => {
     expect((await getProfileByEmail('beta@x.co')).displayName).toBe('Set By Admin');
     expect((await getProfileByEmail('alpha@x.co')).displayName).toBe('Mine');
     expect((await putUserProfile(req('PUT', { displayName: 'X' }), idCtx('nope'))).status).toBe(404);
+  });
+  it('the admin profile route answers 404 for a deleted user', async () => {
+    const { eq } = await import('drizzle-orm');
+    await (await getTestDb()).update(users).set({ deletedAt: new Date() }).where(eq(users.id, A.id));
+    asAdmin();
+    expect((await getAdminProfile(req('GET'), idCtx(A.id))).status).toBe(404);
+    expect((await putUserProfile(req('PUT', { displayName: 'X' }), idCtx(A.id))).status).toBe(404);
   });
 });
 

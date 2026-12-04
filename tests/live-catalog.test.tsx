@@ -387,7 +387,9 @@ describe('LiveCatalog filter chips', () => {
   it('Clear all removes every chip and refetches the full list, and the old Clear button is gone from the filter row', async () => {
     fetchMock.mockReturnValue(reply([ws('w2', 'Other')]));
     renderCat(<LiveCatalog cities={CITIES} kind="workshops" initialItems={[ws('w1', 'Old') as never]} initialValues={{ city: 'jaipur', q: 'x' }} />);
-    expect(document.querySelector('form.filters')!.textContent).not.toContain('Clear');
+    const row = document.querySelector('form.filters')!.cloneNode(true) as HTMLElement;
+    row.querySelector('.filter-sheet')?.remove(); // the phone sheet has its own "Clear filters"; the row itself must not
+    expect(row.textContent).not.toContain('Clear');
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     await flush(0);
     expect(fetchMock.mock.calls.at(-1)![0]).toBe('/api/workshops');

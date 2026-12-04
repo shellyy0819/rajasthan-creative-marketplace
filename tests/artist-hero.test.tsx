@@ -113,7 +113,12 @@ describe('ArtistHero avatar logo', () => {
     expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(img.getAttribute('loading')).not.toBe('lazy'); // above the fold
     expect(container.querySelector('.ah-avatar')!.textContent).toBe('');
-    expect(container.querySelector('.ah-avatar')!.getAttribute('aria-hidden')).toBe('true');
+  });
+  it('the logo opens full size from a button named after the artist, and the avatar is not hidden from screen readers', () => {
+    const { container } = hero(artist(3, { logoUrl: LOGO }));
+    expect(container.querySelector('.ah-avatar')!.getAttribute('aria-hidden')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View photo of Shauk and Stuff' }));
+    expect(screen.getByRole('dialog').getAttribute('aria-label')).toBe('Shauk and Stuff, photo 1 of 1');
   });
   it('shows the initial when there is no logo', () => {
     const { container } = hero(artist(3));

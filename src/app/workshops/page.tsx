@@ -45,19 +45,22 @@ export default async function WorkshopsPage({ searchParams }: Props) {
       <HostDraftReminder />
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
       <Breadcrumbs items={crumbs} />
-      <div className="page-head ws-head">
-        <span className="eyebrow">OUT OF THE SCROLL, INTO THE STUDIO</span>
-        <h1>Creative workshops in India</h1>
-        <p>Planning a trip to India? Make time for a hands-on workshop with local makers: try a craft, meet the people behind it and take home a memory made by hand.</p>
-        <p className="ws-supports">{supportLine()}</p>
-        {/* The button sits in the header on every screen, so it is the first thing to reach. */}
-        <div className="ws-head-cta"><HostWorkshopButton className="button primary" contactEmail={contactEmail()} topics={topics} defaultOpen={wantsHostForm(sp) && !noneListed} initialPath={hostPath(sp)} prefill saveDraft shareable reminderTarget /></div>
+      {/* On a phone the intro sits after the list (see WorkshopListings.css), so the first screen shows workshops; the markup keeps it once, in the header. */}
+      <div className={noneListed ? 'ws-page' : 'ws-page ws-has-list'}>
+        <div className="page-head ws-head">
+          <span className="eyebrow">OUT OF THE SCROLL, INTO THE STUDIO</span>
+          <h1>Creative workshops in India</h1>
+          <p>Planning a trip to India? Make time for a hands-on workshop with local makers: try a craft, meet the people behind it and take home a memory made by hand.</p>
+          <p className="ws-supports">{supportLine()}</p>
+          {/* The button sits in the header on every screen, so it is the first thing to reach. */}
+          <div className="ws-head-cta"><HostWorkshopButton className="button primary" contactEmail={contactEmail()} topics={topics} defaultOpen={wantsHostForm(sp) && !noneListed} initialPath={hostPath(sp)} prefill saveDraft shareable reminderTarget /></div>
+        </div>
+        {noneListed
+          ? <WorkshopsEmptyState openHostForm={wantsHostForm(sp)} initialPath={hostPath(sp)} topics={topics} signText={signText} />
+          : <>
+              <LiveCatalog kind="workshops" initialItems={workshops} initialValues={f} cities={cities.map(c => ({ name: c.name, slug: c.slug, state: c.state }))} />
+            </>}
       </div>
-      {noneListed
-        ? <WorkshopsEmptyState openHostForm={wantsHostForm(sp)} initialPath={hostPath(sp)} topics={topics} signText={signText} />
-        : <>
-            <LiveCatalog kind="workshops" initialItems={workshops} initialValues={f} cities={cities.map(c => ({ name: c.name, slug: c.slug, state: c.state }))} />
-          </>}
     </DataVersionProvider>
   );
 }
