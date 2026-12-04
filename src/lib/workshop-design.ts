@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { appSettings } from '../db/schema';
+import type { AppSession } from './authz';
 import { bad, obj, oneOf } from './validate';
 
 /** Which design the in-person workshop page uses: the one it has today, or the new taped one. */
@@ -40,4 +41,17 @@ export async function saveWorkshopDesign(input: unknown, actorEmail: string): Pr
     .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedBy: actorEmail, updatedAt: new Date() } });
   clearWorkshopDesignCache();
   return value;
+}
+
+/** Name of the cookie that holds an admin's request to preview the taped design while the site setting is still `current`. */
+export const DESIGN_PREVIEW_COOKIE = 'rr_workshop_design_preview';
+
+/**
+ * Which design one request gets. When the setting is `taped` everyone gets it. Otherwise only an active admin carrying the preview
+ * cookie does, and `previewing` is true so the page can say so. Anyone else, or any other cookie value, gets `current`.
+ */
+export function chooseDesign(live: WorkshopDesign, cookie: string | undefined, session: AppSession): { design: WorkshopDesign; previewing: boolean } {
+  if (live === 'taped') return { design: 'taped', previewing: false };
+  if (cookie === 'taped' && session?.user?.role === 'admin' && session.user.active !== false) return { design: 'taped', previewing: true };
+  return { design: 'current', previewing: false };
 }
