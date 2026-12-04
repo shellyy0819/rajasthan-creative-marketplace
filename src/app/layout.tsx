@@ -12,6 +12,8 @@ import { StoreProvider } from '@/components/StoreProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import { QueryProvider } from '@/components/QueryProvider';
 import { Analytics } from '@/components/Analytics';
+import { EngagementPopup } from '@/components/EngagementPopup';
+import { getPopupWorkshops } from '@/lib/popup-workshops';
 import { hostConfig } from '@/lib/hosts';
 import { themeInitScript } from '@/lib/init-scripts';
 import { ThemeBanner } from '@/components/theme/ThemeBanner';
@@ -45,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { themeColor: '#c8553d', colorScheme: 'light dark', width: 'device-width', initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [theme, fairOpen, wording] = await Promise.all([getRenderTheme(), isFairOpen(), getCatalogWording()]);
+  const [theme, fairOpen, wording, popupWorkshops] = await Promise.all([getRenderTheme(), isFairOpen(), getCatalogWording(), getPopupWorkshops()]);
   return (
     <html lang="en-IN" data-scroll-behavior="smooth" className={sans.variable} data-festival={theme.preset} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /><ThemeHead preset={theme.preset} css={theme.css} /></head>
@@ -58,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeBanner text={theme.config.banner} />
         <Header fair={fairOpen} />
         <main id="main">{children}</main>
+        <EngagementPopup workshops={popupWorkshops} />
         </StoreProvider>
         </QueryProvider>
         </AuthProvider>
