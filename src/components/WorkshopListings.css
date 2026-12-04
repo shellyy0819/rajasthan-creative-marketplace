@@ -85,6 +85,8 @@
 
 /* The host line: a 20px round photo (or the placeholder) before the name; the name opens the host's profile and sits above the card-wide title link. */
 .workshop-card .ws-host { display: inline-flex; align-items: center; gap: 6px; }
+/* Host and "N seats left" share one row, centred on the photo, so the text sits level with the name instead of dropping to the photo's bottom edge; a narrow card wraps the seats under the host. */
+.workshop-card .ws-host-row { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: 6px; }
 .workshop-card .ws-host-avatar { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; background: var(--cream); }
 .workshop-card .ws-host-link { position: relative; z-index: 1; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px; }
 .workshop-card .ws-host-link:hover { color: var(--green-d); }
@@ -140,11 +142,11 @@
   /* The intro, after the list. */
   .ws-has-list > .ws-head > p:not(.ws-supports) { order: 4; max-width: none; margin: 0; padding: 24px 5% 36px; }
 
-  /* Search box and Filters button on one line. The 600px rule that gave the search box a line of its own is outweighed here. */
+  /* Search box and Filters button on one line, the same height: the button's height is left to stretch to the search box (the 36px height every .filters button gets would leave it shorter). The 600px rule that gave the search box a line of its own is outweighed here. */
   .filters.ws-filters { flex-wrap: nowrap; align-items: stretch; }
   .filters.ws-filters input { flex: 1 1 0; min-width: 0; }
   .filters.ws-filters .filters-submit { display: none; } /* results update as you type; Enter still searches */
-  .filters.ws-filters .filters-toggle { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 14px; border: 1px solid var(--control-border); border-radius: 3px; background: var(--white); color: var(--ink); font: 600 11px var(--font-sans); cursor: pointer; }
+  .filters.ws-filters .filters-toggle { display: inline-flex; align-items: center; gap: 8px; flex: none; height: auto; padding: 0 14px; border: 1px solid var(--control-border); border-radius: 3px; background: var(--white); color: var(--ink); font: 600 11px var(--font-sans); cursor: pointer; }
   .filters-count { min-width: 18px; padding: 2px 6px; border-radius: 30px; background: var(--green); color: var(--on-green); font: 700 10px/1.2 var(--font-sans); text-align: center; }
 
   /* The sheet. */
