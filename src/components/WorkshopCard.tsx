@@ -56,7 +56,7 @@ export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: 
             ? <p>{w.schedule ? <ScheduleLine text={describeSchedule(w.schedule)} /> : 'Online class'}{!hideHost && <><br /><WorkshopHost label="Instructor" host={w.host} slug={w.hostSlug} logo={w.hostLogo} /></>}</p>
             : <p>{w.venue} · <time dateTime={`${w.date}T${w.time}+05:30`}>{w.time}</time>{hideHost
               ? bookable && <><br /><span className="ws-seats-inline">{`${left} seats left`}</span></>
-              : <><br /><WorkshopHost label="Host" host={w.host} slug={w.hostSlug} logo={w.hostLogo} />{bookable && <span className="ws-seats-inline">{` · ${left} seats left`}</span>}</>}</p>}
+              : <><br /><span className="ws-host-row"><WorkshopHost label="Host" host={w.host} slug={w.hostSlug} logo={w.hostLogo} />{bookable && <span className="ws-seats-inline">{`· ${left} seats left`}</span>}</span></>}</p>}
         </div>
         {(w.level || w.languages.length > 0) && (
           <p className="ws-badges">
