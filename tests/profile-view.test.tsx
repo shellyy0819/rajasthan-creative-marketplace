@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, act, within } from '@testing-library/react';
 
 vi.mock('@/components/onboarding/LogoUpload', () => ({
   LogoUpload: ({ onChange }: { onChange: (u: string) => void }) => <button type="button" onClick={() => onChange('https://cdn.example.com/logos/me.png')}>pick logo</button>,
 }));
 import { ProfileView } from '@/components/ProfileView';
-import type { SellerProfile } from '@/lib/types';
+import type { ContactMethod, SellerProfile } from '@/lib/types';
 
 const P: SellerProfile = { userId: 'u', displayName: 'Meera Pottery', category: 'Pottery', city: 'Kota', bio: 'Hand-thrown mugs.', publicEmail: 'm@x.co', publicPhone: '9876543210', instagram: '@meera', contactMethods: ['whatsapp', 'instagram'], onboardedAt: '2026-11-01T00:00:00Z' };
 const res = (status: number, body: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
@@ -90,5 +90,141 @@ describe('My profile on the posts page', () => {
     r.unmount();
     render(<PostsAdmin {...common} role="seller" profile={P} openProfile />);
     expect(screen.getByText('Meera Pottery')).toBeTruthy();
+  });
+});
+
+// ---- what customers see, and changing the emails ----
+import { publicPhoneOf, publicWhatsappOf } from '@/db/mappers';
+const section = (name: RegExp) => within(screen.getByRole('region', { name }));
+const jsonRes = (body: unknown, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as Response);
+const onEmailSaved = vi.fn();
+const openWith = (p: SellerProfile = P, extra: Partial<React.ComponentProps<typeof ProfileView>> = {}) =>
+  render(<ProfileView profile={p} accountEmail="meera@gmail.com" onLogoSaved={onLogoSaved} onEmailSaved={onEmailSaved} onClose={onClose} {...extra} />);
+
+describe('ProfileView: what customers see', () => {
+  beforeEach(() => onEmailSaved.mockReset());
+  it('splits the details into what customers see and what only the seller and Craftofy see', () => {
+    openWith();
+    const pub = section(/shown to customers/i), priv = section(/only you and craftofy/i);
+    expect(pub.getByText('m@x.co')).toBeTruthy();
+    expect(pub.getByText('@meera')).toBeTruthy();
+    expect(pub.getByText('Hand-thrown mugs.')).toBeTruthy();
+    expect(pub.getByText('Kota')).toBeTruthy();
+    expect(priv.getByText('meera@gmail.com')).toBeTruthy(); // the Google account email
+    expect(screen.getAllByText('m@x.co')).toHaveLength(1); // each fact once
+  });
+  it('shows the phone to customers only while Phone is a chosen contact method, and says why when it is not', () => {
+    openWith();
+    expect(section(/shown to customers/i).queryByText('9876543210')).toBeNull();
+    expect(section(/only you and craftofy/i).getByText('9876543210')).toBeTruthy();
+    expect(section(/only you and craftofy/i).getByText(/not one of your contact methods/i)).toBeTruthy();
+    cleanup();
+    openWith({ ...P, contactMethods: ['phone'] });
+    expect(section(/shown to customers/i).getByText('9876543210')).toBeTruthy();
+  });
+  it('shows WhatsApp to customers only while WhatsApp is chosen; website and category are never public', () => {
+    openWith({ ...P, whatsapp: '9811111111', website: 'https://meera.in', contactMethods: ['instagram'] });
+    expect(section(/shown to customers/i).queryByText('9811111111')).toBeNull();
+    expect(section(/only you and craftofy/i).getByText('9811111111')).toBeTruthy();
+    expect(section(/only you and craftofy/i).getByText('https://meera.in')).toBeTruthy();
+    expect(section(/only you and craftofy/i).getByText('Pottery')).toBeTruthy();
+    expect(section(/shown to customers/i).queryByText('Pottery')).toBeNull();
+    cleanup();
+    openWith({ ...P, whatsapp: '9811111111', contactMethods: ['whatsapp'] });
+    expect(section(/shown to customers/i).getByText('9811111111')).toBeTruthy();
+  });
+  it('agrees with the rules the public pages use', () => {
+    for (const methods of [[], ['phone'], ['whatsapp'], ['instagram']] as ContactMethod[][]) {
+      cleanup();
+      openWith({ ...P, publicPhone: '9876543210', whatsapp: '9811111111', contactMethods: methods });
+      const pub = section(/shown to customers/i);
+      expect(!!pub.queryByText('9876543210')).toBe(!!publicPhoneOf('9876543210', methods));
+      expect(!!pub.queryByText('9811111111')).toBe(!!publicWhatsappOf('9811111111', methods));
+    }
+  });
+  it('lists a private email only once it is set; until then it offers to add one', () => {
+    openWith();
+    expect(section(/only you and craftofy/i).getByText('Not set')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add private email' })).toBeTruthy();
+    cleanup();
+    openWith({ ...P, privateEmail: 'home@meera.in' });
+    expect(section(/only you and craftofy/i).getByText('home@meera.in')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change private email' })).toBeTruthy();
+    expect(screen.queryByText('Not set')).toBeNull();
+  });
+});
+
+describe('ProfileView: changing an email with a code', () => {
+  beforeEach(() => onEmailSaved.mockReset());
+  const startPublic = async () => {
+    fetchMock.mockImplementation((url: string) => jsonRes(url.endsWith('/request') ? { sentTo: 'shop@meera.in' } : { ...P, publicEmail: 'shop@meera.in' }));
+    openWith();
+    fireEvent.click(screen.getByRole('button', { name: 'Change public email' }));
+    fireEvent.change(screen.getByLabelText('New public email'), { target: { value: ' Shop@Meera.in ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await screen.findByText(/sent a 6-digit code to shop@meera\.in/i);
+  };
+  it('asks for the new address, mails a code to it, then confirms the code and reports the saved profile', async () => {
+    await startPublic();
+    expect(fetchMock).toHaveBeenCalledWith('/api/profile/email/request', expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'public', email: 'shop@meera.in' }) }));
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onEmailSaved).toHaveBeenCalledWith({ ...P, publicEmail: 'shop@meera.in' }, 'public'));
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/profile/email/confirm', expect.objectContaining({ body: JSON.stringify({ kind: 'public', code: '123456' }) }));
+  });
+  it('does not call the server for an address that is not an email, and shows the problem', () => {
+    openWith();
+    fireEvent.click(screen.getByRole('button', { name: 'Change public email' }));
+    fireEvent.change(screen.getByLabelText('New public email'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/valid email/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('shows the server message for a wrong code and stays on the code step', async () => {
+    await startPublic();
+    fetchMock.mockImplementation(() => jsonRes({ error: 'That code is not right. Check the email and try again.' }, 400));
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: '000000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/not right/);
+    expect(onEmailSaved).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Code')).toBeTruthy();
+  });
+  it('keeps Confirm off until the code is six digits, and can send the code again or go back', async () => {
+    await startPublic();
+    const confirm = screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: '12ab' } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(c => c[0] === '/api/profile/email/request')).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect(screen.getByLabelText('New public email')).toBeTruthy();
+  });
+  it('the private email uses the same flow with kind private', async () => {
+    fetchMock.mockImplementation((url: string) => jsonRes(url.endsWith('/request') ? { sentTo: 'home@meera.in' } : { ...P, privateEmail: 'home@meera.in' }));
+    openWith();
+    fireEvent.click(screen.getByRole('button', { name: 'Add private email' }));
+    fireEvent.change(screen.getByLabelText('New private email'), { target: { value: 'home@meera.in' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    await screen.findByText(/sent a 6-digit code to home@meera\.in/i);
+    fireEvent.change(screen.getByLabelText('Code'), { target: { value: '654321' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onEmailSaved).toHaveBeenCalledWith({ ...P, privateEmail: 'home@meera.in' }, 'private'));
+  });
+  it('Cancel closes the panel without any request', () => {
+    openWith();
+    fireEvent.click(screen.getByRole('button', { name: 'Change public email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('New public email')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('Escape closes the panel first, and the whole dialog only when no panel is open', () => {
+    openWith();
+    fireEvent.click(screen.getByRole('button', { name: 'Change public email' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByLabelText('New public email')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
   });
 });

@@ -90,6 +90,8 @@ export const sellerProfiles = pgTable('seller_profiles', {
   displayName: text('display_name').notNull(),
   publicPhone: text('public_phone'),
   publicEmail: text('public_email'),
+  /** An address only Craftofy sees, for contacting the seller. Never mapped into a public type. */
+  privateEmail: text('private_email'),
   instagram: text('instagram'),
   youtube: text('youtube'),
   bio: text('bio'),
@@ -101,6 +103,26 @@ export const sellerProfiles = pgTable('seller_profiles', {
   contactMethods: text('contact_methods').array().notNull().default(sql`'{}'::text[]`),
   onboardedAt: timestamp('onboarded_at', { withTimezone: true, mode: 'date' }),
 }, t => [index('seller_profiles_city_idx').on(t.cityId)]);
+
+/**
+ * A seller's pending change of public or private email: the new address and the hash of the 6-digit code mailed to it.
+ * One row per (user, kind); asking again replaces the address and code. The row is deleted when the code is confirmed.
+ */
+export const emailChangeRequests = pgTable('email_change_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  newEmail: text('new_email').notNull(),
+  codeHash: text('code_hash').notNull(),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true, mode: 'date' }).notNull(),
+  codeAttempts: integer('code_attempts').notNull().default(0),
+  codeSends: integer('code_sends').notNull().default(1),
+  codeSentAt: timestamp('code_sent_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, t => [
+  uniqueIndex('email_change_requests_user_kind_idx').on(t.userId, t.kind),
+  check('email_change_requests_kind_valid', sql`${t.kind} in ('public', 'private')`),
+]);
 
 /** Product categories. Anyone who can create products may add one; names are unique ignoring case. */
 export const categories = pgTable('categories', {

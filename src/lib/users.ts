@@ -199,6 +199,7 @@ type ProfileRow = typeof sellerProfiles.$inferSelect & { cityName?: string | nul
 const toProfile = (r: ProfileRow): SellerProfile => ({
   userId: r.userId, displayName: r.displayName,
   ...(r.publicPhone ? { publicPhone: r.publicPhone } : {}), ...(r.publicEmail ? { publicEmail: r.publicEmail } : {}),
+  ...(r.privateEmail ? { privateEmail: r.privateEmail } : {}),
   ...(r.instagram ? { instagram: r.instagram } : {}), ...(r.youtube ? { youtube: r.youtube } : {}),
   ...(r.bio ? { bio: r.bio } : {}), ...(r.cityName ? { city: r.cityName, cityId: r.cityId! } : {}),
   ...(r.website ? { website: r.website } : {}), ...(r.category ? { category: r.category } : {}),
@@ -261,11 +262,12 @@ export async function saveProfile(userId: string, input: unknown): Promise<Selle
     if (!u) throw new ApiError(404, 'User not found.');
     const holds = await tx.select({ r: userRoles.roleId }).from(userRoles).where(and(eq(userRoles.userId, userId), inArray(userRoles.roleId, [ROLE_ID.seller, ROLE_ID.admin])));
     if (!holds.length && !(await isEnvAdmin(tx, userId))) throw bad('That user is not a seller.');
-    // A seller's public email is always the one they registered with; it cannot be changed or hidden.
-    const vals = holds.some(h => h.r === ROLE_ID.seller) ? { ...v, publicEmail: u.email } : v;
+    const [cur] = await tx.select().from(sellerProfiles).where(eq(sellerProfiles.userId, userId));
+    // A seller does not type their public email here: it starts as the one they registered with and changes only through the emailed-code flow
+    // (lib/profile-emails). An admin's profile form still sets it directly.
+    const vals = holds.some(h => h.r === ROLE_ID.seller) ? { ...v, publicEmail: cur?.publicEmail ?? u.email } : v;
     // Neither cityId nor cityRef clears the profile city.
     const cityId = await resolveCityInput(tx, raw);
-    const [cur] = await tx.select().from(sellerProfiles).where(eq(sellerProfiles.userId, userId));
     const extra: Partial<typeof sellerProfiles.$inferInsert> = {};
     if (website !== undefined) extra.website = website;
     if (whatsapp !== undefined) extra.whatsapp = whatsapp;
