@@ -55,9 +55,27 @@ export const users = pgTable('users', {
   phone: text('phone'),
   cityId: integer('city_id').references(() => cities.id, { onDelete: 'set null' }),
   active: boolean('active').notNull().default(true),
+  /** Set when an admin deletes the account (soft delete). A deleted user is invisible to every lookup. */
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, t => [uniqueIndex('users_email_lower_idx').on(sql`lower(${t.email})`), index('users_city_idx').on(t.cityId)]);
+
+/** Backup of an account taken before an admin deactivates, deletes or re-emails it. No foreign key on purpose: it outlives the user. */
+export const userArchive = pgTable('user_archive', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  email: text('email').notNull(),
+  googleSub: text('google_sub'),
+  reason: text('reason').notNull(),
+  snapshot: jsonb('snapshot').notNull(),
+  archivedBy: uuid('archived_by'),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, t => [
+  check('user_archive_reason_valid', sql`${t.reason} in ('deactivated', 'deleted', 'email_changed')`),
+  index('user_archive_user_idx').on(t.userId),
+]);
+export type UserArchiveRow = typeof userArchive.$inferSelect;
 
 export const userRoles = pgTable('user_roles', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

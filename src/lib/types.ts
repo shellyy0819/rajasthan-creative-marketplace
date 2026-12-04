@@ -54,6 +54,12 @@ export type AdminUser = {
   id: string; email: string; name: string; active: boolean; roles: ('seller' | 'admin')[]; createdAt: string;
   products: number; workshops: number; orders: number; bookings: number;
 };
+/** What deactivating or deleting an account would change; shown to an admin before they confirm. */
+export type UserImpact = {
+  email: string; roles: ('seller' | 'admin')[];
+  liveProducts: number; draftProducts: number; liveWorkshops: number; bookingsOnLiveWorkshops: number; ordersPlaced: number; bookingsMade: number;
+  protectedReason?: 'yourself' | 'bootstrap admin' | 'last active admin';
+};
 /** Shape of data/db.json (the old JSON-file store); still the seed format. */
 export type LegacyProduct = Product & { artistName?: string };
 export type Db = { products: LegacyProduct[]; workshops: Workshop[]; orders: Order[]; bookings: Booking[]; counters?: { p?: number; w?: number } };

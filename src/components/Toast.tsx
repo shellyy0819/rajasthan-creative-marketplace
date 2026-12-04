@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 
 export type ToastState = { id: number; kind: 'success' | 'error'; text: string } | null;
 export const TOAST_MS = 3000;
+/** An error stays a little longer than a success: the person has to read it and act on it. */
+export const ERROR_TOAST_MS = 5000;
 
 /** Green (success) or red (error) message that closes itself after 3 seconds. A new `id` restarts the timer. */
 export function Toast({ toast, onClose, ms = TOAST_MS }: { toast: ToastState; onClose: () => void; ms?: number }) {

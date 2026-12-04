@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { productsQuery, toAdminProduct, toAdminWorkshop, withPrices, workshopsQuery } from '../db/mappers';
 import { ROLE_ID } from '../db/people';
@@ -30,14 +30,20 @@ export async function getWorkshopSellerDetail(id: string): Promise<WorkshopSelle
   if (!row) throw new ApiError(404, 'Workshop not found.');
   const [workshop] = await withPrices(db, [toAdminWorkshop(row)]);
 
-  let userId: string | undefined = row.w.hostId ?? undefined;
-  let match: WorkshopSellerDetail['match'] = userId ? 'account' : null;
+  // A deleted account is never the seller: the workshop still opens, as if it had no seller account.
+  let userId: string | undefined;
+  let match: WorkshopSellerDetail['match'] = null;
+  if (row.w.hostId) {
+    const [h] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, row.w.hostId), isNull(users.deletedAt)));
+    if (h) { userId = h.id; match = 'account'; }
+  }
   if (!userId && workshop.contactEmail) {
-    const [u] = await db.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${workshop.contactEmail.toLowerCase()}`);
+    const [u] = await db.select({ id: users.id }).from(users).where(and(sql`lower(${users.email}) = ${workshop.contactEmail.toLowerCase()}`, isNull(users.deletedAt)));
     if (u) { userId = u.id; match = 'email'; }
   }
   if (!userId) {
-    const [p] = await db.select({ userId: sellerProfiles.userId }).from(sellerProfiles).where(sql`lower(${sellerProfiles.displayName}) = ${workshop.host.toLowerCase()}`).limit(1);
+    const [p] = await db.select({ userId: sellerProfiles.userId }).from(sellerProfiles).innerJoin(users, eq(users.id, sellerProfiles.userId))
+      .where(and(sql`lower(${sellerProfiles.displayName}) = ${workshop.host.toLowerCase()}`, isNull(users.deletedAt))).limit(1);
     if (p) { userId = p.userId; match = 'name'; }
   }
   if (!userId) return { workshop, match: null, seller: null, otherWorkshops: [], products: [] };

@@ -10,7 +10,7 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
  * so there is nothing to type here: click the place, check the name that will show, and Add. The place is live at once (the seller picks it straight away, and so can
  * every other seller) and the Craftofy team is told. Used inside a form, so nothing here submits.
  */
-export function CityRequestPanel({ query, onAdded, onClose }: { query: string; onAdded: (city: AddedCity) => void; onClose: () => void }) {
+export function CityRequestPanel({ query, onAdded, onClose, onMessage }: { query: string; onAdded: (city: AddedCity) => void; onClose: () => void; onMessage?: (kind: 'success' | 'error', text: string) => void }) {
   const needle = query.trim();
   const [results, setResults] = useState<Found[]>([]);
   const [searching, setSearching] = useState(false);
@@ -19,6 +19,7 @@ export function CityRequestPanel({ query, onAdded, onClose }: { query: string; o
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => { if (error && onMessage) onMessage('error', error); }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
   const uid = useId();   // this panel sits inside the City field's label, so its fields are not labels themselves
 
   useEffect(() => { // look the place up for the text in the City field, a moment after it stops changing
@@ -60,7 +61,7 @@ export function CityRequestPanel({ query, onAdded, onClose }: { query: string; o
       {!picked && (needle.length < 2
         ? <p className="form-note">Type your city in the City field above, and the places we can find will show here.</p>
         : <p className="form-note" aria-live="polite">{searching ? `Looking for “${needle}”…` : results.length ? `Places we found for “${needle}”. Click yours to add it. It is approved straight away, so you can use it now, and we are told.` : ''}</p>)}
-      {error && <p role="alert" className="field-error">{error}</p>}
+      {error && !onMessage && <p role="alert" className="field-error">{error}</p>}
       {picked && (
         <>
           <p className="form-note">Selected: <b>{picked.label}</b> <button type="button" className="text-link" onClick={() => { setPicked(null); setName(''); setError(''); }}>Choose another</button></p>
