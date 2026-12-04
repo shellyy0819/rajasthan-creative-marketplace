@@ -249,3 +249,30 @@ describe('unpublishDigest and getPublishedDigest', () => {
     expect(await getPublishedDigest()).toBeNull();
   });
 });
+
+describe('an item image', () => {
+  const IMG = 'https://img.example.com/trend/cover.jpg';
+  const IMG2 = 'https://img.example.com/trend/other.png';
+  it('addItem keeps the image', async () => {
+    const d = await make();
+    const after = await addItem(d.id, input({ image: IMG }), 'manual');
+    expect(after.items[1].image).toBe(IMG);
+    expect((await getDigest(d.id))!.items[1].image).toBe(IMG);
+  });
+  it('patchItem sets, replaces and removes it, and leaves it alone when the patch has none', async () => {
+    const d = await make([item('a'), item('b', { image: IMG })]);
+    const set = await patchItem(d.id, 'a', { image: IMG });
+    expect(set.items.find(i => i.id === 'a')!.image).toBe(IMG);
+    const same = await patchItem(d.id, 'a', { title: 'Another name here' });
+    expect(same.items.find(i => i.id === 'a')!.image).toBe(IMG);
+    const replaced = await patchItem(d.id, 'b', { image: IMG2 });
+    expect(replaced.items.find(i => i.id === 'b')!.image).toBe(IMG2);
+    const removed = await patchItem(d.id, 'b', { image: '' });
+    expect('image' in removed.items.find(i => i.id === 'b')!).toBe(false);
+  });
+  it('patchItem refuses a bad image with 400 and keeps the old one', async () => {
+    const d = await make([item('a', { image: IMG })]);
+    expect(await status(patchItem(d.id, 'a', { image: 'http://img.example.com/a.jpg' }))).toBe(400);
+    expect((await getDigest(d.id))!.items[0].image).toBe(IMG);
+  });
+});

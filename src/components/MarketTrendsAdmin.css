@@ -119,7 +119,8 @@
   .trend-admin .admin-toolbar.trend-bar select {
     min-height: 44px;
   }
-  .trend-admin .admin-toolbar.trend-bar select {
+  .trend-admin .admin-toolbar.trend-bar select,
+  .trend-admin .admin-toolbar.trend-bar input[type='search'] {
     flex: 1 1 100%;
   }
   .trend-admin .admin-row-actions > .button,
@@ -145,4 +146,16 @@
 }
 .trend-dialog .trend-source .admin-row-actions {
   justify-content: flex-end;
+}
+
+/* The small picture of an item that has an image, above its title in the admin list. */
+.trend-admin .trend-thumb {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--cream);
+  object-fit: cover;
 }

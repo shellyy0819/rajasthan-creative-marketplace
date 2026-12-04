@@ -134,3 +134,18 @@ describe('runTrendFetch', () => {
     expect(await listDigests()).toHaveLength(2);
   });
 });
+
+describe('runTrendFetch with a search', () => {
+  it('passes the typed search to the research and stores the result like any fetch', async () => {
+    research.mockResolvedValue({ items: [item('a')], model: 'm-1' });
+    const d = await runTrendFetch('admin@x.co', undefined, 'cafe workshops');
+    expect(research.mock.calls[0][2]).toBe('cafe workshops');
+    expect(d).toMatchObject({ status: 'ok', publishedAt: null });
+    expect(d.items.every((i) => i.show === false)).toBe(true);
+  });
+  it('with no search the research gets none', async () => {
+    research.mockResolvedValue({ items: [item('a')], model: 'm-1' });
+    await runTrendFetch('admin@x.co');
+    expect(research.mock.calls[0][2]).toBeUndefined();
+  });
+});

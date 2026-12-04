@@ -1,11 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ImageUploader } from './ImageUploader';
 import { PageLoader } from './PageLoader';
 import { Toast, type ToastState } from './Toast';
 import { istParts } from '@/lib/ist';
 import type { MatchedItem } from '@/lib/trend-match';
-import { TREND_KINDS, type TrendItem, type TrendKind, type TrendSource } from '@/lib/trend-types';
+import { MAX_SEARCH, TREND_KINDS, type TrendItem, type TrendKind, type TrendSource } from '@/lib/trend-types';
 import './MarketTrendsAdmin.css';
 
 /** A digest as the browser has it: the dates arrive as text (from the server page or from the API). */
@@ -49,7 +50,7 @@ function reach(m: MatchedItem | undefined): string | null {
 }
 
 type Draft = { title: string; why: string; category: string; tags: string; kind: TrendKind; origin: 'pinterest' | 'manual'; sources: { title: string; url: string }[] };
-type Body = { title: string; why: string; category?: string; tags: string[]; kind: TrendKind; sources: TrendSource[]; origin?: 'pinterest' | 'manual' };
+type Body = { title: string; why: string; category?: string; tags: string[]; kind: TrendKind; sources: TrendSource[]; origin?: 'pinterest' | 'manual'; image?: string };
 
 /**
  * A dialog in the middle of the screen to add an item by hand or to edit one. `onSave` returns null when it worked or the reason when it did not
@@ -67,6 +68,7 @@ function ItemDialog({ item, onSave, onClose }: { item: TrendItem | null; onSave:
   }));
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const set = (patch: Partial<Draft>) => { setD(cur => ({ ...cur, ...patch })); setError(''); };
   const setSource = (i: number, patch: Partial<{ title: string; url: string }>) => set({ sources: d.sources.map((s, n) => (n === i ? { ...s, ...patch } : s)) });
 
@@ -82,9 +84,10 @@ function ItemDialog({ item, onSave, onClose }: { item: TrendItem | null; onSave:
   }, []);
 
   const close = () => { if (!pending) onClose(); };
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || uploading) return;
+    const image = String(new FormData(e.currentTarget).get('images') ?? ''); // the uploader keeps the finished photo in a hidden field
     setPending(true); setError('');
     try {
       const category = d.category.trim();
@@ -93,6 +96,7 @@ function ItemDialog({ item, onSave, onClose }: { item: TrendItem | null; onSave:
         tags: d.tags.split(',').map(t => t.trim()).filter(Boolean), kind: d.kind,
         sources: d.sources.map(s => (s.url.trim() ? { title: s.title.trim(), url: s.url.trim() } : { title: s.title.trim() })),
         ...(adding ? { origin: d.origin } : {}),
+        ...(image !== (item?.image ?? '') ? { image } : {}), // only a change is sent: a new image, or an empty one to remove it
       };
       const err = await onSave(body);
       if (err) setError(err);
@@ -133,6 +137,7 @@ function ItemDialog({ item, onSave, onClose }: { item: TrendItem | null; onSave:
               </select></label>
           )}
         </div>
+        <ImageUploader initial={item?.image ? [item.image] : []} max={1} legend="Image" onBusyChange={setUploading} />
         <fieldset>
           <legend>SOURCES</legend>
           {d.sources.map((s, i) => (
@@ -153,7 +158,7 @@ function ItemDialog({ item, onSave, onClose }: { item: TrendItem | null; onSave:
           </div>
         </fieldset>
         <div className="admin-actions">
-          <button type="submit" className="button primary" disabled={pending} aria-busy={pending}>{adding ? 'Add item' : 'Save'}</button>
+          <button type="submit" className="button primary" disabled={pending || uploading} aria-busy={pending}>{adding ? 'Add item' : 'Save'}</button>
           <button type="button" className="button" onClick={close}>Cancel</button>
         </div>
       </form>
@@ -170,6 +175,7 @@ export function MarketTrendsAdmin({ digests: initialDigests, selected, matched: 
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ itemId: string | null } | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [search, setSearch] = useState('');
   const [toast, setToast] = useState<ToastState>(null);
   const openId = useRef(selected?.id ?? null);
   const notify = (kind: 'success' | 'error', text: string) => setToast({ id: Date.now() + Math.random(), kind, text });
@@ -207,7 +213,8 @@ export function MarketTrendsAdmin({ digests: initialDigests, selected, matched: 
 
   async function fetchTrends() {
     await run('fetch', async () => {
-      const r = await call<DigestDto>('/api/admin/trends', 'POST');
+      const words = search.trim();
+      const r = await call<DigestDto>('/api/admin/trends', 'POST', words ? { search: words } : undefined);
       if (r.error || !r.data) { notify('error', r.error ?? GENERIC_ERROR); await refreshList(); return; } // a failed fetch leaves a failed digest behind
       adopt(r.data);
       const m = await call<{ digest: DigestDto; matched: MatchedItem[] }>(`/api/admin/trends/${r.data.id}`, 'GET');
@@ -297,6 +304,8 @@ export function MarketTrendsAdmin({ digests: initialDigests, selected, matched: 
         <div className="trend-admin">
           {!keySet && <p className="trend-note">No Gemini key is saved. Add one in <Link href="/dashboard/settings" className="text-link">Settings</Link> to fetch trends, or start a digest by hand.</p>}
           <div className="admin-toolbar trend-bar">
+            <input type="search" aria-label="Search for" placeholder="Search for something specific (optional)" maxLength={MAX_SEARCH} value={search} disabled={!keySet || !!busy}
+              onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void fetchTrends(); } }} />
             <button type="button" className="button primary" disabled={!keySet || !!busy} aria-busy={busy === 'fetch'} onClick={() => void fetchTrends()}>Fetch trends</button>
             <button type="button" className="button" disabled={!!busy} aria-busy={busy === 'manual'} onClick={() => void startByHand()}>Start a digest by hand</button>
             {digests.length > 0 && (
@@ -355,6 +364,7 @@ export function MarketTrendsAdmin({ digests: initialDigests, selected, matched: 
                         <span>{it.show ? 'Shown' : 'Hidden'}</span>
                       </label>
                       <div className="admin-row-main">
+                        {it.image && <img className="trend-thumb" data-testid="trend-thumb" src={it.image} alt="" loading="lazy" referrerPolicy="no-referrer" />}
                         <h3>{it.title}</h3>
                         <p>{it.why}</p>
                         <p>

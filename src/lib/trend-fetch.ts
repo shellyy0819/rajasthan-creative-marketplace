@@ -11,10 +11,10 @@ let running = false;
 
 /**
  * One manual fetch for an admin: reads recent news headlines, has Gemini group them into trends, and stores the result as an
- * unpublished draft (`ok` with items, `empty` with none). When the research fails, a `failed` draft
+ * unpublished draft (`ok` with items, `empty` with none). An admin's `search` goes to the research in place of the usual searches. When the research fails, a `failed` draft
  * keeps the message and the same error is thrown again.
  */
-export async function runTrendFetch(actorEmail: string, now: Date = new Date()): Promise<Digest> {
+export async function runTrendFetch(actorEmail: string, now: Date = new Date(), search?: string): Promise<Digest> {
   if (running) throw new ApiError(409, 'A fetch is already running.');
   running = true;
   try {
@@ -29,7 +29,7 @@ export async function runTrendFetch(actorEmail: string, now: Date = new Date()):
 
     let result: Awaited<ReturnType<typeof researchTrends>>;
     try {
-      result = await researchTrends(cfg, now);
+      result = await researchTrends(cfg, now, search);
     } catch (e) {
       // Only the message is kept: researchTrends already keeps the key out of it.
       const error = e instanceof ApiError ? e.message : 'The research failed.';

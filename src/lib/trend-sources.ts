@@ -1,5 +1,7 @@
 import { ApiError } from './errors';
-import { MAX_SOURCE_URL } from './trend-types';
+import { MAX_SEARCH, MAX_SOURCE_URL } from './trend-types';
+
+export { MAX_SEARCH };
 
 /** The only address this module ever fetches. The search words go in the query string; the host never changes. */
 const FEED_ENDPOINT = 'https://news.google.com/rss/search';
@@ -9,11 +11,13 @@ const FEED_TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 1024 * 1024;
 /** How far back headlines count: the feed is asked for this many days, and older items are dropped again after reading as a backstop. */
 export const MAX_AGE_DAYS = 14;
+/** An admin's own search looks back a week: it is for what is in the news right now. */
+export const SEARCH_AGE_DAYS = 7;
 /** An item dated further ahead than this is clock skew or a hostile feed. */
 const MAX_FUTURE_MS = 86_400_000;
 const MAX_HEADLINES = 60;
 const MAX_QUERIES = 8;
-const MAX_QUERY_LENGTH = 80;
+const MAX_QUERY_LENGTH = MAX_SEARCH;
 const MAX_TITLE = 200;
 const MAX_PUBLISHER = 80;
 const DEFAULT_LANGUAGE = 'en';
@@ -300,18 +304,19 @@ const time = (d: Date | null) => (d ? d.getTime() : Number.NEGATIVE_INFINITY);
 
 /**
  * Recent headlines for the given searches, newest first, numbered from 1, at most 60. Every search is requested at once, with `when:14d`
- * added because the feed otherwise ranks by relevance and returns mostly old items; a feed that fails is skipped, and if none can be
- * reached the call fails with a 502. Items older than 14 days or dated more than a day ahead are dropped, items without a date are kept
+ * (or `maxAgeDays`) added because the feed otherwise ranks by relevance and returns mostly old items; a feed that fails is skipped, and if none can be
+ * reached the call fails with a 502. Items older than the window or dated more than a day ahead are dropped, items without a date are kept
  * (last), links longer than a source may be are dropped, and repeats by link or by title are removed keeping the newest. Numbers are
  * given after all dropping, so they run 1..N without gaps.
  */
-export async function fetchHeadlines(opts: { queries: string[]; locale: string; now?: Date }): Promise<Headline[]> {
+export async function fetchHeadlines(opts: { queries: string[]; locale: string; now?: Date; maxAgeDays?: number }): Promise<Headline[]> {
   const queries = Array.isArray(opts.queries) ? opts.queries : [];
   if (queries.length === 0) return [];
   const now = opts.now ?? new Date();
+  const days = opts.maxAgeDays ?? MAX_AGE_DAYS;
   const params = feedParams(opts.locale);
   const urls = queries.map((q) => {
-    let url = `${FEED_ENDPOINT}?q=${encodeURIComponent(`${q} when:${MAX_AGE_DAYS}d`)}&hl=${encodeURIComponent(params.hl)}`;
+    let url = `${FEED_ENDPOINT}?q=${encodeURIComponent(`${q} when:${days}d`)}&hl=${encodeURIComponent(params.hl)}`;
     if (params.gl) url += `&gl=${encodeURIComponent(params.gl)}`;
     if (params.ceid) url += `&ceid=${params.ceid.split(':').map(encodeURIComponent).join(':')}`;
     return url;
@@ -320,7 +325,7 @@ export async function fetchHeadlines(opts: { queries: string[]; locale: string; 
   const reached = bodies.filter((b): b is string => b !== null);
   if (reached.length === 0) throw new ApiError(502, FEED_DOWN);
 
-  const oldest = now.getTime() - MAX_AGE_DAYS * 86_400_000;
+  const oldest = now.getTime() - days * 86_400_000;
   const newest = now.getTime() + MAX_FUTURE_MS;
   const items: RawHeadline[] = [];
   for (const body of reached) {

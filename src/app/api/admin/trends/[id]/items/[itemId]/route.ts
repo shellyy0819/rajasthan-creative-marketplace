@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string; itemId: string }> };
 const NO_STORE = { 'cache-control': 'no-store' };
 // An admin can change what the item says and whether it shows. Its id and where it came from stay as they were.
-const EDITABLE = ['show', 'kind', 'title', 'why', 'category', 'tags', 'sources'] as const;
+const EDITABLE = ['show', 'kind', 'title', 'why', 'category', 'tags', 'sources', 'image'] as const;
 
 export const PATCH = (req: Request, { params }: Ctx) => handle(async () => {
   requireAdmin(await auth());

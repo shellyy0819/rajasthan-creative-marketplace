@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/errors';
 import { MAX_SOURCE_URL } from '@/lib/trend-types';
-import { FEED_DOWN, MAX_AGE_DAYS, buildQueries, feedParams, fetchHeadlines, parseFeed } from '@/lib/trend-sources';
+import { FEED_DOWN, MAX_AGE_DAYS, MAX_SEARCH, SEARCH_AGE_DAYS, buildQueries, feedParams, fetchHeadlines, parseFeed } from '@/lib/trend-sources';
 
 const NOW = new Date('2026-11-25T10:00:00Z');
 const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toUTCString();
@@ -464,5 +464,23 @@ describe('fetchHeadlines', () => {
     mockFetch(async () => { throw new TypeError('down'); });
     const e = (await failure(fetchHeadlines({ queries: ['a'], locale: 'en_US', now: NOW }))) as ApiError;
     expect(e.message).toBe(FEED_DOWN);
+  });
+});
+
+describe('fetchHeadlines with a wider window (an admin search)', () => {
+  it('searches over 7 days, with the limit on the search words written once', () => {
+    expect(SEARCH_AGE_DAYS).toBe(7);
+    expect(MAX_SEARCH).toBe(80);
+  });
+  it('asks the feed for that many days and keeps items inside it, newest first', async () => {
+    const f = mockFetch(async () => ok(rss(art(1, { date: day(6) }), art(2, { date: day(3) }), art(3, { date: day(8) }))));
+    const out = await fetchHeadlines({ queries: ['a'], locale: 'en_IN', now: NOW, maxAgeDays: SEARCH_AGE_DAYS });
+    expect(new URL(String(f.mock.calls[0][0])).searchParams.get('q')).toBe('a when:7d');
+    expect(out.map((h) => h.title)).toEqual(['Story number 2', 'Story number 1']);
+  });
+  it('without it the window stays 14 days', async () => {
+    const f = mockFetch(async () => ok(rss(art(1, { date: day(10) }), art(2, { date: day(20) }))));
+    expect((await fetchHeadlines({ queries: ['a'], locale: 'en_IN', now: NOW })).map((h) => h.title)).toEqual(['Story number 1']);
+    expect(new URL(String(f.mock.calls[0][0])).searchParams.get('q')).toBe('a when:14d');
   });
 });

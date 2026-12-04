@@ -667,3 +667,148 @@ describe('the page', () => {
     expect(store.matchItems).not.toHaveBeenCalled();
   });
 });
+
+describe('the search box next to Fetch trends', () => {
+  const fresh = digest('55555555-5555-4555-8555-555555555555', { createdAt: '2026-11-26T04:00:00.000Z', items: [item('s1', { title: 'Searched trend', show: false })] });
+  const wire = () => {
+    routes.push((u, i) => (u === '/api/admin/trends' && i?.method === 'POST' ? res(201, fresh) : null));
+    routes.push(u => (u === `/api/admin/trends/${fresh.id}` ? res(200, { digest: fresh, matched: match(fresh.items) }) : null));
+  };
+  it('is a labelled search field that takes up to 80 characters and says it is optional', () => {
+    show();
+    const box = screen.getByRole('searchbox', { name: 'Search for' }) as HTMLInputElement;
+    expect(box.maxLength).toBe(80);
+    expect(box.placeholder).toMatch(/optional/i);
+  });
+  it('sends the typed words with the fetch', async () => {
+    wire();
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search for' }), { target: { value: '  cafe workshops ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch trends' }));
+    await waitFor(() => expect(calls('POST', /^\/api\/admin\/trends$/)).toHaveLength(1));
+    expect(body(calls('POST', /^\/api\/admin\/trends$/)[0])).toEqual({ search: 'cafe workshops' });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Searched trend' })).toBeTruthy());
+  });
+  it('with the box empty sends no body, as before', async () => {
+    wire();
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch trends' }));
+    await waitFor(() => expect(calls('POST', /^\/api\/admin\/trends$/)).toHaveLength(1));
+    expect((calls('POST', /^\/api\/admin\/trends$/)[0][1] as RequestInit).body).toBeUndefined();
+  });
+  it('Enter in the box starts the fetch', async () => {
+    wire();
+    show();
+    const box = screen.getByRole('searchbox', { name: 'Search for' });
+    fireEvent.change(box, { target: { value: 'cafe' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(calls('POST', /^\/api\/admin\/trends$/)).toHaveLength(1));
+    expect(body(calls('POST', /^\/api\/admin\/trends$/)[0])).toEqual({ search: 'cafe' });
+  });
+  it('without a saved key the box is off, like the button', () => {
+    show({ keySet: false });
+    expect((screen.getByRole('searchbox', { name: 'Search for' }) as HTMLInputElement).disabled).toBe(true);
+  });
+  it('keeps the words after a fetch so the admin can refine them', async () => {
+    wire();
+    show();
+    const box = screen.getByRole('searchbox', { name: 'Search for' }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: 'cafe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch trends' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Searched trend' })).toBeTruthy());
+    expect(box.value).toBe('cafe');
+  });
+});
+
+describe('one image per item', () => {
+  const IMG = 'https://img.example.com/trend/cover.jpg';
+  const WITH = digest('66666666-6666-4666-8666-666666666666', { items: [item('z', { title: 'Lacquer bangles', image: IMG, show: false })] });
+  const png = () => new File(['x'], 'cover.png', { type: 'image/png' });
+  const pick = (d: HTMLElement, file: File) => fireEvent.change(d.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
+  const wireUpload = (hold?: { release?: () => void }) => {
+    routes.push((u, i) => (u === '/api/uploads/product-image' && i?.method === 'POST' ? res(200, { url: 'https://s3.example.com/up', fields: { key: 'k' }, publicUrl: 'https://img.example.com/trend/new.png' }) : null));
+    routes.push(u => (u === 'https://s3.example.com/up' ? (hold ? new Promise<Response>(r => { hold.release = () => r({ ok: true, status: 204, json: () => Promise.resolve({}) } as Response); }) : res(204, {})) : null));
+  };
+  const fill = (d: HTMLElement) => {
+    fireEvent.change(within(d).getByLabelText('Title'), { target: { value: 'Bamboo lamp shades' } });
+    fireEvent.change(within(d).getByLabelText('Why it is rising'), { target: { value: 'Searches doubled this month.' } });
+    fireEvent.change(within(d).getByLabelText('Source 1 name'), { target: { value: 'Our research' } });
+  };
+
+  it('the admin row shows the item\'s image as a small decorative thumbnail, and none without one', () => {
+    show({ digests: [WITH] });
+    const img = within(row('Lacquer bangles')).getByTestId('trend-thumb') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe(IMG);
+    expect(img.getAttribute('alt')).toBe('');
+    cleanup();
+    show();
+    expect(screen.queryByTestId('trend-thumb')).toBeNull();
+  });
+  it('the dialog has an Image field for a single photo', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add an item by hand' }));
+    const d = screen.getByRole('dialog');
+    expect(within(d).getByRole('group', { name: 'Image' })).toBeTruthy();
+    expect(within(d).getByText(/0 of 1 photos/)).toBeTruthy();
+  });
+  it('uploads the file and POSTs its address as the image', async () => {
+    wireUpload();
+    routes.push((u, i) => (u.endsWith('/items') && i?.method === 'POST' ? res(201, D_DRAFT) : null));
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add an item by hand' }));
+    const d = screen.getByRole('dialog');
+    fill(d);
+    pick(d, png());
+    await waitFor(() => expect(within(d).getByText('Cover')).toBeTruthy());
+    const add = within(d).getByRole('button', { name: 'Add item' }) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    await waitFor(() => expect(calls('POST', /\/items$/)).toHaveLength(1));
+    expect(body(calls('POST', /\/items$/)[0]).image).toBe('https://img.example.com/trend/new.png');
+  });
+  it('keeps Add item off while the file is still uploading', async () => {
+    const hold: { release?: () => void } = {};
+    wireUpload(hold);
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add an item by hand' }));
+    const d = screen.getByRole('dialog');
+    fill(d);
+    pick(d, png());
+    const add = within(d).getByRole('button', { name: 'Add item' }) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(true));
+    await act(async () => { hold.release?.(); });
+    await waitFor(() => expect(add.disabled).toBe(false));
+  });
+  it('an add without an image sends none', async () => {
+    routes.push((u, i) => (u.endsWith('/items') && i?.method === 'POST' ? res(201, D_DRAFT) : null));
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '+ Add an item by hand' }));
+    const d = screen.getByRole('dialog');
+    fill(d);
+    fireEvent.click(within(d).getByRole('button', { name: 'Add item' }));
+    await waitFor(() => expect(calls('POST', /\/items$/)).toHaveLength(1));
+    expect('image' in body(calls('POST', /\/items$/)[0])).toBe(false);
+  });
+  it('Edit shows the current image, and a save that leaves it alone sends no image', async () => {
+    routes.push((u, i) => (u.endsWith('/items/z') && i?.method === 'PATCH' ? res(200, WITH) : null));
+    routes.push(u => (u === `/api/admin/trends/${WITH.id}` ? res(200, { digest: WITH, matched: match(WITH.items) }) : null));
+    show({ digests: [WITH] });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Lacquer bangles' }));
+    const d = screen.getByRole('dialog');
+    expect(within(d).getByText(/1 of 1 photos/)).toBeTruthy();
+    fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls('PATCH', /items\/z$/)).toHaveLength(1));
+    expect('image' in body(calls('PATCH', /items\/z$/)[0])).toBe(false);
+  });
+  it('removing the image in Edit sends an empty image so the server drops it', async () => {
+    routes.push((u, i) => (u.endsWith('/items/z') && i?.method === 'PATCH' ? res(200, WITH) : null));
+    routes.push(u => (u === `/api/admin/trends/${WITH.id}` ? res(200, { digest: WITH, matched: match(WITH.items) }) : null));
+    show({ digests: [WITH] });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Lacquer bangles' }));
+    const d = screen.getByRole('dialog');
+    fireEvent.click(within(d).getByRole('button', { name: 'Remove photo 1' }));
+    fireEvent.click(within(d).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls('PATCH', /items\/z$/)).toHaveLength(1));
+    expect(body(calls('PATCH', /items\/z$/)[0]).image).toBe('');
+  });
+});

@@ -1,10 +1,12 @@
-import { bad, obj, oneOf, optionalText, text, type Raw } from './validate';
+import { bad, obj, oneOf, optionalImageUrl, optionalText, text, type Raw } from './validate';
 
 export const TREND_KINDS = ['craft', 'art', 'workshop'] as const;
 export type TrendKind = (typeof TREND_KINDS)[number];
 export const TREND_ORIGINS = ['web', 'pinterest', 'manual'] as const;
 export type TrendOrigin = (typeof TREND_ORIGINS)[number];
 
+/** The longest search an admin may type. It is also the limit of any one feed search. */
+export const MAX_SEARCH = 80;
 /** The longest link a source may have. The news step drops longer links, so a headline shown to the model can always be cited. */
 export const MAX_SOURCE_URL = 300;
 
@@ -18,6 +20,8 @@ export type TrendItem = {
   tags: string[];
   origin: TrendOrigin;
   sources: TrendSource[];
+  /** One cover image (an https address, usually an upload), set by an admin. Research never sets one. */
+  image?: string;
   show: boolean;
 };
 
@@ -53,7 +57,8 @@ export function parseItemInput(input: unknown, origin: TrendOrigin): Omit<TrendI
   const tags = rawTags.map(t => text(t, 'tag', 30));
   if (!Array.isArray(b.sources) || b.sources.length < 1 || b.sources.length > 4) throw bad('sources must list 1 to 4 sources.');
   const sources = b.sources.map(parseSource);
-  return { kind, title, why, ...(category ? { category } : {}), tags, origin, sources };
+  const image = optionalImageUrl(b.image);
+  return { kind, title, why, ...(category ? { category } : {}), tags, origin, sources, ...(image ? { image } : {}) };
 }
 
 /** Heading of the crafts and art block, from the kinds of the shown items. Null when there is nothing for the block. */

@@ -133,3 +133,21 @@ describe('preview pill', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/trends/preview', { method: 'DELETE' });
   });
 });
+
+describe('TrendsBlock images', () => {
+  it('shows an item\'s image in place of the pattern tile, and keeps the pattern for one without', () => {
+    render(<TrendsBlock data={page([item({ image: 'https://img.example.com/trend/cover.jpg' }), item()])} />);
+    const [withImage, without] = Array.from(document.querySelectorAll('article'));
+    const img = withImage.querySelector('.trends-tile img') as HTMLImageElement;
+    expect(img.getAttribute('src')).toBe('https://img.example.com/trend/cover.jpg');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(img.getAttribute('loading')).toBe('lazy');
+    expect(withImage.querySelector('.trends-tile[class*="trends-tile-"]')).toBeNull();
+    expect(without.querySelector('.trends-tile img')).toBeNull();
+    expect(without.querySelector('.trends-tile[class*="trends-tile-"]')).not.toBeNull();
+  });
+  it('shows it on a workshop row too', () => {
+    render(<TrendsBlock data={page([item({ kind: 'workshop', image: 'https://img.example.com/trend/ws.jpg' })])} />);
+    expect(document.querySelector('.trends-row .trends-tile img')!.getAttribute('src')).toBe('https://img.example.com/trend/ws.jpg');
+  });
+});

@@ -11,7 +11,7 @@ export type Digest = {
   items: TrendItem[]; publishedAt: Date | null; publishedBy: string | null;
 };
 export type DigestSummary = Omit<Digest, 'items'> & { itemCount: number; shownCount: number };
-export type ItemPatch = { show?: boolean; kind?: TrendKind } & Partial<Pick<TrendItem, 'title' | 'why' | 'category' | 'tags' | 'sources'>>;
+export type ItemPatch = { show?: boolean; kind?: TrendKind } & Partial<Pick<TrendItem, 'title' | 'why' | 'category' | 'tags' | 'sources' | 'image'>>;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new ApiError(404, 'Digest not found.');
@@ -84,6 +84,7 @@ export async function patchItem(digestId: string, itemId: string, patch: ItemPat
     const checked = parseItemInput({
       kind: patch.kind ?? cur.kind, title: patch.title ?? cur.title, why: patch.why ?? cur.why,
       category: patch.category !== undefined ? patch.category : cur.category, tags: patch.tags ?? cur.tags, sources: patch.sources ?? cur.sources,
+      image: patch.image !== undefined ? patch.image : cur.image, // an empty image removes it
     }, cur.origin);
     const next = [...items];
     next[at] = { ...checked, id: cur.id, show: patch.show ?? cur.show };

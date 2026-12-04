@@ -39,7 +39,12 @@ function Reach({ item }: { item: MatchedItem }) {
 function Card({ item, index, row }: { item: MatchedItem; index: number; row?: boolean }) {
   return (
     <article className={row ? 'trends-card trends-row' : 'trends-card'}>
-      <div className={`trends-tile trends-tile-${index % PATTERNS}`} aria-hidden="true" />
+      {item.image ? (
+        <div className="trends-tile trends-photo" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        </div>
+      ) : <div className={`trends-tile trends-tile-${index % PATTERNS}`} aria-hidden="true" />}
       <div className="trends-body">
         {item.category && <span className="eyebrow">{item.category}</span>}
         <h3>{item.title}</h3>

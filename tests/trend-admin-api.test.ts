@@ -310,3 +310,64 @@ describe('/api/admin/trends/preview', () => {
     expect(c).toContain('Path=/');
   });
 });
+
+describe('POST /api/admin/trends with a search', () => {
+  it('passes the typed words, trimmed, to the fetch', async () => {
+    asAdmin();
+    runFetch.mockResolvedValue(await make());
+    expect((await fetchRoute(req('POST', { search: '  cafe workshops ' }))).status).toBe(201);
+    expect(runFetch).toHaveBeenCalledWith('root@x.co', undefined, 'cafe workshops');
+  });
+  it('a blank or missing search is the normal fetch', async () => {
+    asAdmin();
+    runFetch.mockResolvedValue(await make());
+    await fetchRoute(req('POST', { search: '   ' }));
+    await fetchRoute(req('POST', { search: '' }));
+    await fetchRoute(req('POST', { search: null }));
+    expect(runFetch).toHaveBeenCalledTimes(3);
+    for (const c of runFetch.mock.calls) expect(c).toEqual(['root@x.co']);
+  });
+  it('a search that is not text or is over 80 characters is a 400 and nothing runs', async () => {
+    asAdmin();
+    for (const bad of [1, true, {}, [], 'x'.repeat(81)]) {
+      const r = await fetchRoute(req('POST', { search: bad }));
+      expect(r.status).toBe(400);
+      expect((await r.json()).error).toMatch(/search/);
+    }
+    expect(runFetch).not.toHaveBeenCalled();
+  });
+  it('accepts exactly 80 characters', async () => {
+    asAdmin();
+    runFetch.mockResolvedValue(await make());
+    expect((await fetchRoute(req('POST', { search: 'x'.repeat(80) }))).status).toBe(201);
+  });
+  it('manual: true wins and never runs a search', async () => {
+    asAdmin();
+    expect((await fetchRoute(req('POST', { manual: true, search: 'cafe' }))).status).toBe(201);
+    expect(runFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('an item image through the routes', () => {
+  const IMG = 'https://img.example.com/trend/cover.jpg';
+  it('POST items stores it and PATCH changes and removes it', async () => {
+    asAdmin();
+    const d = await make();
+    const added = await addRoute(req('POST', input({ origin: 'manual', image: IMG })), ctx(d.id));
+    expect(added.status).toBe(201);
+    const items = (await added.json()).items;
+    expect(items[items.length - 1].image).toBe(IMG);
+    const id = items[items.length - 1].id;
+    const other = 'https://img.example.com/trend/other.png';
+    const changed = await patchRoute(req('PATCH', { image: other }), ctxItem(d.id, id));
+    expect((await changed.json()).items.find((i: { id: string }) => i.id === id).image).toBe(other);
+    const gone = await patchRoute(req('PATCH', { image: '' }), ctxItem(d.id, id));
+    expect('image' in (await gone.json()).items.find((i: { id: string }) => i.id === id)).toBe(false);
+  });
+  it('a bad image is a 400 on both routes', async () => {
+    asAdmin();
+    const d = await make();
+    expect((await addRoute(req('POST', input({ origin: 'manual', image: 'http://x.example/a.jpg' })), ctx(d.id))).status).toBe(400);
+    expect((await patchRoute(req('PATCH', { image: 'nope' }), ctxItem(d.id, 'a'))).status).toBe(400);
+  });
+});

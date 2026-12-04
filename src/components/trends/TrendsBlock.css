@@ -10,6 +10,9 @@
 .trends-row { flex-direction: row; }
 .trends-tile { height: 150px; background-color: var(--cream); border-bottom: 1px solid var(--line); }
 .trends-row .trends-tile { width: 72px; height: auto; flex: none; border-bottom: 0; border-right: 1px solid var(--line); }
+/* An admin's image fills the same slot as the pattern. */
+.trends-photo { position: relative; overflow: hidden; }
+.trends-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Four patterns from the tokens, handed out in turn: stripes, rings, diamonds, dots. */
 .trends-tile-0 { background-image: repeating-linear-gradient(90deg, var(--green) 0 10px, var(--cream) 10px 26px, var(--orange) 26px 32px, var(--cream) 32px 48px); }
 .trends-tile-1 { background-image: radial-gradient(circle at 50% 50%, var(--orange) 0 14px, var(--cream) 15px 30px, var(--green) 31px 34px, var(--cream) 35px); background-size: 68px 68px; }

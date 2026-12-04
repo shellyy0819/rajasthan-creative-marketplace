@@ -75,3 +75,18 @@ describe('parseItemInput', () => {
     expect(item.category).toBeUndefined();
   });
 });
+
+describe('parseItemInput with an image', () => {
+  const IMG = 'https://img.example.com/trend/cover.jpg';
+  it('keeps one https image and leaves the key out when there is none', () => {
+    expect(parseItemInput({ ...good(), image: IMG }, 'manual').image).toBe(IMG);
+    for (const none of [undefined, null, '']) expect('image' in parseItemInput({ ...good(), image: none }, 'manual')).toBe(false);
+  });
+  it('refuses an image that is not an https link up to 500 characters, with no password', () => {
+    for (const bad of ['http://img.example.com/a.jpg', 'not a link', 'javascript:alert(1)', 5, {}, [], `https://img.example.com/${'a'.repeat(500)}`, 'https://user:pw@img.example.com/a.jpg'])
+      expect(status(() => parseItemInput({ ...good(), image: bad }, 'manual'))).toBe(400);
+  });
+  it('research never gives an item an image', () => {
+    expect('image' in parseItemInput(good(), 'web')).toBe(false);
+  });
+});
