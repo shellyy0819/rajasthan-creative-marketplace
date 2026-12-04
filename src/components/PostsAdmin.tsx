@@ -497,10 +497,16 @@ export function PostsAdmin({
       {editingProfile && myProfile && seller && myProfile.onboardedAt && (
         <ProfileView
           profile={myProfile}
+          accountEmail={me?.email}
           publicPageHref={(() => { const slug = products.find((p) => p.status === "APPROVED")?.sellerSlug; return slug ? `/artists/${slug}` : undefined; })()}
           onLogoSaved={(p) => {
             setMyProfile(p);
             notify("success", "Logo saved.");
+            void refresh();
+          }}
+          onEmailSaved={(p, kind) => {
+            setMyProfile(p);
+            notify("success", kind === "public" ? "Public email changed." : "Private email saved.");
             void refresh();
           }}
           onClose={() => setEditingProfile(false)}
