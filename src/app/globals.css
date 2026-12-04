@@ -1620,6 +1620,19 @@ a.maker-head:hover .maker-name {
     sans-serif;
   cursor: pointer;
 }
+/* Tablets and small laptops: the selects are 190px each, so the search box beside them was squeezed to a sliver (and the row ran off the page).
+   When it cannot keep about 260px, the search box takes its own row and the selects and the button share the row under it, as on phones.
+   A row of four selects (workshops) needs more room than a row of three (shop), so it wraps earlier. */
+@media (max-width: 1160px) {
+  .filters { flex-wrap: wrap; }
+  .filters input { flex: 1 1 100%; }
+  .filters select { flex: 1 1 0; width: auto; }
+}
+@media (max-width: 1400px) {
+  .filters:has(> select:nth-of-type(4)) { flex-wrap: wrap; }
+  .filters:has(> select:nth-of-type(4)) input { flex: 1 1 100%; }
+  .filters:has(> select:nth-of-type(4)) select { flex: 1 1 0; width: auto; }
+}
 .link-row {
   display: flex;
   flex-wrap: wrap;
