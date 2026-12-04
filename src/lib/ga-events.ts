@@ -131,9 +131,12 @@ export function gaPopupView(popupId: PopupId, trigger: PopupTrigger): void {
   gaEvent('popup_view', { popup_id: popupId, audience: POPUP_AUDIENCE[popupId], trigger });
 }
 
-/** GA4: a button inside the popup was pressed. `cta` is the button's id from the popup copy (see_workshops, host_workshop, open_stall, see_trending, browse_workshops). */
-export function gaPopupCta(popupId: PopupId, cta: string): void {
-  gaEvent('popup_cta_click', { popup_id: popupId, cta });
+/**
+ * GA4: a button inside the popup was pressed. `cta` is the button's id from the popup copy (see_workshops, host_workshop, open_stall, see_trending, browse_workshops),
+ * or `workshop_tile` for a picture, which also sends that workshop's public id (w12) as `workshop_id`. Register `workshop_id` as an event-scoped custom dimension.
+ */
+export function gaPopupCta(popupId: PopupId, cta: string, workshopId?: string): void {
+  gaEvent('popup_cta_click', { popup_id: popupId, cta, ...(workshopId ? { workshop_id: workshopId } : {}) });
 }
 
 /** GA4: the popup was closed without a button. */

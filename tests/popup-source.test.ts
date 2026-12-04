@@ -15,9 +15,9 @@ describe('the popup is on every page', () => {
     expect(at).toBeGreaterThan(start);
     expect(at).toBeLessThan(end);
   });
-  it('is told whether any workshop is on, from the same list the workshops page uses', () => {
-    expect(layout).toContain("import { hasActiveWorkshops } from '@/lib/workshops-active'");
-    expect(layout).toMatch(/<EngagementPopup workshopsActive=\{[^}]+\} \/>/);
+  it('is told whether any workshop is on, and which three to show, from the same list the workshops page uses', () => {
+    expect(layout).toContain("import { getPopupWorkshops } from '@/lib/popup-workshops'");
+    expect(layout).toMatch(/<EngagementPopup workshops=\{[^}]+\} \/>/);
   });
 });
 
@@ -46,6 +46,24 @@ describe('the popup uses the same type scale and tokens as the rest of the site'
   it('the buttons and the dismiss link are full 44px touch targets', () => {
     expect(rule(css, '.popup-cta')).toMatch(/min-height: 44px/);
     expect(rule(css, '.popup-dismiss')).toMatch(/min-height: 44px/);
+  });
+  it('the workshop pictures: a wider dialog, 12px titles, 11px dates, and a 9px host tag', () => {
+    expect(rule(css, '.popup-card.popup-wide')).toMatch(/width: min\(640px, 100%\)/);
+    expect(rule(css, '.popup-tile-title')).toMatch(/font: 600 12px\/1\.3 var\(--font-sans\)/);
+    expect(rule(css, '.popup-tile-meta')).toMatch(/font-size: 11px/);
+    expect(rule(css, '.popup-tag')).toMatch(/font: 600 9px\/1\.4 var\(--font-sans\)/);
+  });
+  it('the host tag is frosted glass from tokens: a see-through ink tint, a blur, and the white token for text', () => {
+    const tag = rule(css, '.popup-tag');
+    expect(tag).toMatch(/background: color-mix\(in srgb, var\(--ink\) 42%, transparent\)/);
+    expect(tag).toMatch(/backdrop-filter: blur\(6px\)/);
+    expect(tag).toMatch(/color: var\(--white\)/);
+  });
+  it('on a phone the pictures shrink, the date line goes and the title takes two lines', () => {
+    const phone = /@media \(max-width: 600px\) \{(.*)$/.exec(css)![1];
+    expect(rule(phone, '.popup-tile-meta')).toMatch(/display: none/);
+    expect(rule(phone, '.popup-pic')).toMatch(/height: 98px/);
+    expect(rule(phone, '.popup-tile-title')).toMatch(/-webkit-line-clamp: 2/);
   });
   it('has no close icon styles left', () => {
     expect(css).not.toContain('popup-close');

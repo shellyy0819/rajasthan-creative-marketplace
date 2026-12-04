@@ -20,6 +20,10 @@ describe('GA4 popup events', () => {
     gaPopupCta('maker_invite', 'open_stall');
     expect(ga.gaEvent.mock.calls).toEqual([['popup_cta_click', { popup_id: 'maker_invite', cta: 'open_stall' }]]);
   });
+  it('a click on a workshop tile also names the workshop, by its public id', () => {
+    gaPopupCta('workshops', 'workshop_tile', 'w12');
+    expect(ga.gaEvent.mock.calls).toEqual([['popup_cta_click', { popup_id: 'workshops', cta: 'workshop_tile', workshop_id: 'w12' }]]);
+  });
   it('popup_dismiss names the popup and how it was closed', () => {
     gaPopupDismiss('workshops', 'backdrop');
     expect(ga.gaEvent.mock.calls).toEqual([['popup_dismiss', { popup_id: 'workshops', method: 'backdrop' }]]);

@@ -35,10 +35,55 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+/* The workshop pictures: up to three, between the wordmark and the headline. The dialog is wider to hold them. */
+.popup-card.popup-wide { width: min(640px, 100%); }
+.popup-wide .popup-body { padding: 26px 40px 24px; }
+.popup-tiles { display: flex; justify-content: center; gap: 12px; width: 100%; margin-top: 22px; text-align: left; }
+.popup-tile { display: block; width: calc((100% - 24px) / 3); min-width: 0; color: inherit; text-decoration: none; }
+.popup-pic { position: relative; display: block; height: 120px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--sand); }
+.popup-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.popup-pic svg { display: block; }
+/* The host's name on the photo: frosted glass, so it reads as part of the picture and does not pull the eye. */
+.popup-tag {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  max-width: calc(100% - 10px);
+  box-sizing: border-box;
+  padding: 1px 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: 30px;
+  background: color-mix(in srgb, var(--ink) 42%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font: 600 9px/1.4 var(--font-sans);
+  color: var(--white);
+}
+.popup-tile-title { display: block; margin-top: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 12px/1.3 var(--font-sans); }
+.popup-tile-meta { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--ink-soft); }
+.popup-wide .popup-eyebrow { margin-top: 24px; }
+.popup-wide h2 { margin-top: 10px; }
+.popup-wide .popup-lead { margin-top: 12px; max-width: 460px; }
+.popup-wide .popup-lead + .popup-cta { margin-top: 22px; }
+
 @media (max-width: 600px) {
   .popup-body { padding: 28px 24px 24px; }
   .popup-eyebrow { display: none; } /* the headline says it on a phone */
   .popup-card h2 { margin-top: 26px; }
   .popup-lead { margin-top: 12px; }
   .popup-lead + .popup-cta { margin-top: 24px; }
+  /* Three pictures across, the title only (two lines at most). */
+  .popup-wide .popup-body { padding: 22px 24px 20px; }
+  .popup-tiles { gap: 8px; margin-top: 18px; }
+  .popup-tile { width: calc((100% - 16px) / 3); }
+  .popup-pic { height: 98px; }
+  .popup-tag { left: 3px; bottom: 3px; max-width: calc(100% - 6px); padding: 1px 5px; }
+  .popup-tile-title { margin-top: 6px; font-size: 11px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .popup-tile-meta { display: none; }
+  .popup-wide h2 { margin-top: 22px; }
+  .popup-wide .popup-lead { margin-top: 10px; }
+  .popup-wide .popup-lead + .popup-cta { margin-top: 20px; }
 }
