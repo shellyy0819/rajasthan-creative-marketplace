@@ -1647,6 +1647,12 @@ a.maker-head:hover .maker-name {
 @media (max-width: 900px) {
   .filters select { flex-basis: calc(50% - 6px); }
 }
+/* Laptops (1101-1400px): the workshops page's four 190px selects still leave the search box only a sliver beside them, so it takes its own row and the selects and Search stay on the row under it. */
+@media (min-width: 1101px) and (max-width: 1400px) {
+  .filters.ws-filters { flex-wrap: wrap; }
+  .filters.ws-filters input { flex: 1 1 100%; }
+  .filters.ws-filters select { flex: 1 1 0; width: auto; }
+}
 .link-row {
   display: flex;
   flex-wrap: wrap;
