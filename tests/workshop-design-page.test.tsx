@@ -33,6 +33,7 @@ describe('the public workshop page follows the design setting', () => {
     expect(h).toContain('class="cd cr"');
     expect(h).not.toContain('class="ct"');
     expect(h).not.toContain('design-preview-stop');
+    expect(h).toContain('aria-label="Breadcrumb"');
   });
   it('taped design, not previewing (the setting is on): the new page and no bar', async () => {
     design.fn.mockResolvedValue({ design: 'taped', previewing: false });
@@ -49,6 +50,7 @@ describe('the public workshop page follows the design setting', () => {
     expect(h).toContain('Stop preview');
     expect(h).not.toContain('You are previewing');
     expect(h).not.toContain('Workshop settings');
+    expect(h).not.toContain('aria-label="Breadcrumb"');
     expect(h).not.toContain('href="/dashboard/workshops"');
   });
   it('an online class never gets the new design or the bar, even while previewing', async () => {

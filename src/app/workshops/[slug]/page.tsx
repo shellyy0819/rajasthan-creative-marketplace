@@ -50,7 +50,7 @@ export default async function WorkshopPage({ params }: Props) {
     <>
       <JsonLd data={[workshopJsonLd(w), breadcrumbJsonLd(crumbs)]} />
       {previewing && <DesignPreviewBar />}
-      <Breadcrumbs items={crumbs} />
+      {!previewing && <Breadcrumbs items={crumbs} />}
       <TrackWorkshopView workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)} />
       {isClass ? <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} /> : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} share={share} /> : <CraftDetail w={w} ended={ended} share={share} />}
     </>
