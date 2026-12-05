@@ -80,16 +80,28 @@ describe('the preview page (/dashboard/workshops/[id])', () => {
     const live = await createWorkshop({ ...online, status: 'APPROVED', title: 'Live Flow' });
     expect(await page(live.id)).toContain(`href="https://craftofy.online/workshops/${workshopSlug(live)}"`);
   });
-  it('the note on a published listing says it is the new design only when the admin is previewing it', async () => {
+  it('a published listing while the admin previews the new design looks like the public page: only a Stop preview button, no breadcrumbs, bar or note, and still switched off', async () => {
     const live = await createWorkshop({ ...inPerson, status: 'APPROVED', title: 'Live Lac' });
     design.fn.mockResolvedValue({ design: 'taped', previewing: true });
     const on = await page(live.id);
-    expect(on).toContain('Preview of the new design. Only you see it; visitors still see the current design. The buttons on the page are switched off here.');
-    expect(on).not.toContain('This is how visitors see this published page');
+    expect(on).toContain('class="ct"');
+    expect(on).toContain('Stop preview');
+    for (const gone of ['aria-label="Breadcrumb"', 'ws-preview-bar', 'ws-preview-note', 'Open the public page', 'Host and seller details', '>Edit<', 'switched off here']) expect(on, gone).not.toContain(gone);
+    expect(on).toMatch(/<div class="ws-preview-page"[^>]*\binert=""/);
     design.fn.mockResolvedValue({ design: 'current', previewing: false });
     const off = await page(live.id);
     expect(off).toContain('Preview. This is how visitors see this published page. The buttons on the page are switched off here.');
-    expect(off).not.toContain('Preview of the new design');
+    expect(off).toContain('ws-preview-bar');
+    expect(off).not.toContain('Stop preview');
+  });
+  it('a draft or archived listing keeps the admin bar and note even while previewing the new design', async () => {
+    const draft = await createWorkshop({ ...inPerson, status: 'ARCHIVED', title: 'Hidden Lac' });
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const h = await page(draft.id);
+    expect(h).toContain('class="ct"');
+    expect(h).toContain('ws-preview-bar');
+    expect(h).toContain('Preview of an Archived listing');
+    expect(h).not.toContain('Stop preview');
   });
   it('is admin only: the gate runs first and its refusal stops the page; an unknown id is a 404', async () => {
     const w = await createWorkshop(online);
