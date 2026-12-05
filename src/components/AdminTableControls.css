@@ -52,3 +52,8 @@
 .seller-workshops td.empty { text-align: center; padding: 28px 12px; color: var(--muted); }
 
 .seller-tabs { margin: 0 0 22px; }
+
+/* The Workshop page design panel (WorkshopDesignAdmin) shares the board text panel's card; its buttons use the shared control height. */
+.design-admin .design-admin-status { margin: 0 0 12px; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.design-admin .button { min-height: var(--control-h); padding: 0 14px; }
+.design-admin .design-admin-state { font: 700 12px var(--font-sans); color: var(--green-d); }
