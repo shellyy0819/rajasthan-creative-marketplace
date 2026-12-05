@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); }, redirect: () => { throw new Error('REDIRECT'); }, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock('@/lib/workshop-design-request', () => ({ designForRequest: async () => ({ design: 'current', previewing: false }) }));
 vi.mock('@/components/ReserveButton', () => ({ ReserveButton: () => <button data-reserve>Reserve</button> }));
 vi.mock('@/components/WorkshopDetail', () => ({ WorkshopDetail: () => null }));
 const gate = vi.hoisted(() => ({ fn: vi.fn() }));
