@@ -32,24 +32,24 @@ describe('the public workshop page follows the design setting', () => {
     const h = await page();
     expect(h).toContain('class="cd cr"');
     expect(h).not.toContain('class="ct"');
-    expect(h).not.toContain('design-preview-bar');
+    expect(h).not.toContain('design-preview-stop');
   });
   it('taped design, not previewing (the setting is on): the new page and no bar', async () => {
     design.fn.mockResolvedValue({ design: 'taped', previewing: false });
     const h = await page();
     expect(h).toContain('class="ct"');
     expect(h).not.toContain('class="cd cr"');
-    expect(h).not.toContain('design-preview-bar');
+    expect(h).not.toContain('design-preview-stop');
   });
-  it('taped design while an admin previews: the new page and the preview bar above the breadcrumbs', async () => {
+  it('taped design while an admin previews: the new page and only the small Stop preview button, no note or settings link', async () => {
     design.fn.mockResolvedValue({ design: 'taped', previewing: true });
     const h = await page();
     expect(h).toContain('class="ct"');
-    expect(h).toContain('design-preview-bar');
-    expect(h).toContain('You are previewing the new workshop design. Only you can see it.');
+    expect(h).toContain('design-preview-stop');
     expect(h).toContain('Stop preview');
-    expect(h).toContain('href="/dashboard/workshops"');
-    expect(h.indexOf('design-preview-bar')).toBeLessThan(h.indexOf('aria-label="Breadcrumb"'));
+    expect(h).not.toContain('You are previewing');
+    expect(h).not.toContain('Workshop settings');
+    expect(h).not.toContain('href="/dashboard/workshops"');
   });
   it('an online class never gets the new design or the bar, even while previewing', async () => {
     cat.get.mockResolvedValue(cls);
@@ -57,17 +57,16 @@ describe('the public workshop page follows the design setting', () => {
     const h = await page();
     expect(h).toContain('cd-hero');
     expect(h).not.toContain('class="ct"');
-    expect(h).not.toContain('design-preview-bar');
+    expect(h).not.toContain('design-preview-stop');
   });
 });
 
 describe('DesignPreviewBar', () => {
-  it('announces its message as a status, not the buttons, and has a Stop preview button and a link to the workshop settings', () => {
+  it('is only a Stop preview button: no note, no settings link, nothing announced until it fails', () => {
     const h = renderToStaticMarkup(<DesignPreviewBar />);
-    expect(h).toMatch(/<div class="design-preview-bar">/);
-    expect(h).toMatch(/<span role="status" class="design-preview-text">You are previewing the new workshop design/);
-    expect(h.match(/role="status"/g)).toHaveLength(1);
+    expect(h).toMatch(/<div class="design-preview-stop">/);
     expect(h).toMatch(/<button[^>]*class="button"[^>]*>Stop preview<\/button>/);
-    expect(h).toMatch(/<a[^>]*href="\/dashboard\/workshops"[^>]*>Workshop settings<\/a>/);
+    expect(h).not.toContain('<a ');
+    expect(h).not.toContain('role="status"');
   });
 });

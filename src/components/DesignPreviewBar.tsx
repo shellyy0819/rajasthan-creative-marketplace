@@ -1,10 +1,9 @@
 'use client';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import './WorkshopPreview.css';
 
-/** Shown to an admin who is previewing the new workshop page design on the live site. Visitors never get it (the page only renders it for a previewing admin). */
+/** Shown to an admin who is previewing the new workshop page design on the live site: only a small Stop preview button floating at the top right, so the page looks exactly as visitors will see it. Visitors never get it (the page only renders it for a previewing admin). */
 export function DesignPreviewBar() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -20,13 +19,9 @@ export function DesignPreviewBar() {
     setPending(false);
   }
   return (
-    <div className="design-preview-bar">
-      <span role="status" className="design-preview-text">You are previewing the new workshop design. Only you can see it.</span>
+    <div className="design-preview-stop">
       {failed && <span role="status" className="design-preview-error">Could not stop the preview. Please try again.</span>}
-      <div className="design-preview-actions">
-        <button type="button" className="button" aria-busy={pending} disabled={pending} onClick={() => void stop()}>Stop preview</button>
-        <Link className="design-preview-link" href="/dashboard/workshops">Workshop settings</Link>
-      </div>
+      <button type="button" className="button" aria-busy={pending} disabled={pending} onClick={() => void stop()}>Stop preview</button>
     </div>
   );
 }
