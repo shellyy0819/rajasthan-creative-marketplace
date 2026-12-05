@@ -20,9 +20,9 @@ export function DesignPreviewBar() {
     setPending(false);
   }
   return (
-    <div role="status" className="design-preview-bar">
-      <span className="design-preview-text">You are previewing the new workshop design. Only you can see it.</span>
-      {failed && <span className="design-preview-error">Could not stop the preview. Please try again.</span>}
+    <div className="design-preview-bar">
+      <span role="status" className="design-preview-text">You are previewing the new workshop design. Only you can see it.</span>
+      {failed && <span role="status" className="design-preview-error">Could not stop the preview. Please try again.</span>}
       <div className="design-preview-actions">
         <button type="button" className="button" aria-busy={pending} disabled={pending} onClick={() => void stop()}>Stop preview</button>
         <Link className="design-preview-link" href="/dashboard/workshops">Workshop settings</Link>

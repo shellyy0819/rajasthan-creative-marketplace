@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authMock = vi.hoisted(() => vi.fn());
 vi.mock('@/auth', () => ({ auth: authMock }));
@@ -51,5 +51,40 @@ describe('preview route', () => {
     expect(off.status).toBe(200);
     expect(off.headers.get('set-cookie')).toContain('Max-Age=0');
     expect(off.headers.get('cache-control')).toBe('no-store');
+  });
+});
+
+describe('preview cookie domain', () => {
+  const keys = ['COOKIE_DOMAIN', 'DASHBOARD_URL', 'NEXT_PUBLIC_SITE_URL'] as const;
+  const keep = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  const set = (cookieDomain: string | undefined) => {
+    process.env.DASHBOARD_URL = 'https://dashboard.example.com'; process.env.NEXT_PUBLIC_SITE_URL = 'https://www.example.com';
+    if (cookieDomain === undefined) delete process.env.COOKIE_DOMAIN; else process.env.COOKIE_DOMAIN = cookieDomain;
+  };
+  const cookies = async () => {
+    const url = 'https://dashboard.example.com/api/admin/workshop-design/preview';
+    return [(await POST(new Request(url, { method: 'POST' }))).headers.get('set-cookie') ?? '', (await DELETE(new Request(url, { method: 'DELETE' }))).headers.get('set-cookie') ?? ''];
+  };
+  beforeEach(() => { authMock.mockReset(); authMock.mockResolvedValue(user('admin')); });
+  afterEach(() => { for (const k of keys) { const v = keep[k]; if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+
+  it('without COOKIE_DOMAIN the cookie is host-only, exactly as before', async () => {
+    set(undefined);
+    const [on, off] = await cookies();
+    expect(on).toBe('rr_workshop_design_preview=taped; Path=/; HttpOnly; SameSite=lax; Secure');
+    expect(off).toBe('rr_workshop_design_preview=; Path=/; HttpOnly; SameSite=lax; Secure; Max-Age=0');
+  });
+  it('with a COOKIE_DOMAIN that covers both hosts, setting and clearing carry the Domain', async () => {
+    set('.example.com');
+    const [on, off] = await cookies();
+    expect(on).toContain('; Domain=.example.com');
+    expect(off).toContain('; Domain=.example.com');
+    expect(off).toContain('Max-Age=0');
+  });
+  it('with a COOKIE_DOMAIN that does not cover the hosts there is no Domain (same rule as the session cookie)', async () => {
+    set('.other.com');
+    const [on, off] = await cookies();
+    expect(on).not.toContain('Domain=');
+    expect(off).not.toContain('Domain=');
   });
 });

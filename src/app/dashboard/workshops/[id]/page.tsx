@@ -20,6 +20,7 @@ const NOTE: Record<string, string> = {
   ARCHIVED: 'Preview of an Archived listing. It is hidden: visitors cannot see this page.',
   APPROVED: 'Preview. This is how visitors see this published page.',
 };
+const NOTE_NEW_DESIGN = 'Preview of the new design. Only you see it; visitors still see the current design.';
 
 /**
  * Admin preview of a workshop: the real public page (the same layout components), for a listing in any status. It uses the public view of the
@@ -31,14 +32,15 @@ export default async function WorkshopPreviewPage({ params }: Props) {
   if (!w) notFound();
   const ended = !isCurrent(w);
   const isClass = w.kind === 'class' || w.mode === 'online';
-  const { design } = isClass ? { design: 'current' as const } : await designForRequest();
+  const { design, previewing } = isClass ? { design: 'current' as const, previewing: false } : await designForRequest();
+  const note = w.status === 'APPROVED' && previewing ? NOTE_NEW_DESIGN : NOTE[w.status] ?? 'Preview.';
   const origin = hostConfig().publicOrigin ?? '';
   const crumbs = [{ name: 'Home', path: origin || '/' }, { name: 'Dashboard', path: '/dashboard' }, { name: 'Workshops', path: '/dashboard/workshops' }, { name: w.title, path: `/dashboard/workshops/${w.id}` }];
   return (
     <>
       <Breadcrumbs items={crumbs} />
       <WorkshopPreviewBar id={w.id} title={w.title} status={w.status} ended={ended} publicUrl={w.status === 'APPROVED' ? `${origin}/workshops/${workshopSlug(w)}` : undefined} bookings={w.seats != null && w.kind !== 'class' ? w.booked : undefined} />
-      <p className="ws-preview-note" role="status">{NOTE[w.status] ?? 'Preview.'} The buttons on the page are switched off here.</p>
+      <p className="ws-preview-note" role="status">{note} The buttons on the page are switched off here.</p>
       <div className="ws-preview-page" inert>
         {isClass ? <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} /> : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} /> : <CraftDetail w={w} ended={ended} />}
       </div>

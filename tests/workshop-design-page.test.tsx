@@ -62,9 +62,11 @@ describe('the public workshop page follows the design setting', () => {
 });
 
 describe('DesignPreviewBar', () => {
-  it('is a status with a Stop preview button and a link to the workshop settings', () => {
+  it('announces its message as a status, not the buttons, and has a Stop preview button and a link to the workshop settings', () => {
     const h = renderToStaticMarkup(<DesignPreviewBar />);
-    expect(h).toMatch(/<div role="status" class="design-preview-bar"/);
+    expect(h).toMatch(/<div class="design-preview-bar">/);
+    expect(h).toMatch(/<span role="status" class="design-preview-text">You are previewing the new workshop design/);
+    expect(h.match(/role="status"/g)).toHaveLength(1);
     expect(h).toMatch(/<button[^>]*class="button"[^>]*>Stop preview<\/button>/);
     expect(h).toMatch(/<a[^>]*href="\/dashboard\/workshops"[^>]*>Workshop settings<\/a>/);
   });
