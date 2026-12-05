@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }));
+vi.mock('@/lib/workshop-design-request', () => ({ designForRequest: async () => ({ design: 'current', previewing: false }) }));
 vi.mock('@/components/ReserveButton', () => ({ ReserveButton: () => <button data-reserve>Reserve</button> }));
 vi.mock('@/components/LiveCatalog', () => ({ LiveCatalog: ({ initialItems }: any) => <div data-live-catalog>{initialItems.map((w: any) => w.id).join(',')}</div> }));
 vi.mock('@/components/HostWorkshopButton', () => ({ HostWorkshopButton: () => <button data-host-button>Host</button> }));

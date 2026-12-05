@@ -3,17 +3,13 @@ import { getServerSession, type NextAuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import { asRole, type AppSession } from '@/lib/authz';
 import { DEFAULT_CALLBACK, allowedCallbackHosts, onDashboardHost, safeCallback } from '@/lib/callback-url';
-import { hostConfig, normalizeHost } from '@/lib/hosts';
+import { hostConfig, sharedCookieDomain } from '@/lib/hosts';
 import { resolveAccess, upsertUserOnSignIn, type Access } from '@/lib/roles';
 
 /** Session cookie shared by the public and dashboard hosts. Only when COOKIE_DOMAIN is set and really covers both hosts. */
 function sharedCookies(): NextAuthOptions['cookies'] {
-  const domain = process.env.COOKIE_DOMAIN?.trim();
+  const domain = sharedCookieDomain();
   if (!domain) return undefined;
-  const bare = domain.replace(/^\./, '').toLowerCase();
-  const { dashboardHost, publicOrigin } = hostConfig();
-  const covers = (h: string) => normalizeHost(h).split(':')[0] === bare || normalizeHost(h).split(':')[0].endsWith('.' + bare);
-  if (dashboardHost && publicOrigin && !(covers(dashboardHost) && covers(new URL(publicOrigin).host))) return undefined;
   const secure = (process.env.NEXTAUTH_URL ?? '').startsWith('https://');
   return { sessionToken: { name: `${secure ? '__Secure-' : ''}next-auth.session-token`, options: { domain, httpOnly: true, sameSite: 'lax', path: '/', secure } } };
 }

@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); }, redirect: () => { throw new Error('REDIRECT'); }, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const design = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock('@/lib/workshop-design-request', () => ({ designForRequest: design.fn }));
 vi.mock('@/components/ReserveButton', () => ({ ReserveButton: () => <button data-reserve>Reserve</button> }));
 vi.mock('@/components/WorkshopDetail', () => ({ WorkshopDetail: () => null }));
 const gate = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -22,7 +24,7 @@ const online = { title: 'Morning Flow', kind: 'class', mode: 'online', platform:
 const inPerson = { title: 'Lac Craft', type: 'PAID', pricePaise: 30000, cityRef: cityRef('Jodhpur'), venue: 'Studio 9', date: '2099-12-01', time: '16:30', seats: 8, host: 'Marwar Lac', description: 'Learn lac craft.', status: 'ARCHIVED', contactPhone: '9000000008', contactEmail: 'private2@example.com' };
 const page = async (id: string) => renderToStaticMarkup(await WorkshopPreviewPage({ params: Promise.resolve({ id }) }));
 
-beforeEach(async () => { gate.fn.mockReset(); gate.fn.mockResolvedValue(undefined); await resetTestDb(EMPTY); });
+beforeEach(async () => { design.fn.mockReset(); design.fn.mockResolvedValue({ design: 'current', previewing: false }); gate.fn.mockReset(); gate.fn.mockResolvedValue(undefined); await resetTestDb(EMPTY); });
 
 describe('getWorkshopPreview', () => {
   it('finds a listing in any status (Draft, Published, Archived), with its prices', async () => {
@@ -77,6 +79,17 @@ describe('the preview page (/dashboard/workshops/[id])', () => {
     expect(await page(draft.id)).not.toContain('Open the public page');
     const live = await createWorkshop({ ...online, status: 'APPROVED', title: 'Live Flow' });
     expect(await page(live.id)).toContain(`href="https://craftofy.online/workshops/${workshopSlug(live)}"`);
+  });
+  it('the note on a published listing says it is the new design only when the admin is previewing it', async () => {
+    const live = await createWorkshop({ ...inPerson, status: 'APPROVED', title: 'Live Lac' });
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const on = await page(live.id);
+    expect(on).toContain('Preview of the new design. Only you see it; visitors still see the current design. The buttons on the page are switched off here.');
+    expect(on).not.toContain('This is how visitors see this published page');
+    design.fn.mockResolvedValue({ design: 'current', previewing: false });
+    const off = await page(live.id);
+    expect(off).toContain('Preview. This is how visitors see this published page. The buttons on the page are switched off here.');
+    expect(off).not.toContain('Preview of the new design');
   });
   it('is admin only: the gate runs first and its refusal stops the page; an unknown id is a 404', async () => {
     const w = await createWorkshop(online);

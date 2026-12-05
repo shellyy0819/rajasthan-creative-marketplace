@@ -13,6 +13,9 @@ import { ClassDetail } from '@/components/class/ClassDetail';
 import { TrackWorkshopView } from '@/components/TrackWorkshopView';
 import { gaWorkshopType } from '@/lib/ga-events';
 import { CraftDetail } from '@/components/class/CraftDetail';
+import { CraftDetailTaped } from '@/components/class/CraftDetailTaped';
+import { DesignPreviewBar } from '@/components/DesignPreviewBar';
+import { designForRequest } from '@/lib/workshop-design-request';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }> };
@@ -41,12 +44,15 @@ export default async function WorkshopPage({ params }: Props) {
   const isClass = w.kind === 'class' || w.mode === 'online';
   const crumbs = [{ name: 'Home', path: '/' }, { name: 'Workshops', path: '/workshops' }, { name: w.title, path: `/workshops/${workshopSlug(w)}` }];
   const share = await Share({ path: `/workshops/${workshopSlug(w)}`, title: w.title, kind: 'workshop', by: w.host, subtitle: `${w.host} · ${isClass ? 'Online' : w.city}`, itemId: w.id, image: w.images[0] });
+  // Online classes keep their own page; only in-person workshops follow the design setting (or an admin's preview).
+  const { design, previewing } = isClass ? { design: 'current' as const, previewing: false } : await designForRequest();
   return (
     <>
       <JsonLd data={[workshopJsonLd(w), breadcrumbJsonLd(crumbs)]} />
+      {previewing && <DesignPreviewBar />}
       <Breadcrumbs items={crumbs} />
       <TrackWorkshopView workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)} />
-      {isClass ? <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} /> : <CraftDetail w={w} ended={ended} share={share} />}
+      {isClass ? <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} /> : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} share={share} /> : <CraftDetail w={w} ended={ended} share={share} />}
     </>
   );
 }
