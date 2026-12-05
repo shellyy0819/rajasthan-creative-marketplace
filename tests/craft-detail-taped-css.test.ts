@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const norm = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+const rawSite = readFileSync('src/app/globals.css', 'utf8');
+const site = norm(rawSite);
+const raw = readFileSync('src/components/class/CraftDetailTaped.css', 'utf8');
+const css = norm(raw);
+const rule = (src: string, selector: string) => new RegExp(`(?:^|[ }])${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(src)?.[1] ?? '';
+
+describe('the taped workshop page uses the site type scale', () => {
+  it('the title is the site detail-page title, and long words wrap', () => {
+    const want = /font: (500 clamp\(30px, 4vw, 44px\)\/1\.1 var\(--font-display\))/.exec(rule(site, '.detail h1'))?.[1];
+    expect(want).toBeTruthy();
+    const h1 = rule(css, '.ct h1');
+    expect(h1).toContain(want!.replace('/1.1', ' / 1.1'));
+    expect(h1).toContain('letter-spacing: -1px');
+    expect(h1).toContain('overflow-wrap: anywhere');
+  });
+  it('the lead is the 14px / 1.8 detail lead', () => {
+    expect(rule(site, '.detail .lead')).toMatch(/font-size: 14px; line-height: 1\.8/);
+    expect(rule(css, '.ct-lead')).toMatch(/font-size: 14px; line-height: 1\.8/);
+    expect(rule(css, '.ct-lead')).toContain('overflow-wrap: anywhere');
+  });
+  it('section headings, note titles, price, labels and eyebrow follow the scale', () => {
+    expect(rule(css, '.ct h2')).toContain('font: 500 clamp(22px, 2.4vw, 26px) / 1.2 var(--font-display)');
+    expect(rule(site, '.workshop-card h3')).toMatch(/font: 500 18px var\(--font-display\)/);
+    expect(rule(css, '.ct-note strong')).toContain('font: 500 18px var(--font-display)');
+    expect(rule(site, '.detail .price')).toMatch(/font-size: 22px/);
+    expect(rule(css, '.ct-price b')).toMatch(/font: 600 22px/);
+    expect(rule(css, '.ct-label')).toMatch(/font: 700 10px var\(--font-sans\); letter-spacing: 1px/);
+    expect(rule(site, '.eyebrow')).toMatch(/font-size: 9px; letter-spacing: 2px/);
+    expect(rule(css, '.ct-eyebrow')).toMatch(/font-size: 9px; letter-spacing: 2px/);
+  });
+  it('no text is larger than the title or smaller than the 9px eyebrow', () => {
+    const sizes = [...css.matchAll(/font(?:-size)?: (?:\d+ )?(\d+)px/g)].map(m => Number(m[1]));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(9);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(26);
+  });
+});
+
+describe('the taped workshop page uses tokens only', () => {
+  it('has no hex colour literal', () => {
+    expect(raw).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+  it('the seven decoration tokens exist in light, system dark and chosen dark', () => {
+    const blocks = [
+      /^:root \{([\s\S]*?)\n\}/.exec(rawSite)?.[1] ?? '',
+      /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{([\s\S]*?)\n {2}\}/.exec(rawSite)?.[1] ?? '',
+      /\n:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/.exec(rawSite)?.[1] ?? '',
+    ];
+    const want: Record<string, [string, string]> = {
+      '--marigold': ['#e9a23b', '#d9973a'], '--leaf': ['#7fae7a', '#6f9a6b'], '--rose': ['#c9467a', '#c0577f'], '--indigo': ['#3d52a0', '#7183c4'],
+      '--haveli': ['#405746', '#1f2b22'], '--haveli-ink': ['#fffdf9', '#f1ebdd'], '--haveli-soft': ['#e3ebe0', '#b9cdbd'],
+    };
+    blocks.forEach((b, i) => {
+      expect(b.length, `block ${i}`).toBeGreaterThan(100);
+      for (const [name, [light, dark]] of Object.entries(want)) expect(b, `${name} in block ${i}`).toContain(`${name}: ${i === 0 ? light : dark};`);
+    });
+  });
+});
+
+describe('the taped workshop page behaviour on small screens and for reduced motion', () => {
+  it('turns off every animation and transition when reduced motion is asked for', () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.ct \*, \.ct \*::before, \.ct \*::after \{ animation: none !important; transition: none !important; \}/);
+  });
+  it('on phones the bento has two columns and the main button is a fixed bottom bar like the current page', () => {
+    const phone = /@media \(max-width: 760px\) \{([\s\S]*?)\} \}/.exec(css)?.[1] ?? '';
+    expect(phone).toMatch(/\.ct-bento \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+    expect(phone).toMatch(/\.ct-when, \.ct-where, \.ct-host \{ grid-column: span 2; \}/);
+    expect(phone).toMatch(/\.ct-actions \{[^}]*position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;[^}]*background: var\(--paper\);/);
+    expect(phone).toMatch(/body:has\(\.ct-actions\) \{ padding-bottom: calc\(73px \+ env\(safe-area-inset-bottom\)\); \}/);
+  });
+  it('photos swap in 0.7s and the stack is height-capped on tablets and phones', () => {
+    expect(rule(css, '.ct-photo')).toMatch(/transition:[^;]*\.7s cubic-bezier\(\.2, \.8, \.2, 1\)/);
+    expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*\.ct-stack \{[^}]*height: clamp\(220px, 42vw, 340px\)/);
+  });
+});
