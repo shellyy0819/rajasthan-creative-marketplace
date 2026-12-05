@@ -91,6 +91,17 @@ describe('the taped workshop page', () => {
     expect(h).not.toContain('No payment is collected');
   });
 
+  it('an ended event ends its band in scallops with an ENDED stamp; a live one keeps the outlined arches and has no stamp', () => {
+    const ended = html({ date: '2026-11-10' }, true);
+    expect(ended).toContain('ct-scallop');
+    expect(ended).not.toContain('ct-frieze-band');
+    expect(ended).toMatch(/<span class="ct-stamp" aria-hidden="true">Ended<\/span>/);
+    const live = html();
+    expect(live).toContain('ct-frieze-band');
+    expect(live).not.toContain('ct-scallop');
+    expect(live).not.toContain('ct-stamp');
+  });
+
   it('Share sits behind the main button when the listing is bookable', () => {
     const h = html({}, false, <button data-share>Share</button>);
     const actions = h.slice(h.indexOf('class="ct-actions"'));

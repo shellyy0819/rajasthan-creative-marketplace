@@ -66,6 +66,18 @@ function Frieze({ id, className }: { id: string; className: string }) {
   );
 }
 
+/** The foot of an ended listing's band: plain paper-coloured scallops cut into the band, in place of the outlined arches. */
+function Scallop() {
+  return (
+    <svg className="ct-scallop" aria-hidden="true" width="100%" height="14">
+      <defs>
+        <pattern id="ct-scallop" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 14 A14 14 0 0 1 28 14 Z" /></pattern>
+      </defs>
+      <rect width="100%" height="14" fill="url(#ct-scallop)" />
+    </svg>
+  );
+}
+
 /**
  * The in-person listing page in the "taped haveli" design: a green band with a marigold garland, the title and the photos taped up
  * like prints, a taped booking card, a bento of facts and taped notes of what people make. Same props as CraftDetail and built only
@@ -110,11 +122,12 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share }: { w: Wor
           <div className="ct-hero-text">
             <p className="ct-eyebrow">{KIND[w.kind] ?? 'WORKSHOP'}{topic && <> · <span className="ct-squiggle">{topic}<svg aria-hidden="true" viewBox="0 0 80 10" preserveAspectRatio="none"><path d="M2 6 C12 1 20 9 30 5 S48 1 58 5 S72 8 78 3" /></svg></span></>}{w.city ? ` · ${w.city.toUpperCase()}` : ''}</p>
             <h1 id="ct-h1">{w.title}</h1>
-            {ended && <p className="ws-ended" role="status">This event has ended. <Link href="/workshops">See upcoming workshops</Link></p>}
+            {ended && <p className="ws-ended ct-ended" role="status">This event has ended. <Link href="/workshops">See upcoming workshops</Link></p>}
             {ended && share && <div className="share-slot">{share}</div>}
             <p className="ct-lead">{w.description}</p>
           </div>
           <div className="ct-media">
+            {ended && <span className="ct-stamp" aria-hidden="true">Ended</span>}
             {w.images.length
               ? <PhotoStack key={w.images.join('|')} images={w.images} title={w.title} />
               : (
@@ -125,7 +138,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share }: { w: Wor
               )}
           </div>
         </div>
-        <Frieze id="ct-frieze-band" className="ct-frieze-band" />
+        {ended ? <Scallop /> : <Frieze id="ct-frieze-band" className="ct-frieze-band" />}
       </section>
 
       <div className="ct-wrap ct-body">

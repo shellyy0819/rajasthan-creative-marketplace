@@ -38,6 +38,14 @@
 .ct-hero-text { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .ct-hero-text .ws-ended { margin: 0; color: var(--ink); }
 .ct-hero-text .share-slot { margin-top: 0; }
+/* An ended listing: a dashed taped label instead of a grey bar, scalloped foot, photos a little faded, an ENDED stamp, still tassels. */
+.ct-hero-text .ct-ended { padding: 10px 16px; border: 1.5px dashed var(--marigold); border-radius: 3px; background: transparent; color: var(--haveli-ink); font-size: 12px; align-self: flex-start; }
+.ct-ended a { color: var(--marigold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ct-scallop { position: absolute; left: 0; bottom: -1px; display: block; }
+.ct-scallop path { fill: var(--paper); }
+.ct-band-end .ct-tassel { animation: none; }
+.ct-band-end .ct-photo img, .ct-band-end .ct-photo .cd-art { filter: saturate(.75) sepia(.12); }
+.ct-stamp { position: absolute; z-index: 3; right: 2%; bottom: 10%; padding: 7px 14px; border: 2px solid var(--rose); border-radius: 3px; background: var(--haveli-ink); color: var(--rose); font: 700 10px var(--font-sans); letter-spacing: 2px; text-transform: uppercase; transform: rotate(-10deg); pointer-events: none; }
 .ct-band .share-btn { border-color: var(--haveli-soft); color: var(--haveli-ink); }
 .ct-eyebrow { margin: 0; font-size: 9px; letter-spacing: 2px; font-weight: 700; color: var(--haveli-soft); }
 .ct-squiggle { position: relative; display: inline-block; }
@@ -45,7 +53,7 @@
 .ct-squiggle path { fill: none; stroke: var(--marigold); stroke-width: 2.4; stroke-linecap: round; }
 .ct h1 { margin: 0; font: 500 clamp(30px, 4vw, 44px) / 1.1 var(--font-display); letter-spacing: -1px; color: var(--haveli-ink); overflow-wrap: anywhere; }
 .ct-lead { margin: 0; font-size: 14px; line-height: 1.8; color: var(--haveli-soft); max-width: 54ch; overflow-wrap: anywhere; }
-.ct-media { flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; }
+.ct-media { position: relative; flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; }
 
 /* The photos, taped up like prints in front of a dashed arch. PhotoStack only changes data-slot; the move is this transition. */
 /* isolation keeps the photos' z-index inside the stack, so on short phones they never paint over the fixed Reserve bar. The no-photo illustration frame sits in a .ct-stack too. */
