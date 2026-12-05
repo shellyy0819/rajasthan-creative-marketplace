@@ -120,6 +120,8 @@
 .ct-host-text { min-width: 0; }
 .ct-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--chip-green); color: var(--green-d); display: grid; place-items: center; font-weight: 700; }
 .ct-host .cd-icons a { text-decoration: none; }
+/* The profile avatar is drawn at the same 20px as the channel marks (ChannelIcon), each centred in its 28px box, so every icon in the row looks the same size. */
+.ct-host .cd-icons .cd-profile svg { width: 20px; height: 20px; }
 .ct-for { background: var(--chip-green); }
 .ct-for .ct-label { color: var(--green-d); }
 .ct-for .ct-s { color: var(--ink-soft); }
