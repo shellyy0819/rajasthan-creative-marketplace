@@ -48,7 +48,8 @@
 .ct-media { flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; }
 
 /* The photos, taped up like prints in front of a dashed arch. PhotoStack only changes data-slot; the move is this transition. */
-.ct-stack { position: relative; width: 100%; max-width: 420px; aspect-ratio: 420 / 400; margin-top: 10px; }
+/* isolation keeps the photos' z-index inside the stack, so on short phones they never paint over the fixed Reserve bar. The no-photo illustration frame sits in a .ct-stack too. */
+.ct-stack { position: relative; isolation: isolate; width: 100%; max-width: 420px; aspect-ratio: 420 / 400; margin-top: 10px; }
 .ct-arch { position: absolute; inset: 0 7% 6%; border: 2px dashed var(--marigold); border-radius: 999px 999px 8px 8px; opacity: .8; }
 .ct-photo { position: absolute; display: block; margin: 0; border: 0; border-radius: 3px; background: var(--haveli-ink); cursor: pointer; left: 52%; top: 3%; width: 44%; padding: 2.2% 2.2% 3%; z-index: 1; transform: rotate(7deg); box-shadow: 0 10px 22px var(--ct-shadow); transition: left .7s cubic-bezier(.2, .8, .2, 1), top .7s cubic-bezier(.2, .8, .2, 1), width .7s cubic-bezier(.2, .8, .2, 1), padding .7s cubic-bezier(.2, .8, .2, 1), transform .7s cubic-bezier(.2, .8, .2, 1), box-shadow .7s ease; }
 .ct-photo[data-slot="back"]:hover { transform: rotate(3deg) translateY(-6px); box-shadow: 0 18px 30px var(--ct-shadow); }

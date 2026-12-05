@@ -71,6 +71,11 @@ describe('the taped workshop page behaviour on small screens and for reduced mot
     expect(phone).toMatch(/\.ct-actions \{[^}]*position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;[^}]*background: var\(--paper\);/);
     expect(phone).toMatch(/body:has\(\.ct-actions\) \{ padding-bottom: calc\(73px \+ env\(safe-area-inset-bottom\)\); \}/);
   });
+  it('the photo stack (also the frame of the no-photo illustration) is its own stacking context, so a photo never paints over the fixed bar', () => {
+    expect(rule(css, '.ct-stack')).toContain('isolation: isolate');
+    const tsx = readFileSync('src/components/class/CraftDetailTaped.tsx', 'utf8');
+    expect(tsx).toMatch(/<div className="ct-stack" data-count="1">[\s\S]*?className="ct-photo ct-photo-art"/);
+  });
   it('photos swap in 0.7s and the stack is height-capped on tablets and phones', () => {
     expect(rule(css, '.ct-photo')).toMatch(/transition:[^;]*\.7s cubic-bezier\(\.2, \.8, \.2, 1\)/);
     expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*\.ct-stack \{[^}]*height: clamp\(220px, 42vw, 340px\)/);
