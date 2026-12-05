@@ -139,7 +139,7 @@
     --stall-skin-2: #a06c48;
     --stall-hair: #120d0a;
     --stall-sun: #3a3426; --stall-hill: #232a22; --stall-hill-2: #2c3329; --stall-mud: #7a5238; --stall-mud-l: #8c6244; --stall-thatch: #8f7a3f; --stall-thatch-d: #6e5c2d; --stall-leaf: #46644b;
-    --marigold: #d9973a; --leaf: #6f9a6b; --rose: #c0577f; --indigo: #7183c4; --haveli: #1f2b22; --haveli-ink: #f1ebdd; --haveli-soft: #b9cdbd;
+    --marigold: #d9973a; --leaf: #6f9a6b; --rose: #c0577f; --indigo: #7183c4; --haveli: #2f4636; --haveli-ink: #f1ebdd; --haveli-soft: #b9cdbd;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a7ab9f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
@@ -208,7 +208,7 @@
   --stall-skin-2: #a06c48;
   --stall-hair: #120d0a;
   --stall-sun: #3a3426; --stall-hill: #232a22; --stall-hill-2: #2c3329; --stall-mud: #7a5238; --stall-mud-l: #8c6244; --stall-thatch: #8f7a3f; --stall-thatch-d: #6e5c2d; --stall-leaf: #46644b;
-  --marigold: #d9973a; --leaf: #6f9a6b; --rose: #c0577f; --indigo: #7183c4; --haveli: #1f2b22; --haveli-ink: #f1ebdd; --haveli-soft: #b9cdbd;
+  --marigold: #d9973a; --leaf: #6f9a6b; --rose: #c0577f; --indigo: #7183c4; --haveli: #2f4636; --haveli-ink: #f1ebdd; --haveli-soft: #b9cdbd;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a7ab9f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
   color-scheme: dark;
 }

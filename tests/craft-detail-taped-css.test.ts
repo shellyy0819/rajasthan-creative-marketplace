@@ -51,7 +51,7 @@ describe('the taped workshop page uses tokens only', () => {
     ];
     const want: Record<string, [string, string]> = {
       '--marigold': ['#e9a23b', '#d9973a'], '--leaf': ['#7fae7a', '#6f9a6b'], '--rose': ['#c9467a', '#c0577f'], '--indigo': ['#3d52a0', '#7183c4'],
-      '--haveli': ['#405746', '#1f2b22'], '--haveli-ink': ['#fffdf9', '#f1ebdd'], '--haveli-soft': ['#e3ebe0', '#b9cdbd'],
+      '--haveli': ['#405746', '#2f4636'], '--haveli-ink': ['#fffdf9', '#f1ebdd'], '--haveli-soft': ['#e3ebe0', '#b9cdbd'],
     };
     blocks.forEach((b, i) => {
       expect(b.length, `block ${i}`).toBeGreaterThan(100);
