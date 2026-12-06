@@ -10,6 +10,7 @@ import { pageMetadata } from '@/lib/meta';
 import { money } from '@/lib/money';
 import { isCurrent, summarizePrices } from '@/lib/workshop-listing';
 import { ClassDetail } from '@/components/class/ClassDetail';
+import { ClassDetailTaped } from '@/components/class/ClassDetailTaped';
 import { TrackWorkshopView } from '@/components/TrackWorkshopView';
 import { gaWorkshopType } from '@/lib/ga-events';
 import { CraftDetail } from '@/components/class/CraftDetail';
@@ -44,15 +45,17 @@ export default async function WorkshopPage({ params }: Props) {
   const isClass = w.kind === 'class' || w.mode === 'online';
   const crumbs = [{ name: 'Home', path: '/' }, { name: 'Workshops', path: '/workshops' }, { name: w.title, path: `/workshops/${workshopSlug(w)}` }];
   const share = await Share({ path: `/workshops/${workshopSlug(w)}`, title: w.title, kind: 'workshop', by: w.host, subtitle: `${w.host} · ${isClass ? 'Online' : w.city}`, itemId: w.id, image: w.images[0] });
-  // Online classes keep their own page; only in-person workshops follow the design setting (or an admin's preview).
-  const { design, previewing } = isClass ? { design: 'current' as const, previewing: false } : await designForRequest();
+  // Every listing, online classes included, follows the design setting (or an admin's preview).
+  const { design, previewing } = await designForRequest();
   return (
     <>
       <JsonLd data={[workshopJsonLd(w), breadcrumbJsonLd(crumbs)]} />
       {previewing && <DesignPreviewBar />}
       {!previewing && <Breadcrumbs items={crumbs} />}
       <TrackWorkshopView workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)} />
-      {isClass ? <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} /> : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} share={share} /> : <CraftDetail w={w} ended={ended} share={share} />}
+      {isClass
+        ? design === 'taped' ? <ClassDetailTaped w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} /> : <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} />
+        : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} share={share} /> : <CraftDetail w={w} ended={ended} share={share} />}
     </>
   );
 }

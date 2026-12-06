@@ -54,7 +54,7 @@ describe('Workshop page design panel: actions', () => {
     render(<WorkshopDesignAdmin live="current" previewing={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Publish new design' }));
     const dlg = screen.getByRole('dialog');
-    expect(within(dlg).getByText('Every in-person workshop, meetup, pop-up and market page will switch to the new design for all visitors.')).toBeTruthy();
+    expect(within(dlg).getByText('Every workshop, meetup, pop-up, market and online class page will switch to the new design for all visitors.')).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Publish' }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
@@ -78,7 +78,7 @@ describe('Workshop page design panel: actions', () => {
     render(<WorkshopDesignAdmin live="taped" previewing={false} />);
     fireEvent.click(screen.getByRole('button', { name: 'Switch back to current design' }));
     const dlg = screen.getByRole('dialog');
-    expect(within(dlg).getByText('Every in-person listing page will go back to the current design for all visitors.')).toBeTruthy();
+    expect(within(dlg).getByText('Every workshop, meetup, pop-up, market and online class page will go back to the current design for all visitors.')).toBeTruthy();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Switch back' }));
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/settings/workshop-design', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ design: 'current' }) }));

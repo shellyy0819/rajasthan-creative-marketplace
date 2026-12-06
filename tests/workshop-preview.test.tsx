@@ -103,6 +103,34 @@ describe('the preview page (/dashboard/workshops/[id])', () => {
     expect(h).toContain('Preview of an Archived listing');
     expect(h).not.toContain('Stop preview');
   });
+  it('an online class follows the design in the preview too: the taped class page for a published one with only the Stop preview button, still switched off and without private details', async () => {
+    const live = await createWorkshop({ ...online, status: 'APPROVED', title: 'Live Flow' });
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const on = await page(live.id);
+    expect(on).toContain('class="ct ct-online"');
+    expect(on).not.toContain('cd-hero');
+    expect(on).toContain('Stop preview');
+    for (const gone of ['aria-label="Breadcrumb"', 'ws-preview-bar', 'ws-preview-note', 'Open the public page', 'switched off here']) expect(on, gone).not.toContain(gone);
+    expect(on).toMatch(/<div class="ws-preview-page"[^>]*\binert=""/);
+    expect(on).not.toMatch(/private@example\.com|9000000009|zoom\.us\/j\/secret/);
+    design.fn.mockResolvedValue({ design: 'current', previewing: false });
+    const off = await page(live.id);
+    expect(off).toContain('cd-hero');
+    expect(off).not.toContain('ct-online');
+    expect(off).toContain('ws-preview-bar');
+    expect(off).not.toContain('Stop preview');
+  });
+  it('a draft online class keeps the admin bar and note while previewing the new design, and shows the taped class page', async () => {
+    const draft = await createWorkshop(online);
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const h = await page(draft.id);
+    expect(h).toContain('class="ct ct-online"');
+    expect(h).toContain('YOUR INSTRUCTOR');
+    expect(h).toContain('ws-preview-bar');
+    expect(h).toContain('Preview of a Draft');
+    expect(h).not.toContain('Stop preview');
+    expect(h).not.toMatch(/private@example\.com|9000000009|zoom\.us\/j\/secret/);
+  });
   it('is admin only: the gate runs first and its refusal stops the page; an unknown id is a 404', async () => {
     const w = await createWorkshop(online);
     gate.fn.mockRejectedValue(new Error('NOT_FOUND'));

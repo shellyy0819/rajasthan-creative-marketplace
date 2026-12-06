@@ -17,12 +17,21 @@ The in-person workshop page (for example `/workshops/trinket-tray-painting-works
 
 ## Non-goals
 
-- Online classes (`ClassDetail`) are unchanged.
 - Seasonal colour themes do not change the new decoration colours (owner's decision).
 - No per-workshop switch.
 - No new host fields, no form changes.
 - The current `CraftDetail` is not deleted or changed (it is removed later, in its own change, once D has been live for a while).
 - Page metadata, JSON-LD, URLs and breadcrumbs stay exactly as they are.
+
+## Online classes (`ClassDetailTaped`)
+
+Online classes (kind `class` or mode `online`) were first left out and are now covered by the same design and the same switch. `ClassDetailTaped` renders them in the taped look, with root `<div class="ct ct-online">` (the in-person root stays exactly `ct`). `/workshops/[slug]` and the dashboard preview call `designForRequest()` for every listing, so the one setting, the admin preview cookie and the Stop preview button apply to classes as they do to in-person pages; `ClassDetail` stays as the `Current` design.
+
+- Same props as `ClassDetail` and only the fields it shows, through the same helpers (`contactChannels`, `describeNext`, `nextSession`, `upcomingSessions`, `artKind`). The decorative pieces (garland, tassels, frieze, scallops, topic squiggle) are shared with the in-person page in `tapedParts.tsx`; styles reuse the `ct-*` rules, and `ClassDetailTaped.css` adds only what a class needs.
+- Band: eyebrow `ONLINE CLASS · TOPIC`, title, description, the photo stack (illustration when there are none) and the free trial as a small marigold label taped over the photos. Ended classes get the dashed notice, scalloped foot and ENDED stamp, and no contact card.
+- Contact card (live, with a main channel): price summary once (`Free`, `From ₹X`, or `₹X a class`), the pay-the-instructor line once, the main button, other channel buttons, Share. On phones the main button and Share are the fixed bottom bar, as on the in-person page. With no channel there is no card and the price is a `PRICE` tile.
+- Bento tiles, each only with data: next class, where (live platform with the private-link note, or venue, Maps link for hybrid), instructor (photo or initials, bio, certifications, profile and other channel icons), for (level, languages), each class (length) and starts.
+- Taped notes for the upcoming classes, the plans (or the free statement) and, for live classes with a main channel, how to join.
 
 ## Anti-goals (would make this a failure even if it works)
 

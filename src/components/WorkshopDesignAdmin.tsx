@@ -10,8 +10,8 @@ const SETTING = '/api/admin/settings/workshop-design';
 const PREVIEW = '/api/admin/workshop-design/preview';
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 const COPY: Record<Confirm, { title: string; text: string; yes: string; design: WorkshopDesign; done: string }> = {
-  publish: { title: 'Publish new design?', text: 'Every in-person workshop, meetup, pop-up and market page will switch to the new design for all visitors.', yes: 'Publish', design: 'taped', done: 'Published. Visitors see the new design within a few seconds.' },
-  back: { title: 'Switch back to current design?', text: 'Every in-person listing page will go back to the current design for all visitors.', yes: 'Switch back', design: 'current', done: 'Switched back to the current design.' },
+  publish: { title: 'Publish new design?', text: 'Every workshop, meetup, pop-up, market and online class page will switch to the new design for all visitors.', yes: 'Publish', design: 'taped', done: 'Published. Visitors see the new design within a few seconds.' },
+  back: { title: 'Switch back to current design?', text: 'Every workshop, meetup, pop-up, market and online class page will go back to the current design for all visitors.', yes: 'Switch back', design: 'current', done: 'Switched back to the current design.' },
 };
 
 /** The question before a change that every visitor sees. Escape, Cancel and a click outside close it (not while the request runs); focus is trapped and returns to the opener. */
@@ -60,7 +60,7 @@ function ConfirmDialog({ kind, busy, onCancel, onConfirm }: { kind: Confirm; bus
 }
 
 /**
- * Which design the in-person workshop pages use. An admin can look at the new one alone (a cookie only they carry), publish it for every
+ * Which design the workshop pages (in-person listings and online classes) use. An admin can look at the new one alone (a cookie only they carry), publish it for every
  * visitor, or switch back. `live` is the saved setting and `previewing` is true only for the admin who set the preview cookie.
  */
 export function WorkshopDesignAdmin({ live, previewing }: { live: WorkshopDesign; previewing: boolean }) {

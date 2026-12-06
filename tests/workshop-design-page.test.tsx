@@ -53,13 +53,30 @@ describe('the public workshop page follows the design setting', () => {
     expect(h).not.toContain('aria-label="Breadcrumb"');
     expect(h).not.toContain('href="/dashboard/workshops"');
   });
-  it('an online class never gets the new design or the bar, even while previewing', async () => {
+  it('an online class follows the design too: taped is the taped class page, current is the current one', async () => {
+    cat.get.mockResolvedValue(cls);
+    design.fn.mockResolvedValue({ design: 'taped', previewing: false });
+    const taped = await page();
+    expect(taped).toContain('class="ct ct-online"');
+    expect(taped).not.toContain('cd-hero');
+    expect(taped).not.toContain('class="ct"');
+    expect(taped).not.toContain('design-preview-stop');
+    expect(taped).toContain('aria-label="Breadcrumb"');
+    design.fn.mockResolvedValue({ design: 'current', previewing: false });
+    const current = await page();
+    expect(current).toContain('cd-hero');
+    expect(current).not.toContain('ct-online');
+    expect(current).not.toContain('design-preview-stop');
+  });
+  it('an online class while an admin previews: the taped class page and only the Stop preview button, no breadcrumbs', async () => {
     cat.get.mockResolvedValue(cls);
     design.fn.mockResolvedValue({ design: 'taped', previewing: true });
     const h = await page();
-    expect(h).toContain('cd-hero');
-    expect(h).not.toContain('class="ct"');
-    expect(h).not.toContain('design-preview-stop');
+    expect(h).toContain('class="ct ct-online"');
+    expect(h).toContain('design-preview-stop');
+    expect(h).toContain('Stop preview');
+    expect(h).not.toContain('aria-label="Breadcrumb"');
+    expect(h).not.toContain('You are previewing');
   });
 });
 

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { ClassDetail } from '@/components/class/ClassDetail';
+import { ClassDetailTaped } from '@/components/class/ClassDetailTaped';
 import { CraftDetail } from '@/components/class/CraftDetail';
 import { CraftDetailTaped } from '@/components/class/CraftDetailTaped';
 import { DesignPreviewBar } from '@/components/DesignPreviewBar';
@@ -32,7 +33,7 @@ export default async function WorkshopPreviewPage({ params }: Props) {
   if (!w) notFound();
   const ended = !isCurrent(w);
   const isClass = w.kind === 'class' || w.mode === 'online';
-  const { design, previewing } = isClass ? { design: 'current' as const, previewing: false } : await designForRequest();
+  const { design, previewing } = await designForRequest();
   // A published listing while the admin previews the new design looks exactly like the public page (no breadcrumbs, bar or note), with only the Stop preview button.
   // Drafts and archived listings have no public page, so this page keeps its bar with Edit and the other admin actions for them.
   const asVisitors = previewing && w.status === 'APPROVED';
@@ -45,7 +46,9 @@ export default async function WorkshopPreviewPage({ params }: Props) {
       {!asVisitors && <WorkshopPreviewBar id={w.id} title={w.title} status={w.status} ended={ended} publicUrl={w.status === 'APPROVED' ? `${origin}/workshops/${workshopSlug(w)}` : undefined} bookings={w.seats != null && w.kind !== 'class' ? w.booked : undefined} />}
       {!asVisitors && <p className="ws-preview-note" role="status">{note} The buttons on the page are switched off here.</p>}
       <div className="ws-preview-page" inert>
-        {isClass ? <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} /> : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} /> : <CraftDetail w={w} ended={ended} />}
+        {isClass
+          ? design === 'taped' ? <ClassDetailTaped w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} /> : <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} />
+          : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} /> : <CraftDetail w={w} ended={ended} />}
       </div>
     </>
   );

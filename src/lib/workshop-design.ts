@@ -4,7 +4,7 @@ import { appSettings } from '../db/schema';
 import type { AppSession } from './authz';
 import { bad, obj, oneOf } from './validate';
 
-/** Which design the in-person workshop page uses: the one it has today, or the new taped one. */
+/** Which design the workshop pages (in-person listings and online classes) use: the one it has today, or the new taped one. */
 export type WorkshopDesign = 'current' | 'taped';
 export const WORKSHOP_DESIGNS: readonly WorkshopDesign[] = ['current', 'taped'];
 /** Until an admin switches it on the Settings page, the workshop page keeps its current design. */
