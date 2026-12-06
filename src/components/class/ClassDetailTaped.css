@@ -1,0 +1,61 @@
+/* Online class page, "taped haveli" design (ClassDetailTaped). It reuses the .ct-* rules of CraftDetailTaped.css (band, photos, contact card, bento,
+   taped notes, phone bar) and adds only what an online class needs. Tokens only; sizes from the site type scale. */
+.ct-online .ct-photos { position: relative; width: 100%; max-width: 420px; display: flex; justify-content: center; }
+/* The free trial: a small marigold label taped over the corner of the photos. The text colour is the dark garland green, which reads on marigold in light and dark. */
+.ct-trial { position: absolute; z-index: 3; left: -4px; bottom: 6%; padding: 6px 14px; border-radius: 3px; background: var(--marigold); color: var(--garland-ink); font: 700 11px/1.25 var(--font-sans); box-shadow: 0 6px 14px var(--ct-shadow); transform: rotate(-5deg); pointer-events: none; }
+.ct-trial::before { content: ''; position: absolute; top: -8px; left: 50%; width: 34px; height: 14px; background: var(--tape-leaf); transform: translateX(-50%) rotate(4deg); }
+
+/* The contact card: price, the main button (the phone bar below 760px), the other buttons, and the one line about paying. */
+.ct-online .ct-actions { margin-left: auto; }
+.ct-more { display: flex; flex-wrap: wrap; gap: 10px; }
+.ct-more .cd-btn { white-space: nowrap; }
+.ct-online .ct-body > .ct-bento:first-child { margin-top: 40px; }
+
+/* The bento: the instructor tile is as wide as the grid (the bio is long); the small facts under it spread over the row. */
+.ct-online .ct-host-text { flex: 1 1 auto; }
+.ct-online .ct-avatar { position: relative; overflow: hidden; }
+.ct-online .ct-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ct-online .ct-avatar .photo-open { width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; display: block; }
+.ct-online .ct-avatar .photo-open:focus-visible { outline-offset: -3px; }
+.ct-fact { background: var(--card-2); border: 1px solid var(--line); }
+@media (min-width: 761px) {
+  .ct-online .ct-bento[data-row1="1"] .ct-where { grid-column: span 6; }
+  .ct-online .ct-host { grid-column: span 6; }
+  .ct-online .ct-bento[data-row2="4"] .ct-b2 { grid-column: span 3; }
+  /* The note about paying sits between the price and the button on a wide card. */
+  .ct-online .ct-nopay { order: 2; flex: 1 1 220px; }
+  .ct-online .ct-more { order: 3; }
+  .ct-online .ct-actions { order: 4; flex: 0 1 360px; }
+}
+
+/* About the instructor and Certifications side by side on a wide tile (the rule between them turns upright); stacked, with the rule between them, on tablets and phones. */
+@media (min-width: 1001px) {
+  .ct-online .ct-host .cd-sub { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 40px; margin-top: 4px; }
+  .ct-online .ct-host .cd-sub > section { max-width: 62ch; }
+  .ct-online .ct-host .cd-certs { margin-top: 0; padding-left: 40px; border-top: 0; border-left: 1px solid var(--line); }
+  .ct-online .ct-host .cd-about:only-child, .ct-online .ct-host .cd-certs:only-child { padding-left: 0; border-left: 0; }
+}
+
+/* Upcoming classes, plans and how to join: taped notes, as many to a row as fit. */
+.ct-sec { margin-top: 72px; }
+.ct h2 + .ct-sec-note { margin: -22px 0 28px; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.ct-online .ct-notes { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); margin: 0; padding: 0; list-style: none; }
+.ct-tag { align-self: flex-start; font: 700 10px var(--font-sans); letter-spacing: 1px; color: var(--muted-2); text-transform: uppercase; }
+.ct-session-first .ct-tag { padding: 3px 10px; border-radius: 30px; background: var(--haveli); color: var(--haveli-ink); }
+.ct-session-body { display: flex; align-items: center; gap: 14px; }
+.ct-session-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ct-session-text .ct-s { font-size: 12px; color: var(--ink-soft); }
+.ct-plan-price { font: 600 22px var(--font-sans); }
+.ct-step-n { width: 32px; height: 32px; border-radius: 50%; background: var(--haveli); color: var(--haveli-ink); display: grid; place-items: center; font: 700 12px var(--font-sans); }
+
+@media (max-width: 900px) {
+  .ct-online .ct-photos { width: auto; max-width: 100%; }
+}
+@media (max-width: 760px) {
+  .ct-online .ct-bento[data-row2="1"] .ct-b2, .ct-online .ct-bento[data-row2="3"] .ct-b2:last-child { grid-column: span 2; }
+  .ct-sec { margin-top: 56px; }
+  .ct-online .ct-body > .ct-bento:first-child { margin-top: 32px; }
+  .ct-online .ct-actions { margin-left: 0; }
+  .ct-online .ct-notes { grid-template-columns: minmax(0, 1fr); gap: 26px 0; }
+  .ct-online .ct-note { padding: 26px 18px 18px; }
+}
