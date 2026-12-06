@@ -38,7 +38,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share 
   const shown = new Set([ch.primary?.kind, ...ch.secondary.map(c => c.kind)].filter(Boolean));
   const icons = ended ? ch.icons : ch.icons.filter(c => !shown.has(c.kind));
   const upcoming = !ended && w.schedule ? upcomingSessions(w, now) : [];
-  const trial = w.freeTrial ? (w.freeTrialDays ? `${w.freeTrialDays}-day free trial` : 'Free trial') : null;
+  const trial = !ended && w.freeTrial ? (w.freeTrialDays ? `${w.freeTrialDays}-day free trial` : 'Free trial') : null;
   const free = !w.prices.length && w.type === 'FREE';
   const topic = w.topic?.name.toUpperCase();
   const card = !ended && !!ch.primary;
