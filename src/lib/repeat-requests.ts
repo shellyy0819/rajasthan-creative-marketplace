@@ -23,7 +23,8 @@ const NO_CODE = 'We could not send the code right now. Please try again in a few
 
 /** One mailbox, however it is typed: no +tag, and no dots at Gmail (which ignores them). Used to count codes sent to a person, so variants of an address cannot dodge the limit. */
 export function canonicalAddress(email: string): string {
-  const [local = '', domain = ''] = email.toLowerCase().split('@');
+  const [local = '', rawDomain = ''] = email.toLowerCase().split('@');
+  const domain = rawDomain.replace(/\.+$/, ''); // "example.com." is the same host as "example.com"
   const bare = local.split('+')[0];
   const gmail = domain === 'gmail.com' || domain === 'googlemail.com';
   return `${gmail ? bare.replace(/\./g, '') : bare}@${gmail ? 'gmail.com' : domain}`;
@@ -84,7 +85,7 @@ export async function createRepeatRequest(input: unknown): Promise<{ id: string;
   const kind = oneOf(b.kind, 'kind', REPEAT_KINDS);
   const name = oneLine(text(b.name, 'name', MAX_NAME));
   const email = text(b.email, 'email', MAX_EMAIL).toLowerCase();
-  if (!EMAIL_RE.test(email)) throw bad('email must be a valid email address.');
+  if (!EMAIL_RE.test(email) || email.includes('"')) throw bad('email must be a valid email address.'); // quoted addresses are legal but unusual, and they hide a +tag from the mailbox count
   const message = optionalText(b.message, 'message', MAX_MESSAGE);
   const phone = optionalPhone(b.phone, 'phone') ?? null;
   // A visitor's address is not confirmed yet, so their own words cannot carry links (a stranger's link in a Craftofy mail is a phishing vehicle).
@@ -115,9 +116,10 @@ export async function createRepeatRequest(input: unknown): Promise<{ id: string;
     if (changed || !waiting.codeSentAt || Date.now() - waiting.codeSentAt.getTime() >= RESEND_AFTER_MS) await issueCode(waiting.id, email);
     return { id: waiting.id, needsCode: true };
   }
-  const domain = email.slice(email.lastIndexOf('@') + 1);
-  const domains = domain === 'gmail.com' || domain === 'googlemail.com' ? ['gmail.com', 'googlemail.com'] : [domain];
-  const sameMailbox = (await db.select({ email: T.email }).from(T).where(and(or(...domains.map(d => sql`${T.email} like ${'%@' + d}`)), gte(T.createdAt, day)))).filter(r => canonicalAddress(r.email) === canonicalAddress(email));
+  const domain = canonicalAddress(email).split('@')[1];
+  const domains = domain === 'gmail.com' ? ['gmail.com', 'googlemail.com'] : [domain];
+  const like = (d: string) => `%@${d.replace(/[\\%_]/g, '\\$&')}%`; // a prefix match, so a trailing dot is found too; the exact check is the canonical comparison below
+  const sameMailbox = (await db.select({ email: T.email }).from(T).where(and(or(...domains.map(d => sql`lower(${T.email}) like ${like(d)}`)), gte(T.createdAt, day)))).filter(r => canonicalAddress(r.email) === canonicalAddress(email));
   if (sameMailbox.length >= MAX_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many requests.');
 
   await purgeOldRepeatRequests();

@@ -280,4 +280,13 @@ describe('abuse', () => {
     await expect(ask(w.id, { email: 'mayasharma+c@gmail.com', kind: 'next' })).rejects.toMatchObject({ status: 429 });
     await expect(ask(w.id, { email: 'someone@example.com' })).resolves.toMatchObject({ needsCode: true }); // other people are unaffected
   });
+
+  it('counts a trailing-dot or upper-case domain as the same mailbox, and refuses a quoted address', async () => {
+    const w = await ended();
+    await ask(w.id, { email: 'raj@example.com' });
+    await ask(w.id, { email: 'raj+1@EXAMPLE.com.' });
+    await ask(w.id, { email: 'raj+2@example.com', kind: 'next' });
+    await expect(ask(w.id, { email: 'raj+3@example.com.', kind: 'next' })).rejects.toMatchObject({ status: 429 });
+    await expect(ask(w.id, { email: '"raj+x"@example.com' })).rejects.toMatchObject({ status: 400 });
+  });
 });

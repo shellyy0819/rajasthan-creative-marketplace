@@ -55,6 +55,18 @@ describe('POST /api/repeat-requests (public)', () => {
     expect((await post({ ...body(), email: 'nope' })).status).toBe(400);
     expect((await post('x=1', { 'content-type': 'text/plain', 'x-forwarded-for': '1.1.1.1' })).status).toBe(415);
   });
+  it('limits by the address the proxy saw, not by the first (client-supplied) X-Forwarded-For entry', async () => {
+    for (let i = 0; i < 5; i++) expect((await post({ ...body(), email: `q${i}@example.com` }, { ...J, 'x-forwarded-for': `10.0.0.${i}, 7.7.7.7` })).status).toBe(201);
+    expect((await post({ ...body(), email: 'q9@example.com' }, { ...J, 'x-forwarded-for': '10.0.0.99, 7.7.7.7' })).status).toBe(429);
+  });
+  it('limits code checks and re-sends by the proxy address too', async () => {
+    const { id } = await (await post(body())).json();
+    for (let i = 0; i < 30; i++) await send(VERIFY, { id, code: 'abc' }, { ...J, 'x-forwarded-for': `10.1.0.${i}, 8.8.8.8` });
+    const blocked = await send(VERIFY, { id, code: 'abc' }, { ...J, 'x-forwarded-for': '10.1.0.99, 8.8.8.8' });
+    expect(blocked.status).toBe(429);
+    expect((await blocked.json()).error).toBe('Too many requests.'); // the limiter, not the code-try or one-minute rules
+    expect((await send(RESEND, { id }, { ...J, 'x-forwarded-for': '10.1.0.100, 8.8.8.8' })).status).toBe(429);
+  });
   it('limits one address to 5 posts an hour: the sixth is 429, another address is fine', async () => {
     for (let i = 0; i < 5; i++) expect((await post({ ...body(), email: `p${i}@example.com` })).status).toBe(201);
     const blocked = await post({ ...body(), email: 'p9@example.com' });
