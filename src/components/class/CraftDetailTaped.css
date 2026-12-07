@@ -1,0 +1,193 @@
+/* In-person listing page, "taped haveli" design (CraftDetailTaped). Tokens only (the decoration colours are the fixed --marigold, --leaf,
+   --rose, --indigo and --haveli tokens in globals.css); sizes from the site type scale. Reuses .cd-label, .cd-sub, .cd-icons, .cd-art
+   (ClassDetail.css), .cr-reserve and .cr-bar (CraftDetail.css) and .ws-ended (WorkshopListings.css). */
+.ct {
+  --garland-ink: color-mix(in srgb, var(--haveli) 70%, black);
+  --rope-ink: color-mix(in srgb, var(--haveli) 70%, var(--ink)); /* the rope hangs on the page colour, so it follows the text colour in dark mode */
+  --tape-marigold: color-mix(in srgb, var(--marigold) 65%, transparent);
+  --tape-leaf: color-mix(in srgb, var(--leaf) 65%, transparent);
+  --tape-rose: color-mix(in srgb, var(--rose) 40%, transparent);
+  --ct-shadow: color-mix(in srgb, black 14%, transparent);
+  background: var(--paper); color: var(--ink); font: 12px/1.6 var(--font-sans); overflow-x: clip;
+}
+.ct-wrap { max-width: 1180px; margin: 0 auto; padding-inline: 24px; }
+
+/* The green band: garland, tassels, the title and photos, the arch frieze at its foot. The garland (64px) hangs on the page colour and the green starts below it. */
+.ct-band { position: relative; background: linear-gradient(to bottom, transparent 64px, var(--haveli) 64px); color: var(--haveli-ink); }
+.ct-deco { position: relative; height: 64px; }
+/* The breadcrumbs sit on the green under the garland. */
+.ct-crumbs { padding-top: 18px; }
+.ct-crumbs .crumbs { padding: 0; color: var(--haveli-soft); }
+.ct-crumbs .crumbs a { color: var(--haveli-ink); }
+.ct-crumbs .crumbs a:hover { color: var(--marigold); }
+.ct-crumbs .crumbs [aria-current] { color: var(--haveli-soft); }
+.ct-garland { display: block; position: absolute; top: 0; left: 0; }
+.ct-cloth { fill: var(--haveli); } /* the green fills the garland below the rope, so only the page colour above the rope stays white */
+.ct-rope { fill: none; stroke: var(--rope-ink); stroke-width: 2; }
+.ct-bead-a { fill: var(--marigold); }
+.ct-bead-b { fill: var(--orange); }
+.ct-bead-c { fill: var(--rose); }
+.ct-leaf { fill: var(--leaf); }
+.ct-cord { stroke: var(--marigold); stroke-width: 1.5; }
+.ct-tassel { position: absolute; top: 0; left: 18%; transform-origin: 50% 0; animation: ct-sway 3.6s ease-in-out infinite; }
+.ct-tassel:nth-of-type(2) { left: 50%; animation-delay: -1.4s; }
+.ct-tassel:nth-of-type(3) { left: 82%; animation-delay: -2.4s; }
+@keyframes ct-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.ct-frieze { display: block; }
+.ct-frieze-band { position: absolute; left: 0; bottom: 0; }
+.ct-frieze path { fill: none; stroke-width: 1.5; }
+.ct-frieze-band path { stroke: var(--marigold); opacity: .7; }
+.ct-frieze-band circle { fill: var(--marigold); opacity: .7; }
+.ct-frieze-foot path { stroke: var(--orange); opacity: .5; }
+.ct-frieze-foot circle { fill: var(--orange); opacity: .5; }
+
+.ct-hero { display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: center; padding-top: 32px; padding-bottom: 120px; }
+.ct-band-end .ct-hero { padding-bottom: 64px; }
+.ct-hero-text { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.ct-hero-text .ws-ended { margin: 0; color: var(--ink); }
+.ct-hero-text .share-slot { margin-top: 0; }
+/* An ended listing: a dashed taped label instead of a grey bar, scalloped foot, photos a little faded, an ENDED stamp, still tassels. */
+.ct-hero-text .ct-ended { padding: 10px 16px; border: 1.5px dashed var(--marigold); border-radius: 3px; background: transparent; color: var(--haveli-ink); font-size: 12px; align-self: flex-start; }
+.ct-ended a { color: var(--marigold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ct-scallop { position: absolute; left: 0; bottom: -1px; display: block; }
+.ct-scallop path { fill: var(--paper); }
+.ct-band-end .ct-tassel { animation: none; }
+.ct-band-end .ct-photo img, .ct-band-end .ct-photo .cd-art { filter: saturate(.75) sepia(.12); }
+.ct-stamp { position: absolute; z-index: 3; right: 2%; bottom: 10%; padding: 7px 14px; border: 2px solid var(--rose); border-radius: 3px; background: var(--haveli-ink); color: var(--rose); font: 700 10px var(--font-sans); letter-spacing: 2px; text-transform: uppercase; transform: rotate(-10deg); pointer-events: none; }
+.ct-band .share-btn { border-color: var(--haveli-soft); color: var(--haveli-ink); }
+.ct-eyebrow { margin: 0; font-size: 9px; letter-spacing: 2px; font-weight: 700; color: var(--haveli-soft); }
+.ct-squiggle { position: relative; display: inline-block; }
+.ct-squiggle svg { position: absolute; left: -4px; bottom: -9px; width: calc(100% + 8px); height: 8px; }
+.ct-squiggle path { fill: none; stroke: var(--marigold); stroke-width: 2.4; stroke-linecap: round; }
+.ct h1 { margin: 0; font: 500 clamp(30px, 4vw, 44px) / 1.1 var(--font-display); letter-spacing: -1px; color: var(--haveli-ink); overflow-wrap: anywhere; }
+.ct-lead { margin: 0; font-size: 14px; line-height: 1.8; color: var(--haveli-soft); max-width: 54ch; overflow-wrap: anywhere; }
+.ct-media { position: relative; flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; }
+
+/* The photos, taped up like prints in front of a dashed arch. PhotoStack only changes data-slot; the move is this transition. */
+/* isolation keeps the photos' z-index inside the stack, so on short phones they never paint over the fixed Reserve bar. The no-photo illustration frame sits in a .ct-stack too. */
+.ct-stack { position: relative; isolation: isolate; width: 100%; max-width: 420px; aspect-ratio: 420 / 400; margin-top: 10px; }
+.ct-arch { position: absolute; inset: 0 7% 6%; border: 2px dashed var(--marigold); border-radius: 999px 999px 8px 8px; opacity: .8; }
+.ct-photo { position: absolute; display: block; margin: 0; border: 0; border-radius: 3px; background: var(--haveli-ink); cursor: pointer; left: 52%; top: 3%; width: 44%; padding: 2.2% 2.2% 3%; z-index: 1; transform: rotate(7deg); box-shadow: 0 10px 22px var(--ct-shadow); transition: left .7s cubic-bezier(.2, .8, .2, 1), top .7s cubic-bezier(.2, .8, .2, 1), width .7s cubic-bezier(.2, .8, .2, 1), padding .7s cubic-bezier(.2, .8, .2, 1), transform .7s cubic-bezier(.2, .8, .2, 1), box-shadow .7s ease; }
+.ct-photo[data-slot="back"]:hover { transform: rotate(3deg) translateY(-6px); box-shadow: 0 18px 30px var(--ct-shadow); }
+.ct-photo[data-slot="back2"] { left: 2%; top: 0; width: 38%; z-index: 0; transform: rotate(-8deg); }
+.ct-photo[data-slot="back2"]:hover { transform: rotate(-5deg) translateY(-6px); box-shadow: 0 18px 30px var(--ct-shadow); }
+.ct-photo[data-slot="front"] { left: 3%; top: 20%; width: 76%; padding: 3% 3% 4%; z-index: 2; transform: rotate(-4deg); box-shadow: 0 16px 30px var(--ct-shadow); cursor: zoom-in; }
+.ct-stack[data-count="1"] .ct-photo[data-slot="front"] { left: 10%; top: 12%; width: 80%; }
+.ct-photo-art[data-slot="front"] { cursor: default; }
+.ct-photo img { display: block; width: 100%; aspect-ratio: 4 / 3.4; object-fit: cover; background: var(--cream); }
+.ct-photo .cd-media { pointer-events: none; }
+.ct-photo .cd-art { aspect-ratio: 4 / 3.4; height: auto; width: 100%; border: 0; border-radius: 0; }
+.ct-tape { position: absolute; z-index: 1; top: -12px; left: 50%; width: 34%; height: 22px; transform: translateX(-50%) rotate(-5deg); background: var(--tape-marigold); }
+.ct-photo[data-slot="back"] .ct-tape { background: var(--tape-leaf); }
+.ct-photo[data-slot="back2"] .ct-tape { background: var(--tape-rose); }
+
+/* The booking card, taped over the foot of the band. */
+.ct-body { padding-bottom: 80px; }
+.ct-book { position: relative; z-index: 1; margin-top: -60px; background: var(--white); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 16px 34px var(--ct-shadow); padding: 24px 26px 20px; display: flex; flex-wrap: wrap; gap: 18px 32px; align-items: center; }
+.ct-tape-strip { position: absolute; top: -12px; left: 32px; width: 92px; height: 24px; background: var(--tape-marigold); transform: rotate(-3deg); }
+.ct-price { flex: 0 0 auto; }
+.ct-price b { display: block; font: 600 22px var(--font-sans); line-height: 1.2; }
+.ct-price span { display: block; font-size: 12px; color: var(--muted-2); }
+.ct-places { flex: 1 1 220px; min-width: 0; }
+.ct-left { font: 600 12px var(--font-sans); margin-bottom: 8px; }
+.ct-dots { display: flex; gap: 5px; flex-wrap: wrap; }
+.ct-seat { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--control-border); }
+.ct-seat.taken { background: var(--green); border-color: var(--green); }
+.ct-actions { flex: 1 1 280px; display: flex; align-items: flex-start; gap: 10px; }
+.ct-actions .cr-reserve { flex: 1 1 auto; min-width: 0; }
+.ct-actions .share-slot, .ct-book > .share-slot { flex: none; margin-top: 0; }
+.ct-actions .share-btn { min-height: 48px; }
+.ct-nopay { flex: 1 1 100%; margin: 0; font-size: 11px; color: var(--muted-2); }
+
+/* Facts at a glance: a bento of tiles, only those with data. */
+.ct-bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
+.ct-band-end + .ct-body .ct-bento { margin-top: 40px; }
+.ct-tile { border-radius: 6px; padding: 18px 20px; min-width: 0; overflow-wrap: anywhere; }
+.ct-label { display: block; font: 700 10px var(--font-sans); letter-spacing: 1px; color: var(--muted-2); }
+.ct-v { display: block; font-size: 14px; font-weight: 500; }
+.ct-s { display: block; font-size: 11px; color: var(--muted-2); }
+.ct-when, .ct-where { grid-column: span 3; display: flex; gap: 16px; align-items: center; padding: 20px 22px; }
+.ct-bento[data-row1="1"] .ct-when { grid-column: span 6; }
+.ct-b2 { grid-column: span 2; }
+.ct-bento[data-row2="2"] .ct-b2 { grid-column: span 3; }
+.ct-bento[data-row2="1"] .ct-b2 { grid-column: span 6; }
+.ct-when { background: var(--haveli); color: var(--haveli-ink); }
+.ct-when .ct-label, .ct-when .ct-s { color: var(--haveli-soft); }
+.ct-date { width: 56px; flex: none; border-radius: 6px; background: var(--haveli-ink); color: var(--haveli); text-align: center; padding: 6px 0; display: flex; flex-direction: column; }
+.ct-date span { font: 700 9px var(--font-sans); letter-spacing: 1px; }
+.ct-date b { font: 600 22px / 1.1 var(--font-sans); }
+.ct-where { position: relative; overflow: hidden; background: var(--sand-soft); }
+.ct-where .ct-label { color: var(--chip-sand-ink); }
+.ct-where-text { position: relative; }
+.ct-tile-arch { position: absolute; right: -18px; bottom: -34px; opacity: .5; fill: none; stroke: var(--sand-line); }
+.ct-pin { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--white); color: var(--chip-sand-ink); display: grid; place-items: center; }
+.ct-tile a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.ct-tile a:hover { color: var(--green-d); }
+.ct-maps { font-size: 11px; }
+.ct-host { background: var(--card-2); border: 1px solid var(--line); display: flex; gap: 14px; align-items: flex-start; }
+.ct-host-text { min-width: 0; }
+.ct-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--chip-green); color: var(--green-d); display: grid; place-items: center; font-weight: 700; }
+.ct-host .cd-icons a { text-decoration: none; }
+/* The profile avatar is drawn at the same 20px as the channel marks (ChannelIcon), each centred in its 28px box, so every icon in the row looks the same size. */
+.ct-host .cd-icons .cd-profile svg { width: 20px; height: 20px; }
+.ct-for { background: var(--chip-green); }
+.ct-for .ct-label { color: var(--green-d); }
+.ct-for .ct-s { color: var(--ink-soft); }
+.ct-group { background: var(--card-2); border: 1px solid var(--line); }
+
+/* What you will make: notes taped to the wall, a little crooked. */
+.ct h2 { margin: 0 0 30px; font: 500 clamp(22px, 2.4vw, 26px) / 1.2 var(--font-display); }
+.ct-makes { margin-top: 72px; }
+.ct-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 30px 22px; }
+.ct-note { position: relative; background: var(--sand-soft); border-radius: 4px; padding: 30px 24px 24px; display: flex; flex-direction: column; gap: 8px; transform: rotate(-1.2deg); box-shadow: 0 6px 14px var(--ct-shadow); transition: transform .3s ease, box-shadow .3s ease; overflow-wrap: anywhere; }
+.ct-note::before { content: ''; position: absolute; top: -11px; left: 24px; width: 70px; height: 22px; background: var(--tape-leaf); transform: rotate(-4deg); }
+.ct-note:nth-child(3n + 2) { background: var(--chip-green); transform: rotate(1deg); }
+.ct-note:nth-child(3n + 2)::before { left: auto; right: 28px; background: var(--tape-marigold); transform: rotate(5deg); }
+.ct-note:nth-child(3n) { background: var(--cream); transform: rotate(-.6deg); }
+.ct-note:nth-child(3n)::before { left: 42%; background: var(--tape-rose); transform: rotate(-2deg); }
+.ct-note:hover { transform: rotate(0deg) translateY(-6px); box-shadow: 0 20px 34px var(--ct-shadow); }
+.ct-note strong { font: 500 18px var(--font-display); }
+.ct-note p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-soft); }
+
+/* Included and What to bring: arch-topped cards. */
+.ct-lists { margin-top: 64px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.ct-arch-card { border-radius: 120px 120px 6px 6px; padding: 44px 30px 28px; background: var(--sand-soft); min-width: 0; overflow-wrap: anywhere; }
+.ct-arch-card:first-child { background: var(--haveli); color: var(--haveli-ink); }
+.ct-arch-card h2 { margin: 0 0 10px; text-align: center; }
+.ct-arch-card ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 2; color: var(--ink-soft); }
+.ct-arch-card:first-child ul { color: var(--haveli-soft); }
+
+/* Scroll-in fade where the browser supports scroll-driven animation. */
+@supports (animation-timeline: view()) {
+  .ct-rise { animation: ct-up linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+}
+@keyframes ct-up { from { opacity: .15; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* Tablets and phones: one column, photos shown whole and height-capped so the title and the booking card stay in view. */
+@media (max-width: 900px) {
+  .ct-hero { gap: 32px; }
+  .ct-media { flex-basis: 100%; }
+  .ct-stack { width: auto; max-width: 100%; height: clamp(220px, 42vw, 340px); }
+  .ct-photo img { object-fit: contain; }
+}
+@media (max-width: 760px) {
+  .ct-wrap { padding-inline: 16px; }
+  .ct-hero { padding-bottom: 96px; }
+  .ct-book { padding: 22px 18px 18px; gap: 14px 20px; }
+  .ct-places { flex-basis: 170px; }
+  .ct-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-when, .ct-where, .ct-host { grid-column: span 2; }
+  .ct-bento[data-row1="1"] .ct-when { grid-column: span 2; }
+  .ct-bento[data-row2] .ct-b2 { grid-column: span 1; }
+  .ct-bento[data-row2] .ct-host, .ct-bento[data-row2="2"] .ct-b2 { grid-column: span 2; }
+  .ct-tile-arch { display: none; }
+  .ct-makes { margin-top: 56px; }
+  .ct-lists { margin-top: 48px; }
+  /* The main button (with Share behind it) stays at the bottom of the screen on a solid bar, exactly like the current page's .cr-actions. */
+  body:has(.ct-actions) { padding-bottom: calc(73px + env(safe-area-inset-bottom)); }
+  .ct-actions { flex: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct *, .ct *::before, .ct *::after { animation: none !important; transition: none !important; }
+}

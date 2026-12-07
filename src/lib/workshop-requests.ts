@@ -1,10 +1,10 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import type { Q } from '../db/client';
 import { workshopRequests, workshopTopics, workshops } from '../db/schema';
 import { verifyCityRef } from './city-ref';
 import { ApiError } from './errors';
+import { CODE_TTL_MS, MAX_CODE_SENDS, MAX_CODE_TRIES, RESEND_AFTER_MS, UNVERIFIED_KEEP_MS, codeMatches, hashCode, isUuid, newCode } from './email-code';
 import { mailConfigured, sendMail } from './mailer';
 import { normalizePhone } from './phone';
 import { contactEmail } from './site';
@@ -165,23 +165,12 @@ export async function listWorkshopRequests(): Promise<WorkshopRequest[]> {
 }
 
 // ---- email verification: a 6-digit code, valid 10 minutes, 5 tries per code, 5 emails per request, 60 seconds between emails ----
-export const CODE_TTL_MS = 10 * 60_000;
-export const MAX_CODE_TRIES = 5;
-export const MAX_CODE_SENDS = 5;
-export const RESEND_AFTER_MS = 60_000;
-const UNVERIFIED_KEEP_MS = 24 * 60 * 60_000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function secret(): string {
-  const s = process.env.NEXTAUTH_SECRET;
-  if (!s) throw new Error('NEXTAUTH_SECRET is not set; cannot hash verification codes.');
-  return s;
-}
-const hashCode = (id: string, code: string) => createHmac('sha256', secret()).update(`${id}:${code}`).digest('hex');
+// The code limits and helpers live in ./email-code, shared with the other forms that confirm an address.
+export { CODE_TTL_MS, MAX_CODE_TRIES, MAX_CODE_SENDS, RESEND_AFTER_MS };
 
 /** Makes a fresh code for the request, stores only its hash and emails it. Email not set up, or not sendable, is a 503 (a new request is then kept without a code, see createWorkshopRequest). */
 async function issueCode(id: string, email: string): Promise<void> {
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const code = newCode();
   if (!(await mailConfigured())) throw new ApiError(503, 'Email verification is not set up yet. Please try again later.');
   const now = new Date();
   await getDb().update(workshopRequests).set({
@@ -200,7 +189,7 @@ async function issueCode(id: string, email: string): Promise<void> {
 }
 
 async function loadUnverified(id: unknown) {
-  if (typeof id !== 'string' || !UUID.test(id)) throw new ApiError(404, 'Request not found.');
+  if (!isUuid(id)) throw new ApiError(404, 'Request not found.');
   const [row] = await getDb().select().from(workshopRequests).where(eq(workshopRequests.id, id));
   if (!row) throw new ApiError(404, 'Request not found.');
   return row;
@@ -226,8 +215,7 @@ export async function verifyWorkshopRequestCode(id: unknown, code: unknown): Pro
   if (row.codeAttempts >= MAX_CODE_TRIES) throw new ApiError(429, 'Too many wrong codes. Ask for a new code.');
   if (row.codeExpiresAt.getTime() < Date.now()) throw new ApiError(400, 'That code has expired. Ask for a new code.');
   const db = getDb();
-  const a = Buffer.from(hashCode(row.id, given)), b = Buffer.from(row.codeHash);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+  if (!codeMatches(row.id, given, row.codeHash)) {
     await db.update(workshopRequests).set({ codeAttempts: sql`${workshopRequests.codeAttempts} + 1` }).where(eq(workshopRequests.id, row.id));
     throw new ApiError(400, 'That code is not right. Check the email and try again.');
   }

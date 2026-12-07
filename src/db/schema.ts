@@ -457,6 +457,35 @@ export const workshopRequests = pgTable('workshop_requests', {
   index('workshop_requests_created_idx').on(t.createdAt),
 ]);
 
+/**
+ * "Pre-book the next one": a visitor asks the host of an ended workshop to run it again, or when the next one is. The row is saved unverified and
+ * only becomes a request (verified_at set) once the emailed code is confirmed. `phone` is for admins only and is never mailed or shown to a host.
+ */
+export const workshopRepeatRequests = pgTable('workshop_repeat_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  workshopId: text('workshop_id').notNull(), // the public id (w12); no foreign key, like bookings
+  workshopTitle: text('workshop_title').notNull(), // copied, so a renamed or removed listing still reads right
+  kind: text('kind').notNull(), // 'again' | 'next'
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  phone: text('phone'),
+  message: text('message'),
+  verifiedAt: timestamp('verified_at', { withTimezone: true, mode: 'date' }),
+  codeHash: text('code_hash'),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true, mode: 'date' }),
+  codeAttempts: integer('code_attempts').notNull().default(0),
+  codeSentAt: timestamp('code_sent_at', { withTimezone: true, mode: 'date' }),
+  codeSends: integer('code_sends').notNull().default(0),
+  mailState: text('mail_state').notNull().default('not_sent'), // 'sent' (host) | 'sent_to_team' | 'not_sent'
+  closedAt: timestamp('closed_at', { withTimezone: true, mode: 'date' }),
+}, t => [
+  check('workshop_repeat_requests_kind_valid', sql`${t.kind} in ('again', 'next')`),
+  check('workshop_repeat_requests_mail_state_valid', sql`${t.mailState} in ('sent', 'sent_to_team', 'not_sent')`),
+  index('workshop_repeat_requests_workshop_idx').on(t.workshopId, t.createdAt),
+  index('workshop_repeat_requests_email_idx').on(t.email, t.createdAt),
+]);
+
 /** Ordered photos of a product; position 0 is the cover. `s3Key` is null for legacy links that live on other hosts. */
 export const productImages = pgTable('product_images', {
   id: uuid('id').primaryKey().defaultRandom(),

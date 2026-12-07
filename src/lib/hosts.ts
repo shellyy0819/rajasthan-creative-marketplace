@@ -25,6 +25,20 @@ const parseOrigin = (v: string | undefined) => {
   } catch { return undefined; }
 };
 
+/**
+ * The COOKIE_DOMAIN to put on a cookie that both hosts must see, exactly as configured (e.g. ".example.com"); undefined when it is unset or,
+ * with two hosts, does not cover both of them (the cookie would not be sent to one of them, so it stays host-only).
+ */
+export function sharedCookieDomain(env: Record<string, string | undefined> = process.env): string | undefined {
+  const domain = env.COOKIE_DOMAIN?.trim();
+  if (!domain) return undefined;
+  const bare = domain.replace(/^\./, '').toLowerCase();
+  const { dashboardHost, publicOrigin } = hostConfig(env);
+  const covers = (h: string) => normalizeHost(h).split(':')[0] === bare || normalizeHost(h).split(':')[0].endsWith('.' + bare);
+  if (dashboardHost && publicOrigin && !(covers(dashboardHost) && covers(new URL(publicOrigin).host))) return undefined;
+  return domain;
+}
+
 export function hostConfig(env: Record<string, string | undefined> = process.env): HostConfig {
   const dash = parseOrigin(env.DASHBOARD_URL);
   const site = parseOrigin(env.NEXT_PUBLIC_SITE_URL);
@@ -57,7 +71,12 @@ export function routeFor(host: string | null | undefined, pathname: string, cfg:
   return { action: 'next' };
 }
 
-/** Where to send a signed-out visitor. With two hosts sign-in must start on the public host (it owns the OAuth cookies). */
+/** The public shop's home page (absolute when the dashboard has its own host). Where a signed-out visitor to the dashboard is sent. */
+export function homeUrl(cfg: HostConfig = hostConfig()): string {
+  return cfg.publicOrigin ?? '/';
+}
+
+/** Where to send a signed-out visitor who is signing in. With two hosts sign-in must start on the public host (it owns the OAuth cookies). */
 export function signInUrl(returnPath: string, cfg: HostConfig = hostConfig()): string {
   if (cfg.publicOrigin && cfg.dashboardOrigin)
     return `${cfg.publicOrigin}/signin?callbackUrl=${encodeURIComponent(cfg.dashboardOrigin + returnPath)}`;

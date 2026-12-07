@@ -257,7 +257,7 @@ describe('the phone bottom bar (source contract)', () => {
   it('the page renders Share in the bar, and marks the in-page row so it can be hidden only when the bar exists', () => {
     const src = readFileSync('src/components/class/ClassDetail.tsx', 'utf8').replace(/\s+/g, ' ');
     expect(src).toMatch(/<div className="cd-aside-row"> <Button c=\{ch\.primary\} w=\{w\} placement="bar" \/> \{share && <div className="share-slot">\{share\}<\/div>\} <\/div>/);
-    expect(src).toContain("cd-actions${!ended && ch.primary ? ' cd-actions-has-bar' : ''}");
+    expect(src).toContain("cd-actions${ch.primary ? ' cd-actions-has-bar' : ''}"); // an ended page has EndedActions instead of this row, so the row's condition no longer needs `!ended` inside
   });
 });
 
@@ -366,7 +366,7 @@ describe('Share on the in-person workshop page (source contract)', () => {
     expect(css).toMatch(/\.cr-actions \.share-btn \{ min-height: 48px; \}/);
     const src = readFileSync('src/components/class/CraftDetail.tsx', 'utf8').replace(/\s+/g, ' ');
     expect(src).toMatch(/<div className="cr-actions"> \{bookable \? <div className="cr-reserve">[\s\S]*?\{share && <div className="share-slot">\{share\}<\/div>\} <\/div>/);
-    expect(src).toContain('{share && !(!ended && (bookable || ch.primary)) && <div className="share-slot">');
+    expect(src).toContain('{ended ? <EndedActions w={w} share={share} /> : share && !(bookable || ch.primary) && <div className="share-slot">'); // ended pages: EndedActions; otherwise Share stands alone only without a main button
   });
 });
 

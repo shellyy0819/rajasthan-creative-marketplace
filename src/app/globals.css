@@ -69,8 +69,13 @@
   --stk-clay: #B5532A; --stk-flame: #FFC94A; --stk-flame2: #FF8A2A; --stk-marigold: #F29A1F; --stk-marigold2: #FFC436;
   --stk-leaf: #3F6B3A; --stk-gold: #E8B02E; --stk-red: #B3262E; --stk-pine: #1F5A3A; --stk-pine2: #2E7D50;
   --stk-snow: #FFFFFF; --stk-ice: #8FB3C9;
+  /* the taped workshop page's decoration (garland, tape, squiggle, band): fixed, not part of the seasonal colour themes */
+  --marigold: #e9a23b; --leaf: #7fae7a; --rose: #c9467a; --indigo: #3d52a0;
+  --haveli: #405746; --haveli-ink: #fffdf9; --haveli-soft: #e3ebe0;
   color-scheme: light;
 }
+/* The dark tokens are written twice: here for the system preference and again in :root[data-theme="dark"] below for the manual switch.
+   Change both; tests/dark-token-parity.test.ts fails when they differ. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ink: #f1ebdd;
@@ -136,6 +141,7 @@
     --stall-skin-2: #a06c48;
     --stall-hair: #120d0a;
     --stall-sun: #3a3426; --stall-hill: #232a22; --stall-hill-2: #2c3329; --stall-mud: #7a5238; --stall-mud-l: #8c6244; --stall-thatch: #8f7a3f; --stall-thatch-d: #6e5c2d; --stall-leaf: #46644b;
+    --marigold: #d9973a; --leaf: #6f9a6b; --rose: #c0577f; --indigo: #7183c4; --haveli: #2f4636; --haveli-ink: #f1ebdd; --haveli-soft: #b9cdbd;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a7ab9f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
     color-scheme: dark;
   }
@@ -204,6 +210,7 @@
   --stall-skin-2: #a06c48;
   --stall-hair: #120d0a;
   --stall-sun: #3a3426; --stall-hill: #232a22; --stall-hill-2: #2c3329; --stall-mud: #7a5238; --stall-mud-l: #8c6244; --stall-thatch: #8f7a3f; --stall-thatch-d: #6e5c2d; --stall-leaf: #46644b;
+  --marigold: #d9973a; --leaf: #6f9a6b; --rose: #c0577f; --indigo: #7183c4; --haveli: #2f4636; --haveli-ink: #f1ebdd; --haveli-soft: #b9cdbd;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23a7ab9f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
@@ -3176,6 +3183,7 @@ main {
   color: var(--green);
 }
 .status-pill.removed { background: #f1ddd6; color: #8a3a22; }
+.status-pill.closed { background: var(--cream); color: var(--muted-2); }
 .city-actions { white-space: nowrap; }
 .city-rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .city-rename input { min-width: 180px; height: var(--control-h); padding: 0 10px; border: 1px solid var(--control-border); border-radius: 3px; background: var(--white); color: var(--ink); font: 400 13px var(--font-sans); }
@@ -5159,6 +5167,10 @@ button.fair-opt:hover { background: var(--cream); }
 .requests-list { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 8px; }
 .requests-list li { padding-left: 4px; line-height: 1.5; }
 .requests-list .muted { margin-left: 2px; }
+.requests-alert a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-left: 6px; }
+.repeat-h { margin: 0 0 10px; font: 600 18px var(--font-display); }
+.repeat-admin, .repeat-host { display: grid; gap: 14px; }
+.repeat-h .button { margin-left: 10px; }
 
 /* Back-to-top button: appears at the end of the home page */
 .scroll-top {

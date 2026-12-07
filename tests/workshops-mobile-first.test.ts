@@ -43,6 +43,12 @@ describe('/workshops on a phone shows workshops on the first screen', () => {
     expect(css).toMatch(/\.filter-sheet-backdrop, \.filter-sheet-handle, \.filter-sheet-head, \.filter-sheet-done, \.fsel-lbl, \.filters-toggle \{ display: none; \}/);
     expect(css).toMatch(/\.filters \.fsel, \.filters \.fsel select \{ margin: 0; \}/);
   });
+  it('the Filters button lets go of the 36px every .filters button gets, so it stretches to the height of the search box', () => {
+    expect(css).toMatch(/\.filters\.ws-filters \.filters-toggle \{[^}]*\bheight: auto;/);
+  });
+  it('the host and the seats left share one centred row on a laptop card', () => {
+    expect(css).toMatch(/\.workshop-card \.ws-host-row \{[^}]*align-items: center;/);
+  });
   it('the loading skeleton uses the same wrapper, so the page does not jump when it is replaced', () => {
     expect(loading).toMatch(/className="ws-page ws-has-list"/);
   });

@@ -7,7 +7,7 @@ vi.mock('next-auth/react', () => ({
   SessionProvider: (p: Record<string, unknown>) => { props.last = p; return <>{p.children as never}</>; },
   useSession: () => ({ data: null }), getSession: vi.fn(), signOut: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { AuthProvider, SESSION_POLL_SECONDS } from '@/components/AuthProvider';
 

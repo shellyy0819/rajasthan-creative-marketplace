@@ -1,0 +1,34 @@
+/* "Pre-book the next one" dialog. Tokens and the site's type scale only; the frame (dialog, .dialog-head), form (.admin-form, .lbl), .button and .fine-print are the shared ones. */
+dialog.prebook { width: min(460px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow-y: auto; }
+/* Two classes plus an element: stronger than the page's own `.cd h2` and `.ct h2`, which would otherwise restyle the dialog's headings. */
+dialog.prebook .dialog-head h2, dialog.prebook .prebook-h2 { margin: 0; font: 500 22px var(--font-display); }
+.prebook-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 6px 0 0; border: 0; background: transparent; color: var(--green-d); font: 600 12px var(--font-sans), sans-serif; cursor: pointer; }
+.prebook-back:hover { color: var(--green); }
+/* .admin-form labels already carry a 12px margin above and below, so the form itself adds no gap. */
+.prebook-form { display: grid; gap: 0; }
+.prebook-lead { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.prebook-form > .prebook-lead { margin-bottom: 6px; }
+.prebook-form .prebook-choices { margin: 6px 0 4px; }
+.prebook-form .button.full { margin-top: 10px; }
+.prebook-form .button.full + .button.full { margin-top: 8px; }
+.prebook-form .fine-print { margin: 12px 0 0; }
+.prebook-form .admin-error, .prebook-form .form-note { margin: 4px 0 0; }
+.prebook-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.prebook-choice {
+  display: grid; gap: 3px; align-content: start; padding: 12px; border: 1px solid var(--control-border); border-radius: 4px;
+  background: var(--card-2); color: var(--ink); text-align: left; font: 400 12px/1.4 var(--font-sans), sans-serif; cursor: pointer;
+}
+.prebook-choice b { font-size: 13px; font-weight: 600; }
+.prebook-choice span { font-size: 11px; line-height: 1.5; color: var(--muted-2); }
+.prebook-choice:hover { border-color: var(--green); }
+.prebook-choice[aria-pressed='true'] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: var(--chip-green); }
+.prebook-hint { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.prebook-done { display: grid; gap: 10px; }
+.prebook-done-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+@media (max-width: 760px) {
+  /* A bottom sheet on phones. */
+  dialog.prebook { margin: auto 0 0; width: 100%; max-width: none; border-radius: 12px 12px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) {
+  .prebook-choices { grid-template-columns: 1fr; }
+}

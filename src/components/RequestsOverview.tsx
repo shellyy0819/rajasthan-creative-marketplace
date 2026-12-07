@@ -1,5 +1,7 @@
+import Link from 'next/link';
 import type { CityRequest } from '@/lib/city-requests';
 import type { ListingRequest } from '@/lib/listing-requests';
+import { needsPassOn, type AdminRepeatRequest } from '@/lib/repeat-requests-shared';
 import type { WorkshopRequest } from '@/lib/workshop-requests';
 
 /** How many of each kind are listed here; the rest are in that kind's own tab. */
@@ -22,15 +24,27 @@ function Block<T extends { id: string }>({ title, items, href, tab, empty, line 
 }
 
 /** Every kind of request people have sent, one heading per kind with the requests numbered under it, newest first. Acting on one happens in that kind's own tab. */
-export function RequestsOverview({ cities, listings, workshops }: { cities: CityRequest[]; listings: ListingRequest[]; workshops: WorkshopRequest[] }) {
+export function RequestsOverview({ cities, listings, workshops, repeats }: { cities: CityRequest[]; listings: ListingRequest[]; workshops: WorkshopRequest[]; repeats?: AdminRepeatRequest[] }) {
+  const lost = (repeats ?? []).filter(needsPassOn);
+  const notSent = lost.filter(r => r.mailState === 'not_sent').length;
   return (
     <div className="requests-overview">
+      {lost.length > 0 && (
+        <p className="admin-error requests-alert" role="status">
+          <b>{lost.length} repeat request{lost.length === 1 ? '' : 's'} did not reach {lost.length === 1 ? 'its' : 'their'} host.</b> Email not sent: {notSent} · Sent to team only: {lost.length - notSent}
+          <Link href="/dashboard/repeat-requests">Open Repeat requests to pass them on</Link>
+        </p>
+      )}
       <Block title="New city" items={cities} href="/dashboard/city-requests" tab="City requests" empty="No new city requests."
         line={r => <><b>{r.name}</b>{r.state ? `, ${r.state}` : ''} <span className="muted">· added by {r.requestedByName || r.requestedBy} · {day(r.createdAt)}</span> <span className={`status-pill ${CITY_PILL[r.status]}`}>{CITY_LABEL[r.status]}</span></>} />
       <Block title="Listing requests" items={listings} href="/dashboard/listing-requests" tab="Listing requests" empty="No listing requests."
         line={r => <><b>{r.businessName}</b> <span className="muted">· {r.ownerName} · {day(r.createdAt)}</span> <span className={`status-pill ${r.status === 'confirmed' ? 'confirmed' : 'received'}`}>{r.status === 'confirmed' ? 'Confirmed' : 'Received'}</span></>} />
       <Block title="Workshop requests" items={workshops} href="/dashboard/workshop-requests" tab="Workshop requests" empty="No workshop requests."
         line={r => <><b>{r.title}</b> <span className="muted">· {r.hostName}, {r.city} · {day(r.startDate)}</span> <span className={`status-pill ${r.status === 'received' ? 'confirmed' : 'received'}`}>{r.status === 'received' ? 'Received' : 'Email not confirmed'}</span></>} />
+      {repeats && (
+        <Block title="Repeat requests" items={repeats} href="/dashboard/repeat-requests" tab="Repeat requests" empty="No repeat requests."
+          line={r => <><b>{r.workshopTitle}</b> <span className="muted">· {r.name} asked {r.kind === 'again' ? 'to run it again' : 'for the next date'} · {day(r.createdAt)}</span> <span className={`status-pill ${r.closedAt ? 'closed' : r.mailState === 'sent' ? 'confirmed' : r.mailState === 'sent_to_team' ? 'received' : 'removed'}`}>{r.closedAt ? 'Closed' : r.mailState === 'sent' ? 'Sent to host' : r.mailState === 'sent_to_team' ? 'Sent to team only' : 'Email not sent'}</span></>} />
+      )}
     </div>
   );
 }
