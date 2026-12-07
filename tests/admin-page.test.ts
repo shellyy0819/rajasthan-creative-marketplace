@@ -11,16 +11,17 @@ beforeEach(() => { authMock.mockReset(); nav.redirect.mockClear(); nav.notFound.
 afterEach(() => { for (const [k, v] of Object.entries(env)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
 
 describe('dashboard page gates', () => {
-  it('single host: a signed-out visitor is sent to a relative sign-in that returns to /dashboard/posts', async () => {
+  it('single host: a signed-out visitor is sent to the home page', async () => {
     delete process.env.DASHBOARD_URL;
     authMock.mockResolvedValue(null);
-    await expect(requireStaffPage()).rejects.toThrow('REDIRECT:/signin?callbackUrl=%2Fdashboard%2Fposts');
-    await expect(requireAdminPage()).rejects.toThrow('REDIRECT:/signin?callbackUrl=%2Fdashboard%2Fposts');
+    await expect(requireStaffPage()).rejects.toThrow(/^REDIRECT:\/$/);
+    await expect(requireAdminPage()).rejects.toThrow(/^REDIRECT:\/$/);
   });
-  it('two hosts: sign-in starts on the public host and returns to the dashboard host', async () => {
+  it('two hosts: a signed-out visitor is sent to the public host home page', async () => {
     process.env.DASHBOARD_URL = 'https://dashboard.example.com'; process.env.NEXT_PUBLIC_SITE_URL = 'https://www.example.com';
     authMock.mockResolvedValue(null);
-    await expect(requireStaffPage()).rejects.toThrow('REDIRECT:https://www.example.com/signin?callbackUrl=' + encodeURIComponent('https://dashboard.example.com/dashboard/posts'));
+    await expect(requireStaffPage()).rejects.toThrow('REDIRECT:https://www.example.com');
+    await expect(requireAdminPage()).rejects.toThrow('REDIRECT:https://www.example.com');
   });
   it('requireStaffPage sends roleless user to /sell; customers are sent to /sell, sellers pass the staff gate but get a 404 on the admin gate, admins pass both', async () => {
     authMock.mockResolvedValue({ user: { email: 'c@x.co', role: 'customer' } });

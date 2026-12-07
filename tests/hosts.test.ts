@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hostConfig, normalizeHost, routeFor, signInUrl, dashboardPostsUrl, type HostConfig } from '@/lib/hosts';
+import { hostConfig, homeUrl, normalizeHost, routeFor, signInUrl, dashboardPostsUrl, type HostConfig } from '@/lib/hosts';
 
 const split: HostConfig = { dashboardHost: 'dashboard.example.com', dashboardOrigin: 'https://dashboard.example.com', publicOrigin: 'https://www.example.com' };
 const single: HostConfig = {};
@@ -89,6 +89,13 @@ describe('routeFor: single-host mode (local development)', () => {
     expect(routeFor('localhost:3001', '/shop', single)).toEqual({ action: 'next' });
     expect(routeFor('localhost:3001', '/admin/posts', single, '?z=1')).toEqual({ action: 'redirect', to: '/dashboard/posts?z=1', status: 308 });
     expect(routeFor('localhost:3001', '/admin', single)).toEqual({ action: 'redirect', to: '/dashboard', status: 308 });
+  });
+});
+
+describe('homeUrl', () => {
+  it('single host: "/"; two hosts: the public origin', () => {
+    expect(homeUrl(single)).toBe('/');
+    expect(homeUrl(split)).toBe('https://www.example.com');
   });
 });
 
