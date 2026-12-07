@@ -47,7 +47,7 @@ export type Booking = {
 };
 export type ContactMethod = 'whatsapp' | 'instagram' | 'website' | 'phone';
 export type SellerProfile = {
-  userId: string; displayName: string; publicPhone?: string; publicEmail?: string; instagram?: string; youtube?: string; bio?: string; city?: string; cityId?: number;
+  userId: string; displayName: string; publicPhone?: string; publicEmail?: string; /** Seen by the seller and Craftofy only; never put it in a public type. */ privateEmail?: string; instagram?: string; youtube?: string; bio?: string; city?: string; cityId?: number;
   website?: string; category?: string; logoUrl?: string; whatsapp?: string; contactMethods?: ContactMethod[]; onboardedAt?: string;
 };
 export type AdminUser = {

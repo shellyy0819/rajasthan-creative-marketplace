@@ -4852,6 +4852,14 @@ body.modal-open {
 .profile-view .wide { grid-column: 1 / -1; }
 .profile-view dt { font-size: 11px; color: var(--muted); }
 .profile-view dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+/* Profile: one email row can carry its own change panel below it. */
+.profile-note { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.profile-email dd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.profile-email-value { min-width: 0; overflow-wrap: anywhere; }
+.email-change { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--card-2); }
+.email-change label { display: block; }
+.email-change .onboard-hint { margin: 8px 0; }
+.email-change .admin-row-actions { margin-top: 10px; }
 .profile-actions { align-items: center; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
 .profile-actions .onboard-hint { margin: 0 auto 0 0; }
 
