@@ -16,6 +16,7 @@
 .ct-band { position: relative; background: linear-gradient(to bottom, transparent 64px, var(--haveli) 64px); color: var(--haveli-ink); }
 .ct-deco { position: relative; height: 100px; }
 .ct-garland { display: block; position: absolute; top: 0; left: 0; }
+.ct-cloth { fill: var(--haveli); } /* the green fills the garland below the rope, so only the page colour above the rope stays white */
 .ct-rope { fill: none; stroke: var(--rope-ink); stroke-width: 2; }
 .ct-bead-a { fill: var(--marigold); }
 .ct-bead-b { fill: var(--orange); }

@@ -6,6 +6,7 @@ function Garland() {
     <svg className="ct-garland" width="100%" height="64">
       <defs>
         <pattern id="ct-toran" width="160" height="64" patternUnits="userSpaceOnUse">
+          <path className="ct-cloth" d="M0 4 Q80 54 160 4 V64 H0 Z" />
           <path className="ct-rope" d="M0 4 Q80 54 160 4" />
           {[[10, 11, 7], [28, 24, 7.5], [48, 33, 8], [68, 38, 8], [80, 39, 8.5], [92, 38, 8], [112, 33, 8], [132, 24, 7.5], [150, 11, 7]].map(([cx, cy, r], i) => (
             <circle key={cx} className={i % 2 ? 'ct-bead-b' : 'ct-bead-a'} cx={cx} cy={cy} r={r} />
