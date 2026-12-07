@@ -126,3 +126,26 @@ describe('PreBookButton: confirm your email', () => {
     expect(await screen.findByText('We’ve asked the host when the next one is.')).toBeTruthy();
   });
 });
+
+describe('PreBookButton: wording and errors', () => {
+  it('shows the retry message when the code email could not be sent (503), not the "mail us" fallback', async () => {
+    fetchMock.mockReturnValueOnce(reply(503, { error: 'We could not send the code right now. Please try again in a few minutes.' }));
+    open(); fill();
+    fireEvent.submit(dlg().querySelector('form')!);
+    expect((await screen.findByRole('alert')).textContent).toBe('We could not send the code right now. Please try again in a few minutes.');
+  });
+  it('uses the configured contact address in the fallback message', async () => {
+    fetchMock.mockReturnValueOnce(reply(500, {}));
+    render(<PreBookButton workshopId="w7" contactEmail="team@craftofy.test" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pre-book the next one' })); fill();
+    fireEvent.submit(dlg().querySelector('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain('team@craftofy.test');
+  });
+  it('says "class" for an online class', async () => {
+    fetchMock.mockReturnValueOnce(reply(201, { ok: true, id: 'r1', needsCode: false }));
+    render(<PreBookButton workshopId="w4" noun="class" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pre-book the next one' })); fill();
+    fireEvent.submit(dlg().querySelector('form')!);
+    expect(await screen.findByText('We’ve asked the host to run this class again.')).toBeTruthy();
+  });
+});

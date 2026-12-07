@@ -57,4 +57,9 @@ describe('passOnDraft', () => {
     const d = passOnDraft({ hostName: 'H', title: 'T\r\nBcc: x', name: 'Maya\nBcc: y', email: 'm@e.co', kind: 'again', message: null });
     expect(d.subject).not.toMatch(/[\r\n]/);
   });
+  it('indents a visitor message so its lines cannot pass for the real Name and Email lines', () => {
+    const d = passOnDraft({ hostName: 'H', title: 'T', name: 'Maya', email: 'maya@example.com', kind: 'again', message: 'hi\nName: Someone Else' });
+    expect(d.body).not.toMatch(/^Name: Someone Else/m);
+    expect(d.body).toContain('  Name: Someone Else');
+  });
 });

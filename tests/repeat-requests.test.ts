@@ -10,7 +10,7 @@ import { createWorkshop } from '@/lib/admin';
 import { setMailSenderForTests, type Mail } from '@/lib/mailer';
 import {
   createRepeatRequest, listRepeatRequestsAdmin, listRepeatRequestsFor, purgeOldRepeatRequests, repeatRequestMail, resendRepeatRequestCode,
-  setRepeatRequestClosed, verifyRepeatRequestCode,
+  setRepeatRequestClosed, verifyRepeatRequestCode, listWorkshopHostNames,
 } from '@/lib/repeat-requests';
 import { listWorkshopBookings } from '@/lib/workshop-bookings';
 import { cityRef } from './helpers/cities';
@@ -190,7 +190,7 @@ describe('limits and repeats', () => {
   it('stops a flood on one workshop and a flood from one address', async () => {
     const w = await ended();
     const now = new Date();
-    const seed = (email: string, workshopId: string, verified: boolean) => getDb().insert(T).values({ workshopId, workshopTitle: 'x', kind: 'again', name: 'n', email, verifiedAt: verified ? now : null, createdAt: now });
+    const seed = (email: string, workshopId: string, verified: boolean) => getDb().insert(T).values({ workshopId, workshopTitle: 'x', kind: 'again', name: 'n', email, verifiedAt: verified ? now : null, codeSends: 1, createdAt: now }); // each seeded row has had its one code email
     for (let i = 0; i < 20; i++) await seed(`p${i}@example.com`, w.id, true);
     await expect(ask(w.id, { email: 'new@example.com' })).rejects.toMatchObject({ status: 429 });
     const w2 = await ended({ title: 'Other' });
@@ -288,5 +288,70 @@ describe('abuse', () => {
     await ask(w.id, { email: 'raj+2@example.com', kind: 'next' });
     await expect(ask(w.id, { email: 'raj+3@example.com.', kind: 'next' })).rejects.toMatchObject({ status: 429 });
     await expect(ask(w.id, { email: '"raj+x"@example.com' })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('refuses addresses that mail libraries read as another address (<a@b.c>1, (1)a@b.c, a@b.c(2), 1,a@b.c)', async () => {
+    const w = await ended();
+    for (const email of ['<victim@example.com>1', '(1)victim@example.com', 'victim@example.com(2)', '1,victim@example.com', 'a@b.co;c@d.co', 'x@[1.2.3.4]'])
+      await expect(ask(w.id, { email }), email).rejects.toMatchObject({ status: 400 });
+    expect(await rows()).toHaveLength(0);
+    expect(mails).toHaveLength(0);
+  });
+
+  it('caps code emails to one address at three a day, resends included, not just requests', async () => {
+    const a = await ended(), b = await ended(), c = await ended(), d = await ended();
+    const first = await ask(a.id), second = await ask(b.id), third = await ask(c.id);
+    await getDb().update(T).set({ codeSentAt: new Date(Date.now() - 10 * 60_000) }); // past the one-minute wait
+    for (const r of [first, second, third]) await expect(resendRepeatRequestCode(r.id)).rejects.toMatchObject({ status: 429 });
+    await expect(ask(d.id)).rejects.toMatchObject({ status: 429 });
+    expect(mails.filter(m => m.subject === CODE_SUBJECT)).toHaveLength(3);
+  });
+
+  it('a changed resubmit of a waiting request counts as a code email too', async () => {
+    const w = await ended(), x = await ended(), y = await ended();
+    await ask(x.id); await ask(y.id);
+    await ask(w.id);
+    await expect(ask(w.id, { message: 'changed' })).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('a code email that fails does not use up one of the sends', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    await getDb().update(T).set({ codeSentAt: new Date(Date.now() - 10 * 60_000) });
+    setMailSenderForTests(async () => { throw new Error('smtp down'); });
+    await expect(resendRepeatRequestCode(id)).rejects.toMatchObject({ status: 503 });
+    expect((await rows())[0].codeSends).toBe(1);
+  });
+
+  it('two confirms at once both succeed and the host is told once', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    const code = lastCode();
+    const results = await Promise.all([verifyRepeatRequestCode(id, code), verifyRepeatRequestCode(id, code)]);
+    expect(results.filter(r => r.justConfirmed)).toHaveLength(1);
+    expect(hostMails()).toHaveLength(1);
+  });
+});
+
+describe('the host email, more', () => {
+  it('links to the dashboard host when the site has a separate one', () => {
+    vi.stubEnv('DASHBOARD_URL', 'https://dash.craftofy.test');
+    try {
+      expect(repeatRequestMail({ name: 'Maya', email: 'm@e.co', kind: 'again', message: null }, { id: 'w7', title: 'Lac' }).text).toContain('https://dash.craftofy.test/dashboard/workshops/w7/bookings');
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it('indents a visitor message so its lines cannot pass for the real Name and Email lines', () => {
+    const t = repeatRequestMail({ name: 'Maya', email: 'maya@example.com', kind: 'again', message: 'hi\nName: Someone Else\nEmail: other@x.com' }, { id: 'w7', title: 'Lac' }, 'https://craftofy.test').text;
+    expect(t).not.toMatch(/^Name: Someone Else/m);
+    expect(t).not.toMatch(/^Email: other@x\.com/m);
+    expect(t).toContain('  Name: Someone Else');
+  });
+});
+
+describe('host names for the admin tab', () => {
+  it('gives the host of each listed workshop, and nothing for none', async () => {
+    const w = await ended();
+    expect(await listWorkshopHostNames([w.id, 'w999999'])).toEqual({ [w.id]: 'Marwar Lac' });
+    expect(await listWorkshopHostNames([])).toEqual({});
   });
 });

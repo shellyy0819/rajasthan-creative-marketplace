@@ -20,7 +20,7 @@ const pill = (r: AdminRepeatRequest) => (r.closedAt ? { label: 'Closed', cls: 'c
  * Confirmed "Pre-book the next one" requests, for admins. This is the only place the visitor's phone number is shown.
  * A request whose host did not get the email can be passed on by hand (a draft to write and send from the admin's own mail app).
  */
-export function RepeatRequestsAdmin({ rows, hostEmails }: { rows: AdminRepeatRequest[]; hostEmails: Record<string, string | null> }) {
+export function RepeatRequestsAdmin({ rows, hostEmails, hosts = {} }: { rows: AdminRepeatRequest[]; hostEmails: Record<string, string | null>; hosts?: Record<string, string> }) {
   const router = useRouter();
   const [only, setOnly] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -49,12 +49,12 @@ export function RepeatRequestsAdmin({ rows, hostEmails }: { rows: AdminRepeatReq
       <h2 className="repeat-h">By workshop</h2>
       <div className="admin-table-wrap">
         <table className="admin-table" aria-label="By workshop">
-          <thead><tr><th>Workshop</th><th>Run it again</th><th>When is the next one?</th><th>Latest</th><th /></tr></thead>
+          <thead><tr><th>Workshop</th><th>Host</th><th>Run it again</th><th>When is the next one?</th><th>Latest</th><th /></tr></thead>
           <tbody>
-            {summary.length === 0 && <tr><td colSpan={5} className="empty">Every request is closed.</td></tr>}
+            {summary.length === 0 && <tr><td colSpan={6} className="empty">Every request is closed.</td></tr>}
             {summary.map(s => (
               <tr key={s.workshopId}>
-                <td><b>{s.workshopTitle}</b></td><td>{s.again}</td><td>{s.next}</td><td>{at(s.latest)}</td>
+                <td><b>{s.workshopTitle}</b></td><td>{hosts[s.workshopId] ?? '—'}</td><td>{s.again}</td><td>{s.next}</td><td>{at(s.latest)}</td>
                 <td><button type="button" className="button" onClick={() => setOnly(s.workshopId)}>View requests</button></td>
               </tr>
             ))}
@@ -62,6 +62,7 @@ export function RepeatRequestsAdmin({ rows, hostEmails }: { rows: AdminRepeatReq
         </table>
       </div>
 
+      <p className="form-note">Green: the host got the email. Amber (team only) or red (not sent): the host did not get the email, so pass it on by hand, then mark the request closed.</p>
       <h2 className="repeat-h">All requests {only && <button type="button" className="button" onClick={() => setOnly(null)}>Show all workshops</button>}</h2>
       <div className="admin-table-wrap">
         <table className="admin-table" aria-label="All requests">

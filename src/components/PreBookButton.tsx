@@ -9,9 +9,9 @@ import { submitErrorMessage } from '@/lib/workshop-requests-shared';
 import './PreBookButton.css';
 
 type Step = 'form' | 'code' | 'sent';
-const CHOICES: Record<RepeatKind, { title: string; hint: string; sent: string }> = {
-  again: { title: 'Run it again', hint: 'Ask the host to hold another one.', sent: 'We’ve asked the host to run this workshop again.' },
-  next: { title: 'When is the next one?', hint: 'Ask the host if a new date is planned.', sent: 'We’ve asked the host when the next one is.' },
+const CHOICES: Record<RepeatKind, { title: string; hint: string; sent: (noun: string) => string }> = {
+  again: { title: 'Run it again', hint: 'Ask the host to hold another one.', sent: (noun: string) => `We’ve asked the host to run this ${noun} again.` },
+  next: { title: 'When is the next one?', hint: 'Ask the host if a new date is planned.', sent: () => 'We’ve asked the host when the next one is.' },
 };
 const RESEND_SECONDS = 60;
 
@@ -19,7 +19,9 @@ async function post(url: string, body: unknown, contactEmail: string): Promise<{
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = await r.json().catch(() => null);
-    return { ok: r.ok, data, error: r.ok ? '' : submitErrorMessage(r.status, data?.error, contactEmail) };
+    // A 503 here is "the code email could not be sent": its own message says to try again, which beats "mail us".
+    const error = r.ok ? '' : r.status === 503 && typeof data?.error === 'string' && data.error ? data.error : submitErrorMessage(r.status, data?.error, contactEmail);
+    return { ok: r.ok, data, error };
   } catch { return { ok: false, data: null, error: submitErrorMessage(0, null, contactEmail) }; }
 }
 
@@ -27,7 +29,7 @@ async function post(url: string, body: unknown, contactEmail: string): Promise<{
  * "Pre-book the next one" for an ended workshop: asks the host to run it again or to say when the next one is. No sign-in.
  * It is a request, not a reservation. The visitor confirms their email with a 6-digit code before the host hears of it.
  */
-export function PreBookButton({ workshopId, contactEmail = DEFAULT_CONTACT_EMAIL }: { workshopId: string; contactEmail?: string }) {
+export function PreBookButton({ workshopId, noun = 'workshop', contactEmail = DEFAULT_CONTACT_EMAIL }: { workshopId: string; noun?: 'workshop' | 'class'; contactEmail?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>('form');
   const [kind, setKind] = useState<RepeatKind>('again');
@@ -142,7 +144,7 @@ export function PreBookButton({ workshopId, contactEmail = DEFAULT_CONTACT_EMAIL
 
         {step === 'sent' && (
           <div className="prebook-done">
-            <p className="prebook-lead">{CHOICES[kind].sent}</p>
+            <p className="prebook-lead">{CHOICES[kind].sent(noun)}</p>
             <p className="prebook-lead">The host can reply to {v.email.trim()}.</p>
             <div className="prebook-done-actions">
               <Link className="button primary" href="/workshops" onClick={close}>See upcoming workshops</Link>

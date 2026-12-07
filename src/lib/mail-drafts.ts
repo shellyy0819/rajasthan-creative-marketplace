@@ -3,7 +3,9 @@ import { KIND_ASKED, type RepeatKind } from './repeat-requests-shared';
 /** Client-safe. Mail apps refuse very long mailto links, so a body is cut here (about a page of text). */
 export const MAILTO_BODY_MAX = 1500;
 
-const oneLine = (v: string) => v.replace(/[\r\n]+/g, ' ').trim();
+const oneLine = (v: string) => v.replace(/[\r\n\u2028\u2029\u0085]+/g, ' ').trim();
+/** A visitor's message goes in indented, so none of its lines can pass for the Name or Email line of the draft. */
+const indented = (v: string) => v.replace(/\r\n?|[\u2028\u2029\u0085]/g, '\n').replace(/\n/g, '\n  ');
 const crlf = (v: string) => v.replace(/\r\n|\r|\n/g, '\r\n');
 
 /** `mailto:` link for a hand-written email. Craftofy sends nothing: the person's own mail app does. */
@@ -36,7 +38,7 @@ export function passOnDraft(p: { hostName: string; title: string; name: string; 
       `Hi ${oneLine(p.hostName)},\n\n`,
       `${name} asked about “${title}”, which has ended.\n\n`,
       `Asked: ${KIND_ASKED[p.kind]}\n`,
-      p.message ? `Message: ${p.message.replace(/\r\n?/g, '\n')}\n` : '',
+      p.message ? `Message: ${indented(p.message)}\n` : '',
       `Name: ${name}\nEmail: ${oneLine(p.email)}\n\n`,
       `Please reply to ${name.split(' ')[0]} directly. Craftofy takes no payment and stays out of the conversation.\n\n`,
       'Thanks,\n[Your name]',

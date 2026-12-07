@@ -1,7 +1,8 @@
-import { and, count, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { workshopRepeatRequests as T, workshops } from '../db/schema';
 import { hostEmailFor } from './booking-notify';
+import { hostConfig } from './hosts';
 import { CODE_TTL_MS, MAX_CODE_SENDS, MAX_CODE_TRIES, RESEND_AFTER_MS, UNVERIFIED_KEEP_MS, codeMatches, hashCode, isUuid, newCode } from './email-code';
 import { ApiError } from './errors';
 import { istParts } from './ist';
@@ -18,7 +19,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const KEEP_MS = 365 * DAY_MS; // twelve months
 const MAX_PER_WORKSHOP_PER_DAY = 20; // verified requests: a host's inbox cannot be flooded
 const MAX_PER_PERSON_PER_WORKSHOP_PER_DAY = 2; // one per choice
-const MAX_PER_ADDRESS_PER_DAY = 3; // any requests (each can send a code to that address): the form cannot be used to mail-bomb a stranger
+const MAX_CODE_EMAILS_PER_ADDRESS_PER_DAY = 3; // code emails to one mailbox, resends included: the form cannot be used to mail-bomb a stranger
 const NO_CODE = 'We could not send the code right now. Please try again in a few minutes.';
 
 /** One mailbox, however it is typed: no +tag, and no dots at Gmail (which ignores them). Used to count codes sent to a person, so variants of an address cannot dodge the limit. */
@@ -30,8 +31,10 @@ export function canonicalAddress(email: string): string {
   return `${gmail ? bare.replace(/\./g, '') : bare}@${gmail ? 'gmail.com' : domain}`;
 }
 
-const oneLine = (v: string) => v.replace(/[\r\n]+/g, ' ').trim();
-const tidy = (v: string) => v.replace(/\r\n?/g, '\n');
+const oneLine = (v: string) => v.replace(/[\r\n\u2028\u2029\u0085]+/g, ' ').trim();
+const tidy = (v: string) => v.replace(/\r\n?|[\u2028\u2029\u0085]/g, '\n');
+/** A visitor's message goes in the mail indented, so none of its lines can pass for the Name or Email line of the mail itself. */
+const indented = (v: string) => tidy(v).replace(/\n/g, '\n  ');
 const since = (ms: number) => new Date(Date.now() - ms);
 
 // What a host may be shown: every column except the phone number, which is for admins only and is never even selected for a host.
@@ -46,14 +49,14 @@ const toRequest = (r: HostRow): RepeatRequest => ({
 });
 
 /** The email the host (or, when no host address is known, the team) gets once the visitor's address is confirmed. Takes no phone number: it cannot leak one. */
-export function repeatRequestMail(r: { name: string; email: string; kind: RepeatKind; message: string | null }, w: { id: string; title: string }, origin: string = siteUrl()): { subject: string; text: string } {
+export function repeatRequestMail(r: { name: string; email: string; kind: RepeatKind; message: string | null }, w: { id: string; title: string }, origin: string = hostConfig().dashboardOrigin ?? siteUrl()): { subject: string; text: string } {
   const title = oneLine(w.title), name = oneLine(r.name);
   return {
     subject: r.kind === 'again' ? `Someone asked you to run “${title}” again` : `Someone asked you when the next “${title}” is`,
     text: [
       `${name} would like to join “${title}”, which has ended.\n\n`,
       `Asked: ${KIND_ASKED[r.kind]}\n`,
-      r.message ? `Message: ${tidy(r.message)}\n` : '',
+      r.message ? `Message: ${indented(r.message)}\n` : '',
       `Name: ${name}\nEmail: ${oneLine(r.email)}\n`,
       `\n${name}'s email address was confirmed with a one-time code.\n`,
       `\nReply to this email to answer ${name.split(' ')[0]} directly. Craftofy takes no payment and stays out of the conversation.\n`,
@@ -62,17 +65,27 @@ export function repeatRequestMail(r: { name: string; email: string; kind: Repeat
   };
 }
 
+/** How many code emails went to this mailbox in the last day (all requests, +tags and Gmail dots counted as one mailbox). */
+async function codeEmailsSentTo(email: string): Promise<number> {
+  const domain = canonicalAddress(email).split('@')[1];
+  const domains = domain === 'gmail.com' ? ['gmail.com', 'googlemail.com'] : [domain];
+  const like = (d: string) => `%@${d.replace(/[\\%_]/g, '\\$&')}%`; // a prefix match, so a trailing dot is found too; the exact check is the canonical comparison below
+  const rows = await getDb().select({ email: T.email, sends: T.codeSends }).from(T).where(and(or(...domains.map(d => sql`lower(${T.email}) like ${like(d)}`)), gte(T.createdAt, since(DAY_MS))));
+  return rows.filter(r => canonicalAddress(r.email) === canonicalAddress(email)).reduce((n, r) => n + r.sends, 0);
+}
+
 /** Makes a fresh code for the request, stores only its hash and emails it to the address the visitor typed. */
 async function issueCode(id: string, email: string): Promise<void> {
   if (!(await mailConfigured())) throw new ApiError(503, NO_CODE);
   const code = newCode(), now = new Date();
-  await getDb().update(T).set({ codeHash: hashCode(id, code), codeExpiresAt: new Date(now.getTime() + CODE_TTL_MS), codeAttempts: 0, codeSentAt: now, codeSends: sql`${T.codeSends} + 1` }).where(eq(T.id, id));
+  await getDb().update(T).set({ codeHash: hashCode(id, code), codeExpiresAt: new Date(now.getTime() + CODE_TTL_MS), codeAttempts: 0, codeSentAt: now }).where(eq(T.id, id));
   try {
     await sendMail({
       to: email, from: await otpSender(), replyTo: contactEmail(),
       subject: 'Your Craftofy verification code',
       text: `Your Craftofy verification code is ${code}.\n\nIt expires in 10 minutes. If you did not ask to pre-book on Craftofy, you can ignore this email.\n`,
     });
+    await getDb().update(T).set({ codeSends: sql`${T.codeSends} + 1` }).where(eq(T.id, id)); // a failed send does not use one up
   } catch (e) {
     console.error('could not send the verification email:', (e as Error)?.message ?? 'error');
     throw new ApiError(503, NO_CODE);
@@ -85,7 +98,8 @@ export async function createRepeatRequest(input: unknown): Promise<{ id: string;
   const kind = oneOf(b.kind, 'kind', REPEAT_KINDS);
   const name = oneLine(text(b.name, 'name', MAX_NAME));
   const email = text(b.email, 'email', MAX_EMAIL).toLowerCase();
-  if (!EMAIL_RE.test(email) || email.includes('"')) throw bad('email must be a valid email address.'); // quoted addresses are legal but unusual, and they hide a +tag from the mailbox count
+  // Plain addresses only: mail libraries read `<a@b.c>1`, `(1)a@b.c`, `a@b.c(2)`, `1,a@b.c` or a quoted address as a@b.c, which would dodge the per-mailbox limit.
+  if (!EMAIL_RE.test(email) || /[<>(),;:[\]\\"]/.test(email)) throw bad('email must be a valid email address.');
   const message = optionalText(b.message, 'message', MAX_MESSAGE);
   const phone = optionalPhone(b.phone, 'phone') ?? null;
   // A visitor's address is not confirmed yet, so their own words cannot carry links (a stranger's link in a Craftofy mail is a phishing vehicle).
@@ -113,14 +127,13 @@ export async function createRepeatRequest(input: unknown): Promise<{ id: string;
     // Changed details get a new code, so a code that went to the address earlier cannot confirm what someone else typed since.
     const changed = name !== waiting.name || phone !== waiting.phone || (message ?? null) !== waiting.message;
     if (changed) await db.update(T).set({ name, phone, message: message ?? null }).where(eq(T.id, waiting.id));
-    if (changed || !waiting.codeSentAt || Date.now() - waiting.codeSentAt.getTime() >= RESEND_AFTER_MS) await issueCode(waiting.id, email);
+    if (changed || !waiting.codeSentAt || Date.now() - waiting.codeSentAt.getTime() >= RESEND_AFTER_MS) {
+      if (await codeEmailsSentTo(email) >= MAX_CODE_EMAILS_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many codes sent to this address. Please try again tomorrow.');
+      await issueCode(waiting.id, email);
+    }
     return { id: waiting.id, needsCode: true };
   }
-  const domain = canonicalAddress(email).split('@')[1];
-  const domains = domain === 'gmail.com' ? ['gmail.com', 'googlemail.com'] : [domain];
-  const like = (d: string) => `%@${d.replace(/[\\%_]/g, '\\$&')}%`; // a prefix match, so a trailing dot is found too; the exact check is the canonical comparison below
-  const sameMailbox = (await db.select({ email: T.email }).from(T).where(and(or(...domains.map(d => sql`lower(${T.email}) like ${like(d)}`)), gte(T.createdAt, day)))).filter(r => canonicalAddress(r.email) === canonicalAddress(email));
-  if (sameMailbox.length >= MAX_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many requests.');
+  if (await codeEmailsSentTo(email) >= MAX_CODE_EMAILS_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many requests.');
 
   await purgeOldRepeatRequests();
   const [row] = await db.insert(T).values({ workshopId: w.id, workshopTitle: w.title, kind, name, email, phone, message: message ?? null }).returning({ id: T.id });
@@ -141,6 +154,7 @@ export async function resendRepeatRequestCode(id: unknown): Promise<void> {
   if (row.verifiedAt) throw new ApiError(409, 'This email is already verified.');
   if (row.codeSends >= MAX_CODE_SENDS) throw new ApiError(429, 'Too many codes sent. Please submit the form again.');
   if (row.codeSentAt && Date.now() - row.codeSentAt.getTime() < RESEND_AFTER_MS) throw new ApiError(429, 'Please wait a minute before asking for another code.');
+  if (await codeEmailsSentTo(row.email) >= MAX_CODE_EMAILS_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many codes sent to this address. Please try again tomorrow.');
   await issueCode(row.id, row.email);
 }
 
@@ -173,7 +187,11 @@ export async function verifyRepeatRequestCode(id: unknown, code: unknown): Promi
   // The try is counted before the code is compared, in one statement, so parallel guesses cannot all slip under the limit.
   const [tried] = await db.update(T).set({ codeAttempts: sql`${T.codeAttempts} + 1` })
     .where(and(eq(T.id, row.id), isNull(T.verifiedAt), lt(T.codeAttempts, MAX_CODE_TRIES))).returning({ hash: T.codeHash });
-  if (!tried) throw new ApiError(429, 'Too many wrong codes. Ask for a new code.');
+  if (!tried) {
+    const [now] = await db.select({ verifiedAt: T.verifiedAt, mailState: T.mailState }).from(T).where(eq(T.id, row.id));
+    if (now?.verifiedAt) return { justConfirmed: false, mailState: now.mailState as MailState }; // another call confirmed it a moment ago
+    throw new ApiError(429, 'Too many wrong codes. Ask for a new code.');
+  }
   if (!tried.hash || !codeMatches(row.id, given, tried.hash)) throw new ApiError(400, 'That code is not right. Check the email and try again.');
   const [done] = await db.update(T).set({ verifiedAt: new Date(), codeHash: null, codeExpiresAt: null }).where(and(eq(T.id, row.id), isNull(T.verifiedAt))).returning();
   if (!done) return { justConfirmed: false, mailState: row.mailState as MailState }; // another call confirmed it first, and it sends the mail
@@ -204,4 +222,11 @@ export async function setRepeatRequestClosed(id: unknown, closed: boolean): Prom
 /** Drops requests that never confirmed their email within a day, and any request older than twelve months. */
 export async function purgeOldRepeatRequests(): Promise<void> {
   await getDb().delete(T).where(or(and(isNull(T.verifiedAt), lt(T.createdAt, since(UNVERIFIED_KEEP_MS))), lt(T.createdAt, since(KEEP_MS))));
+}
+
+/** The host name of each listed workshop, for the admin tab. */
+export async function listWorkshopHostNames(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const rows = await getDb().select({ id: workshops.id, host: workshops.hostName }).from(workshops).where(inArray(workshops.id, ids));
+  return Object.fromEntries(rows.map(r => [r.id, r.host]));
 }

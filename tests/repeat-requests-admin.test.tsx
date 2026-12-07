@@ -58,6 +58,13 @@ describe('RepeatRequestsAdmin', () => {
     expect(screen.getAllByRole('button', { name: 'Mark closed' })).toHaveLength(3);
     expect(screen.getAllByRole('button', { name: 'Reopen' })).toHaveLength(1);
   });
+  it('shows each workshop host in the by-workshop table and explains the pills', () => {
+    render(<RepeatRequestsAdmin rows={rows} hostEmails={{}} hosts={{ w1: 'Marwar Lac', w2: 'Rang Studio' }} />);
+    const by = screen.getByRole('table', { name: /by workshop/i });
+    expect(within(by).getByRole('columnheader', { name: 'Host' })).toBeTruthy();
+    expect(within(by).getByText('Marwar Lac')).toBeTruthy();
+    expect(screen.getByText(/did not get the email/i)).toBeTruthy();
+  });
   it('summarises by workshop and filters the list on View requests', () => {
     draw();
     const by = screen.getByRole('table', { name: /by workshop/i });

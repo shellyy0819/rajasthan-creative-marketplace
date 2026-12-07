@@ -5158,7 +5158,7 @@ button.fair-opt:hover { background: var(--cream); }
 .requests-list li { padding-left: 4px; line-height: 1.5; }
 .requests-list .muted { margin-left: 2px; }
 .requests-alert a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-left: 6px; }
-.repeat-h { margin: 0 0 10px; font: 600 20px var(--font-display); }
+.repeat-h { margin: 0 0 10px; font: 600 18px var(--font-display); }
 .repeat-admin, .repeat-host { display: grid; gap: 14px; }
 .repeat-h .button { margin-left: 10px; }
 

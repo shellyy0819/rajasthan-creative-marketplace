@@ -36,4 +36,8 @@ describe('the dialog', () => {
     expect(css.split('@media')[0]).not.toMatch(/margin: auto 0 0/);
     expect(css).toMatch(/@media \(max-width: 760px\) \{[^@]*dialog\.prebook \{ margin: auto 0 0; width: 100%; max-width: none; border-radius: 12px 12px 0 0/);
   });
+  it('the confirm heading and the title beat the page own h2 rules, and the title and choice card use the scale from the spec', () => {
+    expect(css).toMatch(/dialog\.prebook \.dialog-head h2, dialog\.prebook \.prebook-h2 \{ margin: 0; font: 500 22px var\(--font-display\)/);
+    expect(css).toMatch(/\.prebook-choice b \{ font-size: 13px;/);
+  });
 });
