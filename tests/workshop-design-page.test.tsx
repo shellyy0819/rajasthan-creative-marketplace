@@ -62,6 +62,7 @@ describe('the public workshop page follows the design setting', () => {
     expect(taped).not.toContain('class="ct"');
     expect(taped).not.toContain('design-preview-stop');
     expect(taped).toContain('aria-label="Breadcrumb"');
+    expect(taped.indexOf('ct-crumbs')).toBeGreaterThan(taped.indexOf('class="ct-band'));
     design.fn.mockResolvedValue({ design: 'current', previewing: false });
     const current = await page();
     expect(current).toContain('cd-hero');

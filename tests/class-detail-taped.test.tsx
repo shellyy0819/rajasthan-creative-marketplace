@@ -21,6 +21,17 @@ const text = (h: string) => h.replace(/<[^>]+>/g, '');
 const count = (h: string, s: string | RegExp) => (h.match(typeof s === 'string' ? new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : s) ?? []).length;
 const imgs = ['https://img.test/a.jpg', 'https://img.test/b.jpg', 'https://img.test/c.jpg'];
 
+describe('breadcrumbs inside the band', () => {
+  it('are drawn on the green, after the garland and before the title, and only when the page passes them', () => {
+    for (const ended of [false, true]) {
+      const h = renderToStaticMarkup(<ClassDetailTaped w={base as Workshop} ended={ended} now={now} crumbs={<nav className="crumbs" aria-label="Breadcrumb" />} />);
+      expect(h.indexOf('ct-deco')).toBeLessThan(h.indexOf('ct-crumbs'));
+      expect(h.indexOf('ct-crumbs')).toBeLessThan(h.indexOf('<h1'));
+    }
+    expect(html()).not.toContain('ct-crumbs');
+  });
+});
+
 describe('the taped online class page', () => {
   it('is the taped page with the online modifier, and the in-person root stays exactly "ct"', () => {
     const h = html();

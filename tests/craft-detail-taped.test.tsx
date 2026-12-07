@@ -16,6 +16,18 @@ const base = {
 const now = new Date('2026-11-19T06:00:00Z');
 const html = (over: Partial<Workshop> = {}, ended = false, share?: React.ReactNode) =>
   renderToStaticMarkup(<CraftDetailTaped w={{ ...base, ...over } as Workshop} ended={ended} now={now} share={share} />);
+const withCrumbs = (ended = false) => renderToStaticMarkup(<CraftDetailTaped w={base as Workshop} ended={ended} now={now} crumbs={<nav className="crumbs" aria-label="Breadcrumb" />} />);
+describe('breadcrumbs inside the band', () => {
+  it('are drawn on the green, after the garland and before the title, and only when the page passes them', () => {
+    for (const ended of [false, true]) {
+      const h = withCrumbs(ended);
+      expect(h.indexOf('ct-deco')).toBeLessThan(h.indexOf('ct-crumbs'));
+      expect(h.indexOf('ct-crumbs')).toBeLessThan(h.indexOf('<h1'));
+      expect(h.indexOf('ct-crumbs')).toBeGreaterThan(h.indexOf('class="ct-band'));
+    }
+    expect(html()).not.toContain('ct-crumbs');
+  });
+});
 /** The visible text, without tags (the topic in the eyebrow is wrapped in its squiggle). */
 const text = (h: string) => h.replace(/<[^>]+>/g, '');
 

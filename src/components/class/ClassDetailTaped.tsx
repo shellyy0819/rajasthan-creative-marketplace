@@ -31,7 +31,7 @@ function Button({ c, outline, w, primary }: { c: Channel; outline?: boolean; w: 
  * as ClassDetail: a green band with the title and the photos taped up, a taped contact card, a bento of facts, the upcoming classes,
  * the plans and how to join. A part is left out when its data is missing, and nothing is invented.
  */
-export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share }: { w: Workshop; ended: boolean; now?: Date; /** The seller's profile photo (https), when the class is linked to a seller who has one. */ hostPhoto?: string; /** The Share button, when this viewer may see it (decided by the page). */ share?: React.ReactNode }) {
+export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share, crumbs }: { w: Workshop; ended: boolean; now?: Date; /** The seller's profile photo (https), when the class is linked to a seller who has one. */ hostPhoto?: string; /** The Share button, when this viewer may see it (decided by the page). */ share?: React.ReactNode; /** The breadcrumb trail, drawn on the green under the garland (the page leaves it out while an admin previews). */ crumbs?: React.ReactNode }) {
   const ch = contactChannels(w);
   const next = ended ? null : nextSession(w, now);
   // The main button (and any outline buttons) already carry their channel; the icon row lists only the others, so nothing shows twice.
@@ -66,6 +66,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share 
     <div className="ct ct-online">
       <section className={ended ? 'ct-band ct-band-end' : 'ct-band'} aria-labelledby="ct-h1">
         <Deco />
+        {crumbs && <div className="ct-wrap ct-crumbs">{crumbs}</div>}
         <div className="ct-wrap ct-hero">
           <div className="ct-hero-text">
             <p className="ct-eyebrow">ONLINE CLASS{topic && <> · <Squiggle>{topic}</Squiggle></>}</p>

@@ -26,7 +26,7 @@ const MAX_DOTS = 24;
  * like prints, a taped booking card, a bento of facts and taped notes of what people make. Same props as CraftDetail and built only
  * from what the host entered; a part is left out when its data is missing.
  */
-export function CraftDetailTaped({ w, ended, now = new Date(), share }: { w: Workshop; ended: boolean; now?: Date; /** The Share button, when this viewer may see it (decided by the page). */ share?: React.ReactNode }) {
+export function CraftDetailTaped({ w, ended, now = new Date(), share, crumbs }: { w: Workshop; ended: boolean; now?: Date; /** The breadcrumb trail, drawn on the green under the garland (the page leaves it out while an admin previews). */ crumbs?: React.ReactNode; /** The Share button, when this viewer may see it (decided by the page). */ share?: React.ReactNode }) {
   const ch = contactChannels(w);
   const d = formatDay(w.date);
   const seats = w.seats;
@@ -56,6 +56,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share }: { w: Wor
     <div className="ct">
       <section className={ended ? 'ct-band ct-band-end' : 'ct-band'} aria-labelledby="ct-h1">
         <Deco />
+        {crumbs && <div className="ct-wrap ct-crumbs">{crumbs}</div>}
         <div className="ct-wrap ct-hero">
           <div className="ct-hero-text">
             <p className="ct-eyebrow">{KIND[w.kind] ?? 'WORKSHOP'}{topic && <> · <Squiggle>{topic}</Squiggle></>}{w.city ? ` · ${w.city.toUpperCase()}` : ''}</p>

@@ -14,7 +14,13 @@
 
 /* The green band: garland, tassels, the title and photos, the arch frieze at its foot. The garland (64px) hangs on the page colour and the green starts below it. */
 .ct-band { position: relative; background: linear-gradient(to bottom, transparent 64px, var(--haveli) 64px); color: var(--haveli-ink); }
-.ct-deco { position: relative; height: 100px; }
+.ct-deco { position: relative; height: 64px; }
+/* The breadcrumbs sit on the green under the garland. */
+.ct-crumbs { padding-top: 18px; }
+.ct-crumbs .crumbs { padding: 0; color: var(--haveli-soft); }
+.ct-crumbs .crumbs a { color: var(--haveli-ink); }
+.ct-crumbs .crumbs a:hover { color: var(--marigold); }
+.ct-crumbs .crumbs [aria-current] { color: var(--haveli-soft); }
 .ct-garland { display: block; position: absolute; top: 0; left: 0; }
 .ct-cloth { fill: var(--haveli); } /* the green fills the garland below the rope, so only the page colour above the rope stays white */
 .ct-rope { fill: none; stroke: var(--rope-ink); stroke-width: 2; }
@@ -35,7 +41,7 @@
 .ct-frieze-foot path { stroke: var(--orange); opacity: .5; }
 .ct-frieze-foot circle { fill: var(--orange); opacity: .5; }
 
-.ct-hero { display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: center; padding-top: 4px; padding-bottom: 120px; }
+.ct-hero { display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: center; padding-top: 32px; padding-bottom: 120px; }
 .ct-band-end .ct-hero { padding-bottom: 64px; }
 .ct-hero-text { flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .ct-hero-text .ws-ended { margin: 0; color: var(--ink); }

@@ -47,15 +47,17 @@ export default async function WorkshopPage({ params }: Props) {
   const share = await Share({ path: `/workshops/${workshopSlug(w)}`, title: w.title, kind: 'workshop', by: w.host, subtitle: `${w.host} · ${isClass ? 'Online' : w.city}`, itemId: w.id, image: w.images[0] });
   // Every listing, online classes included, follows the design setting (or an admin's preview).
   const { design, previewing } = await designForRequest();
+  // The new design draws the breadcrumbs inside its green band, under the garland; the current design keeps them above the page.
+  const trail = previewing ? undefined : <Breadcrumbs items={crumbs} />;
   return (
     <>
       <JsonLd data={[workshopJsonLd(w), breadcrumbJsonLd(crumbs)]} />
       {previewing && <DesignPreviewBar />}
-      {!previewing && <Breadcrumbs items={crumbs} />}
+      {!previewing && design !== 'taped' && <Breadcrumbs items={crumbs} />}
       <TrackWorkshopView workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)} />
       {isClass
-        ? design === 'taped' ? <ClassDetailTaped w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} /> : <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} />
-        : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} share={share} /> : <CraftDetail w={w} ended={ended} share={share} />}
+        ? design === 'taped' ? <ClassDetailTaped w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} crumbs={trail} /> : <ClassDetail w={w} ended={ended} hostPhoto={await getWorkshopHostPhoto(w.id)} share={share} />
+        : design === 'taped' ? <CraftDetailTaped w={w} ended={ended} share={share} crumbs={trail} /> : <CraftDetail w={w} ended={ended} share={share} />}
     </>
   );
 }
