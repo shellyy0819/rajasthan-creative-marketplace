@@ -83,6 +83,22 @@ describe('CityInput', () => {
     expect(data()).not.toHaveProperty('cityRef');
   });
 
+  it('while suggestions are open the browser bubble stays off (it would cover the first one), and the form is still blocked', async () => {
+    mount({ required: true });
+    await type('kot');
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+    expect(box().hasAttribute('title')).toBe(false); // no hover tooltip over the list either
+    const open = new Event('invalid', { cancelable: true });
+    box().dispatchEvent(open);
+    expect(open.defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(submitted).not.toHaveBeenCalled();
+    fireEvent.keyDown(box(), { key: 'Escape' }); // list closed: no suggestions to cover, so the bubble may show
+    const closed = new Event('invalid', { cancelable: true });
+    box().dispatchEvent(closed);
+    expect(closed.defaultPrevented).toBe(false);
+  });
+
   it('even when not required, free text without a chosen suggestion is invalid', async () => {
     mount();
     expect(form().checkValidity()).toBe(true); // empty optional field is fine
