@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { RepeatRequestsHost } from '@/components/RepeatRequestsHost';
 import { requireStaffPage } from '@/lib/admin-page';
 import { hostConfig } from '@/lib/hosts';
 import { money } from '@/lib/money';
@@ -17,7 +18,7 @@ export default async function WorkshopBookingsPage({ params }: { params: Promise
   const { id } = await params;
   const found = await listWorkshopBookings(id, user);
   if (!found) notFound();
-  const { workshop: w, bookings } = found;
+  const { workshop: w, bookings, repeatRequests } = found;
   const isAdmin = user.role === 'admin';
   const home = hostConfig().publicOrigin ?? '/';
   const back = isAdmin ? `/dashboard/workshops/${w.id}` : '/dashboard/posts?tab=workshops';
@@ -31,7 +32,7 @@ export default async function WorkshopBookingsPage({ params }: { params: Promise
       <section className="admin-posts" aria-labelledby="bookings-h">
         <div className="page-head">
           <h1 id="bookings-h">Bookings</h1>
-          <p>{w.title}: {bookings.length === 0 ? 'nobody has reserved yet' : `${bookings.length} reservation${bookings.length === 1 ? '' : 's'}, ${seatsReserved} seat${seatsReserved === 1 ? '' : 's'}`}{w.seats != null ? ` · ${w.booked} of ${w.seats} seats taken` : ''}. No payment is collected on Craftofy: paid places are settled with the host directly.</p>
+          <p>{w.title}: {bookings.length === 0 ? 'nobody has reserved yet' : `${bookings.length} reservation${bookings.length === 1 ? '' : 's'}, ${seatsReserved} seat${seatsReserved === 1 ? '' : 's'}`}{w.seats != null ? ` · ${w.booked} of ${w.seats} seats taken` : ''}. No payment is collected on Craftofy: paid places are settled with the host directly.{repeatRequests.length > 0 && <> {repeatRequests.length === 1 ? '1 person asked' : `${repeatRequests.length} people asked`} for another run.</>}</p>
           <p><Link href={back}>← {isAdmin ? 'Back to the workshop' : 'Back to My workshops'}</Link></p>
         </div>
         <div className="admin-grid admin-grid-solo"><div>
@@ -57,6 +58,7 @@ export default async function WorkshopBookingsPage({ params }: { params: Promise
             </table>
           </div>
         </div></div>
+        {repeatRequests.length > 0 && <div className="admin-grid admin-grid-solo"><RepeatRequestsHost rows={repeatRequests} workshopTitle={w.title} /></div>}
       </section>
     </>
   );
