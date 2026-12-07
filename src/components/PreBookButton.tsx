@@ -50,7 +50,7 @@ export function PreBookButton({ workshopId, noun = 'workshop', contactEmail = DE
 
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(p => ({ ...p, [k]: e.target.value }));
   const open = () => {
-    const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches;
+    const phone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches;
     gaPreBook('open', { workshopId, placement: phone ? 'bar' : 'hero' });
     ref.current?.showModal();
   };

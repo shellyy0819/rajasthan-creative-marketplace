@@ -4,11 +4,11 @@
 .ended-actions .share-btn, .ended-actions .prebook-btn { min-height: 48px; }
 .ended-actions .prebook-btn { padding: 0 22px; }
 .ct .ended-actions { margin-top: 0; }
-@media (min-width: 761px) {
+@media (min-width: 901px) {
   /* On the taped design's green hero the main button is light on green, like the rest of that hero. */
   .ct-band .ended-actions .prebook-btn { background: var(--haveli-ink); border-color: var(--haveli-ink); color: var(--haveli); }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   /* On phones both controls sit in one bar fixed to the bottom: Share first, the main button filling the rest. */
   body:has(.ended-actions) { padding-bottom: calc(73px + env(safe-area-inset-bottom)); }
   .ended-actions, .ct .ended-actions {

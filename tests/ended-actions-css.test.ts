@@ -18,15 +18,23 @@ describe.each(files)('%s', file => {
 
 describe('the ended page bar', () => {
   const css = strip(readFileSync('src/components/class/EndedActions.css', 'utf8')).replace(/\s+/g, ' ').trim();
-  it('is fixed to the bottom at 760px and below, with room left under the page', () => {
-    const phone = /@media \(max-width: 760px\) \{(.*)\}$/.exec(css)?.[1] ?? '';
+  it('is fixed to the bottom at 900px and below, with room left under the page', () => {
+    const phone = /@media \(max-width: 900px\) \{(.*)\}$/.exec(css)?.[1] ?? '';
     expect(phone).toContain('position: fixed');
     expect(phone).toContain('bottom: 0');
     expect(phone).toContain('body:has(.ended-actions) { padding-bottom: calc(73px + env(safe-area-inset-bottom))');
     expect(phone).toContain('.ended-actions .share-slot { order: -1; }');
   });
-  it('is not fixed above 760px', () => {
+  it('is not fixed above 900px', () => {
     expect(css.split('@media')[0]).not.toContain('position: fixed');
+  });
+});
+
+describe('the hero button', () => {
+  const css = strip(readFileSync('src/components/class/EndedActions.css', 'utf8')).replace(/\s+/g, ' ');
+  it('is light on green only above 900px, where the controls are in the hero', () => {
+    expect(css).toContain('@media (min-width: 901px)');
+    expect(css).not.toContain('761px');
   });
 });
 

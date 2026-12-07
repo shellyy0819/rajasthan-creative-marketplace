@@ -149,3 +149,13 @@ describe('PreBookButton: wording and errors', () => {
     expect(await screen.findByText('We’ve asked the host to run this class again.')).toBeTruthy();
   });
 });
+
+describe('PreBookButton: analytics placement', () => {
+  it('reports "bar" at 900px and below and "hero" above, matching where EndedActions puts the controls', () => {
+    const queries: string[] = [];
+    vi.stubGlobal('matchMedia', (q: string) => { queries.push(q); return { matches: true }; });
+    open();
+    expect(queries).toEqual(['(max-width: 900px)']);
+    expect(gaPreBook).toHaveBeenCalledWith('open', { workshopId: 'w7', placement: 'bar' });
+  });
+});
