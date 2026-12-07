@@ -71,6 +71,8 @@
   --stk-snow: #FFFFFF; --stk-ice: #8FB3C9;
   color-scheme: light;
 }
+/* The dark tokens are written twice: here for the system preference and again in :root[data-theme="dark"] below for the manual switch.
+   Change both; tests/dark-token-parity.test.ts fails when they differ. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ink: #f1ebdd;

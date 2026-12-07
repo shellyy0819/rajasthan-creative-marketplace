@@ -40,6 +40,8 @@ A mockup or design artifact is a **layout reference, not a size reference**. Moc
 | danger | #a74d35 (border #e0b9ad) | destructive actions |
 | required marker | #d0312d | red asterisk |
 
+The dark theme tokens are written twice in `globals.css` (the system preference block and `:root[data-theme="dark"]`). Change both; `tests/dark-token-parity.test.ts` fails when they differ or when a light token has no dark value and is not listed there as the same in both themes.
+
 Radius is `3px` for controls, `4-6px` for cards/dialogs, `30px` only for pills/badges.
 
 ## Type scale (the whole site uses this; new pages must match it)
@@ -55,12 +57,15 @@ This site's text is **small**. Pages look consistent because nobody goes bigger 
 | Card, step or person title | `500 18px var(--font-display)` | `.workshop-card h3` |
 | Intro (lead) text | 14px, line-height 1.8, `--muted-2` | `.detail .lead` |
 | Body text in cards, lists and notes | 12px, line-height 1.6 | `.detail dl` |
+| Text in forms, lists and notes on app and admin screens (profile, fair, field text) | 13px | `.profile-bio`, `.fair-notes`, `.city-rename input` |
 | Small notes and hints | 11px, `--muted` | `.muted`, `.maker-note` |
 | Price on a detail page | 22px | `.detail .price` |
 | Field labels and small caps labels | 10px, 700, letter-spacing 1px | legends, `.lbl` |
 | Eyebrow and meta line | 9px, 700, letter-spacing 2px, `--orange` | `.eyebrow`, `.product-meta` |
 | Buttons | 12px, 600 (`.button`); admin controls 11px | `.button` |
 | Pills and chips | 11 to 12px, 700 | `.ws-badges span`, `.detail-pills li`; `.badge` is 9px uppercase |
+
+`tests/css-font-sizes.test.ts` enforces the scale: a stylesheet may not use a size outside the table (13px included) except the older ones it lists in `KNOWN`. Do not add to `KNOWN`; when you remove an old off-scale size, lower its number there.
 
 Never go larger than a 44px title or add a size that is not in this table without the owner's approval. Do not enlarge text on a phone to "fill the screen": phone sizes are the same or smaller.
 
