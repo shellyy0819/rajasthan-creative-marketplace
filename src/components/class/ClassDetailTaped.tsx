@@ -19,6 +19,7 @@ import './ClassDetail.css';
 import './CraftDetail.css';
 import './CraftDetailTaped.css';
 import './ClassDetailTaped.css';
+import { EndedActions } from './EndedActions'; // after the page's own stylesheets so its bar rules win
 
 function Button({ c, outline, w, primary }: { c: Channel; outline?: boolean; w: Workshop; primary?: boolean }) {
   return (
@@ -72,7 +73,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share,
             <p className="ct-eyebrow">ONLINE CLASS{topic && <> · <Squiggle>{topic}</Squiggle></>}</p>
             <h1 id="ct-h1">{w.title}</h1>
             {ended && <p className="ws-ended ct-ended" role="status">This class has ended. <Link href="/workshops">See upcoming workshops</Link></p>}
-            {!card && share && <div className="share-slot">{share}</div>}
+            {ended ? <EndedActions w={w} share={share} /> : !card && share && <div className="share-slot">{share}</div>}
             <p className="ct-lead">{w.description}</p>
           </div>
           <div className="ct-media">

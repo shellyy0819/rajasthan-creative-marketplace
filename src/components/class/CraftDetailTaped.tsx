@@ -17,6 +17,7 @@ import '@/components/WorkshopListings.css';
 import './ClassDetail.css';
 import './CraftDetail.css';
 import './CraftDetailTaped.css';
+import { EndedActions } from './EndedActions'; // after the page's own stylesheets so its bar rules win
 
 /** Seat dots up to this many seats; above it the plain bar. */
 const MAX_DOTS = 24;
@@ -62,7 +63,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share, crumbs }: 
             <p className="ct-eyebrow">{KIND[w.kind] ?? 'WORKSHOP'}{topic && <> · <Squiggle>{topic}</Squiggle></>}{w.city ? ` · ${w.city.toUpperCase()}` : ''}</p>
             <h1 id="ct-h1">{w.title}</h1>
             {ended && <p className="ws-ended ct-ended" role="status">This event has ended. <Link href="/workshops">See upcoming workshops</Link></p>}
-            {ended && share && <div className="share-slot">{share}</div>}
+            {ended && <EndedActions w={w} share={share} />}
             <p className="ct-lead">{w.description}</p>
           </div>
           <div className="ct-media">

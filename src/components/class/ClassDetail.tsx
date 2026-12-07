@@ -15,6 +15,7 @@ import { WorkshopTrackedLink } from '../WorkshopTrackedLink';
 import { gaWorkshopType, type WorkshopPlacement } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
 import './ClassDetail.css';
+import { EndedActions } from './EndedActions'; // after the page's own stylesheets so its bar rules win
 
 const date = (iso: string) => { const d = formatDay(iso); return `${d.day} ${d.month} ${d.year}`; };
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('') || '·';
@@ -88,8 +89,9 @@ export function ClassDetail({ w, ended, now = new Date(), hostPhoto, share }: { 
             </div>
           )}
           </div>
-          {((!ended && ch.primary) || share) && (
-            <div className={`cd-actions${!ended && ch.primary ? ' cd-actions-has-bar' : ''}`}>
+          {ended && <EndedActions w={w} share={share} />}
+          {!ended && (ch.primary || share) && (
+            <div className={`cd-actions${ch.primary ? ' cd-actions-has-bar' : ''}`}>
               {!ended && ch.primary && <div className="cd-cta"><Button c={ch.primary} w={w} placement="page" />{ch.secondary.map(c => <Button key={c.kind} c={c} outline w={w} placement="page" />)}</div>}
               {share && <div className="share-slot">{share}</div>}
             </div>

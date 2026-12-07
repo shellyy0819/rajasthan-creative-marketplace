@@ -1,0 +1,26 @@
+/* "Pre-book the next one" dialog. Tokens and the site's type scale only; the frame (dialog, .dialog-head), form (.admin-form, .lbl), .button and .fine-print are the shared ones. */
+dialog.prebook { width: min(460px, calc(100% - 28px)); max-height: calc(100dvh - 28px); overflow-y: auto; }
+.prebook .dialog-head h2, .prebook-h2 { margin: 0; font: 500 18px var(--font-display); }
+.prebook-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 6px 0 0; border: 0; background: transparent; color: var(--green-d); font: 600 12px var(--font-sans), sans-serif; cursor: pointer; }
+.prebook-back:hover { color: var(--green); }
+.prebook-form { display: grid; gap: 12px; }
+.prebook-lead { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.prebook-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.prebook-choice {
+  display: grid; gap: 3px; align-content: start; padding: 12px; border: 1px solid var(--control-border); border-radius: 4px;
+  background: var(--card-2); color: var(--ink); text-align: left; font: 400 12px/1.4 var(--font-sans), sans-serif; cursor: pointer;
+}
+.prebook-choice b { font-size: 12px; font-weight: 600; }
+.prebook-choice span { font-size: 11px; line-height: 1.5; color: var(--muted-2); }
+.prebook-choice:hover { border-color: var(--green); }
+.prebook-choice[aria-pressed='true'] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: var(--chip-green); }
+.prebook-hint { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.prebook-done { display: grid; gap: 10px; }
+.prebook-done-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+@media (max-width: 760px) {
+  /* A bottom sheet on phones. */
+  dialog.prebook { margin: auto 0 0; width: 100%; max-width: none; border-radius: 12px 12px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) {
+  .prebook-choices { grid-template-columns: 1fr; }
+}
