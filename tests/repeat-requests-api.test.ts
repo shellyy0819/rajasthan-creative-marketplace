@@ -112,3 +112,40 @@ describe('PATCH /api/repeat-requests/:id (admin closes)', () => {
     for (const b of [{}, { closed: 'yes' }, [], null]) expect((await patch(id, b)).status).toBe(400);
   });
 });
+
+describe('code expiry through the API', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const later = (ms: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(Date.now() + ms)); };
+  const hostMails = () => mails.filter(m => m.subject !== 'Your Craftofy verification code');
+
+  it('verify accepts the code at 9:59 (200)', async () => {
+    const { id } = await (await post(body())).json();
+    const code = lastCode();
+    later(9 * 60_000 + 59_000);
+    expect((await send(VERIFY, { id, code })).status).toBe(200);
+    expect(hostMails()).toHaveLength(1);
+  });
+
+  it('verify refuses the right code at 10:01 (400 expired, no host mail); resend, then the new code is 200', async () => {
+    const { id } = await (await post(body())).json();
+    const old = lastCode();
+    later(10 * 60_000 + 1_000);
+    const late = await send(VERIFY, { id, code: old });
+    expect(late.status).toBe(400);
+    expect((await late.json()).error).toMatch(/expired/i);
+    expect(hostMails()).toHaveLength(0);
+    expect((await send(RESEND, { id })).status).toBe(200);
+    const fresh = lastCode();
+    expect((await send(VERIFY, { id, code: fresh })).status).toBe(200);
+    expect(hostMails()).toHaveLength(1);
+  });
+
+  it('the new code is itself good for 10 minutes from the resend, not from the first send', async () => {
+    const { id } = await (await post(body())).json();
+    later(8 * 60_000);
+    expect((await send(RESEND, { id })).status).toBe(200);
+    const fresh = lastCode();
+    later(8 * 60_000); // 16 minutes after the first send, 8 after the resend
+    expect((await send(VERIFY, { id, code: fresh })).status).toBe(200);
+  });
+});
