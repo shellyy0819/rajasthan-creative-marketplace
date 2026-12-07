@@ -38,8 +38,9 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share 
   const shown = new Set([ch.primary?.kind, ...ch.secondary.map(c => c.kind)].filter(Boolean));
   const icons = ended ? ch.icons : ch.icons.filter(c => !shown.has(c.kind));
   const upcoming = !ended && w.schedule ? upcomingSessions(w, now) : [];
-  const trial = !ended && w.freeTrial ? (w.freeTrialDays ? `${w.freeTrialDays}-day free trial` : 'Free trial') : null;
   const free = !w.prices.length && w.type === 'FREE';
+  // A free class has nothing to try first, and an ended one no longer offers it.
+  const trial = !ended && !free && w.freeTrial ? (w.freeTrialDays ? `${w.freeTrialDays}-day free trial` : 'Free trial') : null;
   const topic = w.topic?.name.toUpperCase();
   const card = !ended && !!ch.primary;
   const cheapest = w.prices.length ? Math.min(...w.prices.map(p => p.amountPaise)) : null;

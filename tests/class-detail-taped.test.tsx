@@ -78,6 +78,10 @@ describe('the taped online class page', () => {
     expect(h.indexOf('ct-trial')).toBeGreaterThan(h.indexOf('ct-stack'));
     expect(html({ freeTrialDays: null } as never)).toContain('<span class="ct-trial">Free trial</span>');
     expect(html({ freeTrial: false } as never)).not.toContain('ct-trial');
+    // a free class has nothing to try first: no label and no trial step, even when the record has the trial flag
+    const freeWithTrial = html({ type: 'FREE', pricePaise: 0, prices: [], freeTrial: true } as never);
+    expect(freeWithTrial).not.toContain('ct-trial');
+    expect(freeWithTrial).not.toContain('Try the free class');
     // an ended class no longer advertises its trial
     expect(html({}, true)).not.toContain('ct-trial');
     expect(html({ freeTrial: false } as never)).not.toContain('Try the free class');
