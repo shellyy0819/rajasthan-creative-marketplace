@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getSession, signOut, useSession } from 'next-auth/react';
 
 const isApiCall = (input: RequestInfo | URL): boolean => {
@@ -20,8 +20,10 @@ const CHECK_EVERY_MS = 10_000;
  * and otherwise at most every ten seconds, so the first action a removed user takes signs them out.
  */
 export function SessionGuard() {
-  const { data } = useSession();
+  const { data, status } = useSession();
   const pathname = usePathname();
+  const router = useRouter();
+  const wasSignedIn = useRef(false);
   const ending = useRef(false);
   const lastCheck = useRef(0);
 
@@ -42,6 +44,13 @@ export function SessionGuard() {
   // Only people who have a session can be revoked: skip the extra lookups for anonymous visitors.
   const signedIn = !!data?.user;
   useEffect(() => { if (signedIn) check(); }, [pathname, signedIn, check]);
+
+  // The dashboard page on screen was rendered for a signed-in person and stays there when the session ends (logout in another tab, expiry).
+  // Ask the server for it again: the dashboard layout then redirects a signed-out visitor to the main page.
+  useEffect(() => {
+    if (signedIn) { wasSignedIn.current = true; return; }
+    if (status === 'unauthenticated' && wasSignedIn.current && pathname.startsWith('/dashboard')) { wasSignedIn.current = false; router.refresh(); }
+  }, [signedIn, status, pathname, router]);
 
   useEffect(() => {
     if (!signedIn) return;

@@ -57,7 +57,12 @@ export function routeFor(host: string | null | undefined, pathname: string, cfg:
   return { action: 'next' };
 }
 
-/** Where to send a signed-out visitor. With two hosts sign-in must start on the public host (it owns the OAuth cookies). */
+/** The public shop's home page (absolute when the dashboard has its own host). Where a signed-out visitor to the dashboard is sent. */
+export function homeUrl(cfg: HostConfig = hostConfig()): string {
+  return cfg.publicOrigin ?? '/';
+}
+
+/** Where to send a signed-out visitor who is signing in. With two hosts sign-in must start on the public host (it owns the OAuth cookies). */
 export function signInUrl(returnPath: string, cfg: HostConfig = hostConfig()): string {
   if (cfg.publicOrigin && cfg.dashboardOrigin)
     return `${cfg.publicOrigin}/signin?callbackUrl=${encodeURIComponent(cfg.dashboardOrigin + returnPath)}`;
