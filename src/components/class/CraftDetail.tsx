@@ -15,6 +15,7 @@ import { gaWorkshopType } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
 import './ClassDetail.css';
 import './CraftDetail.css';
+import { EndedActions } from './EndedActions'; // after the page's own stylesheets so its bar rules win
 
 /** The detail page of an in-person workshop, built for craft and art: when, where, seats and price first, then what people make. Public details only. */
 export function CraftDetail({ w, ended, now = new Date(), share }: { w: Workshop; ended: boolean; now?: Date; /** The Share button, when this viewer may see it (decided by the page). */ share?: React.ReactNode }) {
@@ -84,7 +85,7 @@ export function CraftDetail({ w, ended, now = new Date(), share }: { w: Workshop
             </div>
           )}
           {/* With a main button, Share sits right behind it (above); otherwise it stands alone here. */}
-          {share && !(!ended && (bookable || ch.primary)) && <div className="share-slot">{share}</div>}
+          {ended ? <EndedActions w={w} share={share} /> : share && !(bookable || ch.primary) && <div className="share-slot">{share}</div>}
         </div>
         {/* Outside the text column so, on laptops, the picture ends level with the Share button and not with this line. */}
         {!ended && <p className="cd-note cr-note">No payment is collected on Craftofy. You reserve here, and the host confirms and takes payment.</p>}

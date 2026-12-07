@@ -1,5 +1,6 @@
 import { gaEvent } from './analytics';
 import { POPUP_AUDIENCE, type PopupId } from './popup';
+import type { RepeatKind } from './repeat-requests-shared';
 
 export type GaContactMethod = 'whatsapp' | 'call' | 'email' | 'instagram' | 'youtube' | 'website' | 'copy';
 const METHOD_EVENT: Partial<Record<GaContactMethod, string>> = {
@@ -176,4 +177,9 @@ export function gaFairActivityStart(activity: 'balloon' | 'music' | 'tug_of_war'
 /** GA4: one of the day's three quests was finished. `quests_done` counts how many of the day's quests are now done, `all_done` is true for the last one. */
 export function gaFairQuestComplete(p: { questId: string; done: number; total: number }): void {
   gaEvent('fair_quest_complete', { quest_id: p.questId, quests_done: p.done, all_done: p.done >= p.total });
+}
+
+/** GA4: "Pre-book the next one" on an ended workshop. `repeat_open` (the dialog opened; `placement` bar on phones, hero elsewhere), `repeat_send` (the form went in) and `repeat_confirm` (the emailed code was confirmed). Only the listing's public id and the choice: no name, email, phone or message. */
+export function gaPreBook(step: 'open' | 'send' | 'confirm', p: { workshopId: string; kind?: RepeatKind; placement?: 'bar' | 'hero' }): void {
+  gaEvent(`repeat_${step}`, { workshop_id: p.workshopId, ...(p.kind ? { kind: p.kind } : {}), ...(p.placement ? { placement: p.placement } : {}) });
 }

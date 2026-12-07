@@ -3183,6 +3183,7 @@ main {
   color: var(--green);
 }
 .status-pill.removed { background: #f1ddd6; color: #8a3a22; }
+.status-pill.closed { background: var(--cream); color: var(--muted-2); }
 .city-actions { white-space: nowrap; }
 .city-rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .city-rename input { min-width: 180px; height: var(--control-h); padding: 0 10px; border: 1px solid var(--control-border); border-radius: 3px; background: var(--white); color: var(--ink); font: 400 13px var(--font-sans); }
@@ -5158,6 +5159,10 @@ button.fair-opt:hover { background: var(--cream); }
 .requests-list { margin: 0 0 10px; padding-left: 22px; display: grid; gap: 8px; }
 .requests-list li { padding-left: 4px; line-height: 1.5; }
 .requests-list .muted { margin-left: 2px; }
+.requests-alert a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-left: 6px; }
+.repeat-h { margin: 0 0 10px; font: 600 18px var(--font-display); }
+.repeat-admin, .repeat-host { display: grid; gap: 14px; }
+.repeat-h .button { margin-left: 10px; }
 
 /* Back-to-top button: appears at the end of the home page */
 .scroll-top {
