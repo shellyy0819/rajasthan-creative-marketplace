@@ -3,6 +3,7 @@
    (ClassDetail.css), .cr-reserve and .cr-bar (CraftDetail.css) and .ws-ended (WorkshopListings.css). */
 .ct {
   --garland-ink: color-mix(in srgb, var(--haveli) 70%, black);
+  --rope-ink: color-mix(in srgb, var(--haveli) 70%, var(--ink)); /* the rope hangs on the page colour, so it follows the text colour in dark mode */
   --tape-marigold: color-mix(in srgb, var(--marigold) 65%, transparent);
   --tape-leaf: color-mix(in srgb, var(--leaf) 65%, transparent);
   --tape-rose: color-mix(in srgb, var(--rose) 40%, transparent);
@@ -11,11 +12,11 @@
 }
 .ct-wrap { max-width: 1180px; margin: 0 auto; padding-inline: 24px; }
 
-/* The green band: garland, tassels, the title and photos, the arch frieze at its foot. */
-.ct-band { position: relative; background: var(--haveli); color: var(--haveli-ink); }
-.ct-deco { position: relative; height: 84px; }
+/* The green band: garland, tassels, the title and photos, the arch frieze at its foot. The garland (64px) hangs on the page colour and the green starts below it. */
+.ct-band { position: relative; background: linear-gradient(to bottom, transparent 64px, var(--haveli) 64px); color: var(--haveli-ink); }
+.ct-deco { position: relative; height: 100px; }
 .ct-garland { display: block; position: absolute; top: 0; left: 0; }
-.ct-rope { fill: none; stroke: var(--garland-ink); stroke-width: 2; }
+.ct-rope { fill: none; stroke: var(--rope-ink); stroke-width: 2; }
 .ct-bead-a { fill: var(--marigold); }
 .ct-bead-b { fill: var(--orange); }
 .ct-bead-c { fill: var(--rose); }
