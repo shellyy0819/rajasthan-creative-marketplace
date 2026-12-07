@@ -355,3 +355,39 @@ describe('host names for the admin tab', () => {
     expect(await listWorkshopHostNames([])).toEqual({});
   });
 });
+
+describe('code expiry', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const at = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
+
+  it('still accepts the code just before 10 minutes', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    const code = lastCode();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(9 * 60_000 + 59_000);
+    await expect(verifyRepeatRequestCode(id, code)).resolves.toMatchObject({ justConfirmed: true });
+  });
+
+  it('refuses the right code after 10 minutes, says it expired, and a new code works', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    const old = lastCode();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(10 * 60_000 + 1_000);
+    await expect(verifyRepeatRequestCode(id, old)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/expired/i) });
+    await resendRepeatRequestCode(id); // the one-minute wait has long passed
+    const fresh = lastCode();
+    await expect(verifyRepeatRequestCode(id, fresh)).resolves.toMatchObject({ justConfirmed: true });
+    expect(hostMails()).toHaveLength(1);
+  });
+
+  it('an expired wrong code is still just expired, and the request stays unconfirmed', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(11 * 60_000);
+    await expect(verifyRepeatRequestCode(id, '000000')).rejects.toMatchObject({ status: 400 });
+    expect(await listRepeatRequestsFor(w.id)).toHaveLength(0);
+  });
+});
