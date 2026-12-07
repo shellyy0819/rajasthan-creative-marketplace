@@ -239,3 +239,45 @@ describe('the host email', () => {
     expect(mail.text).toContain('https://craftofy.test/dashboard/workshops/w7/bookings');
   });
 });
+
+describe('abuse', () => {
+  it('counts code tries atomically: parallel wrong codes get at most five 400s, the rest 429, and the right code is then dead', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    const right = lastCode();
+    const wrong = right === '000000' ? '111111' : '000000';
+    const results = await Promise.all(Array.from({ length: 10 }, () => verifyRepeatRequestCode(id, wrong).then(() => 0, (e: { status: number }) => e.status)));
+    expect(results.filter(s => s === 400)).toHaveLength(5);
+    expect(results.filter(s => s === 429)).toHaveLength(5);
+    await expect(verifyRepeatRequestCode(id, right)).rejects.toMatchObject({ status: 429 });
+  });
+
+  it('a second submit with changed details gets a new code, so the first code cannot confirm the changed request', async () => {
+    const w = await ended();
+    const { id } = await ask(w.id);
+    const first = lastCode();
+    const again = await ask(w.id, { message: 'Something else entirely.' });
+    expect(again.id).toBe(id);
+    expect(mails.filter(m => m.subject === CODE_SUBJECT)).toHaveLength(2);
+    const second = lastCode();
+    if (first !== second) await expect(verifyRepeatRequestCode(id, first)).rejects.toMatchObject({ status: 400 });
+    await verifyRepeatRequestCode(id, second);
+    expect((await listRepeatRequestsFor(w.id))[0].message).toBe('Something else entirely.');
+  });
+
+  it('a second submit with the same details sends no extra code inside a minute', async () => {
+    const w = await ended();
+    await ask(w.id);
+    await ask(w.id);
+    expect(mails.filter(m => m.subject === CODE_SUBJECT)).toHaveLength(1);
+  });
+
+  it('counts +tags and Gmail dots as one address, so variants cannot be used to mail one person again and again', async () => {
+    const w = await ended();
+    await ask(w.id, { email: 'maya.sharma@gmail.com' });
+    await ask(w.id, { email: 'mayasharma+a@gmail.com' });
+    await ask(w.id, { email: 'm.a.y.a.s.h.a.r.m.a+b@googlemail.com', kind: 'next' });
+    await expect(ask(w.id, { email: 'mayasharma+c@gmail.com', kind: 'next' })).rejects.toMatchObject({ status: 429 });
+    await expect(ask(w.id, { email: 'someone@example.com' })).resolves.toMatchObject({ needsCode: true }); // other people are unaffected
+  });
+});

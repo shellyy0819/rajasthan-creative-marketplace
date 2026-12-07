@@ -21,6 +21,14 @@ const MAX_PER_PERSON_PER_WORKSHOP_PER_DAY = 2; // one per choice
 const MAX_PER_ADDRESS_PER_DAY = 3; // any requests (each can send a code to that address): the form cannot be used to mail-bomb a stranger
 const NO_CODE = 'We could not send the code right now. Please try again in a few minutes.';
 
+/** One mailbox, however it is typed: no +tag, and no dots at Gmail (which ignores them). Used to count codes sent to a person, so variants of an address cannot dodge the limit. */
+export function canonicalAddress(email: string): string {
+  const [local = '', domain = ''] = email.toLowerCase().split('@');
+  const bare = local.split('+')[0];
+  const gmail = domain === 'gmail.com' || domain === 'googlemail.com';
+  return `${gmail ? bare.replace(/\./g, '') : bare}@${gmail ? 'gmail.com' : domain}`;
+}
+
 const oneLine = (v: string) => v.replace(/[\r\n]+/g, ' ').trim();
 const tidy = (v: string) => v.replace(/\r\n?/g, '\n');
 const since = (ms: number) => new Date(Date.now() - ms);
@@ -100,12 +108,17 @@ export async function createRepeatRequest(input: unknown): Promise<{ id: string;
   // Pressing Continue again (after Back) re-uses the waiting request instead of making another one.
   const [waiting] = await db.select().from(T).where(and(same, isNull(T.verifiedAt))).limit(1);
   if (waiting) {
-    await db.update(T).set({ name, phone, message: message ?? null }).where(eq(T.id, waiting.id));
     if (waiting.codeSends >= MAX_CODE_SENDS) throw new ApiError(429, 'Too many codes sent. Please try again tomorrow.');
-    if (!waiting.codeSentAt || Date.now() - waiting.codeSentAt.getTime() >= RESEND_AFTER_MS) await issueCode(waiting.id, email);
+    // Changed details get a new code, so a code that went to the address earlier cannot confirm what someone else typed since.
+    const changed = name !== waiting.name || phone !== waiting.phone || (message ?? null) !== waiting.message;
+    if (changed) await db.update(T).set({ name, phone, message: message ?? null }).where(eq(T.id, waiting.id));
+    if (changed || !waiting.codeSentAt || Date.now() - waiting.codeSentAt.getTime() >= RESEND_AFTER_MS) await issueCode(waiting.id, email);
     return { id: waiting.id, needsCode: true };
   }
-  if (await n(and(eq(T.email, email), gte(T.createdAt, day))) >= MAX_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many requests.');
+  const domain = email.slice(email.lastIndexOf('@') + 1);
+  const domains = domain === 'gmail.com' || domain === 'googlemail.com' ? ['gmail.com', 'googlemail.com'] : [domain];
+  const sameMailbox = (await db.select({ email: T.email }).from(T).where(and(or(...domains.map(d => sql`${T.email} like ${'%@' + d}`)), gte(T.createdAt, day)))).filter(r => canonicalAddress(r.email) === canonicalAddress(email));
+  if (sameMailbox.length >= MAX_PER_ADDRESS_PER_DAY) throw new ApiError(429, 'Too many requests.');
 
   await purgeOldRepeatRequests();
   const [row] = await db.insert(T).values({ workshopId: w.id, workshopTitle: w.title, kind, name, email, phone, message: message ?? null }).returning({ id: T.id });
@@ -153,13 +166,13 @@ export async function verifyRepeatRequestCode(id: unknown, code: unknown): Promi
   const given = typeof code === 'string' ? code.trim() : '';
   if (!/^\d{6}$/.test(given)) throw bad('code must be the 6 digits from the email.');
   if (!row.codeHash || !row.codeExpiresAt) throw new ApiError(400, 'Ask for a new code.');
-  if (row.codeAttempts >= MAX_CODE_TRIES) throw new ApiError(429, 'Too many wrong codes. Ask for a new code.');
   if (row.codeExpiresAt.getTime() < Date.now()) throw new ApiError(400, 'That code has expired. Ask for a new code.');
   const db = getDb();
-  if (!codeMatches(row.id, given, row.codeHash)) {
-    await db.update(T).set({ codeAttempts: sql`${T.codeAttempts} + 1` }).where(eq(T.id, row.id));
-    throw new ApiError(400, 'That code is not right. Check the email and try again.');
-  }
+  // The try is counted before the code is compared, in one statement, so parallel guesses cannot all slip under the limit.
+  const [tried] = await db.update(T).set({ codeAttempts: sql`${T.codeAttempts} + 1` })
+    .where(and(eq(T.id, row.id), isNull(T.verifiedAt), lt(T.codeAttempts, MAX_CODE_TRIES))).returning({ hash: T.codeHash });
+  if (!tried) throw new ApiError(429, 'Too many wrong codes. Ask for a new code.');
+  if (!tried.hash || !codeMatches(row.id, given, tried.hash)) throw new ApiError(400, 'That code is not right. Check the email and try again.');
   const [done] = await db.update(T).set({ verifiedAt: new Date(), codeHash: null, codeExpiresAt: null }).where(and(eq(T.id, row.id), isNull(T.verifiedAt))).returning();
   if (!done) return { justConfirmed: false, mailState: row.mailState as MailState }; // another call confirmed it first, and it sends the mail
   return { justConfirmed: true, mailState: await tellTheHost(done) };
