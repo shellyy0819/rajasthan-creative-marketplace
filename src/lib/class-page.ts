@@ -1,6 +1,7 @@
 import { instagramUrl } from './social';
 import { istParts, istToDate } from './ist';
 import { DAYS, type Schedule } from './workshop-listing';
+import { formatDay } from './format';
 import type { Workshop } from './types';
 
 /** The picture drawn in place of a missing photo. */
@@ -18,6 +19,15 @@ export function artKind(w: Pick<Workshop, 'title' | 'topic'>): ArtKind {
   const text = w.topic ? w.topic.slug : w.title;
   return ART_WORDS.find(([, re]) => re.test(text))?.[0] ?? 'generic';
 }
+
+/** The eyebrow word for each in-person kind (anything else reads WORKSHOP). */
+export const KIND: Record<string, string> = { workshop: 'WORKSHOP', meetup: 'MEETUP', popup: 'POP-UP', market: 'FLEA MARKET' };
+/** "22 Nov 2026" from an India-time date. */
+export const fullDate = (iso: string) => { const d = formatDay(iso); return `${d.day} ${d.month} ${d.year}`; };
+/** "SUN" from an India-time date. */
+export const weekday = (iso: string) => new Date(`${iso}T12:00:00+05:30`).toLocaleString('en-IN', { weekday: 'short', timeZone: 'Asia/Kolkata' }).toUpperCase();
+/** Up to two initials of a name, for an avatar ("·" when there are none). */
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]!.toUpperCase()).join('') || '·';
 
 /** Whether a listing is yoga: its category says so (Yoga, Yoga & Wellness), or, when it has no category, its title does. */
 export const isYogaListing = (w: Pick<Workshop, 'title' | 'topic'>): boolean => artKind(w) === 'yoga';

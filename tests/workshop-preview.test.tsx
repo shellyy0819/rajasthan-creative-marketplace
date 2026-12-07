@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND'); }, redirect: () => { throw new Error('REDIRECT'); }, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+const design = vi.hoisted(() => ({ fn: vi.fn() }));
+vi.mock('@/lib/workshop-design-request', () => ({ designForRequest: design.fn }));
 vi.mock('@/components/ReserveButton', () => ({ ReserveButton: () => <button data-reserve>Reserve</button> }));
 vi.mock('@/components/WorkshopDetail', () => ({ WorkshopDetail: () => null }));
 const gate = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -22,7 +24,7 @@ const online = { title: 'Morning Flow', kind: 'class', mode: 'online', platform:
 const inPerson = { title: 'Lac Craft', type: 'PAID', pricePaise: 30000, cityRef: cityRef('Jodhpur'), venue: 'Studio 9', date: '2099-12-01', time: '16:30', seats: 8, host: 'Marwar Lac', description: 'Learn lac craft.', status: 'ARCHIVED', contactPhone: '9000000008', contactEmail: 'private2@example.com' };
 const page = async (id: string) => renderToStaticMarkup(await WorkshopPreviewPage({ params: Promise.resolve({ id }) }));
 
-beforeEach(async () => { gate.fn.mockReset(); gate.fn.mockResolvedValue(undefined); await resetTestDb(EMPTY); });
+beforeEach(async () => { design.fn.mockReset(); design.fn.mockResolvedValue({ design: 'current', previewing: false }); gate.fn.mockReset(); gate.fn.mockResolvedValue(undefined); await resetTestDb(EMPTY); });
 
 describe('getWorkshopPreview', () => {
   it('finds a listing in any status (Draft, Published, Archived), with its prices', async () => {
@@ -77,6 +79,57 @@ describe('the preview page (/dashboard/workshops/[id])', () => {
     expect(await page(draft.id)).not.toContain('Open the public page');
     const live = await createWorkshop({ ...online, status: 'APPROVED', title: 'Live Flow' });
     expect(await page(live.id)).toContain(`href="https://craftofy.online/workshops/${workshopSlug(live)}"`);
+  });
+  it('a published listing while the admin previews the new design looks like the public page: only a Stop preview button, no breadcrumbs, bar or note, and still switched off', async () => {
+    const live = await createWorkshop({ ...inPerson, status: 'APPROVED', title: 'Live Lac' });
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const on = await page(live.id);
+    expect(on).toContain('class="ct"');
+    expect(on).toContain('Stop preview');
+    for (const gone of ['aria-label="Breadcrumb"', 'ws-preview-bar', 'ws-preview-note', 'Open the public page', 'Host and seller details', '>Edit<', 'switched off here']) expect(on, gone).not.toContain(gone);
+    expect(on).toMatch(/<div class="ws-preview-page"[^>]*\binert=""/);
+    design.fn.mockResolvedValue({ design: 'current', previewing: false });
+    const off = await page(live.id);
+    expect(off).toContain('Preview. This is how visitors see this published page. The buttons on the page are switched off here.');
+    expect(off).toContain('ws-preview-bar');
+    expect(off).not.toContain('Stop preview');
+  });
+  it('a draft or archived listing keeps the admin bar and note even while previewing the new design', async () => {
+    const draft = await createWorkshop({ ...inPerson, status: 'ARCHIVED', title: 'Hidden Lac' });
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const h = await page(draft.id);
+    expect(h).toContain('class="ct"');
+    expect(h).toContain('ws-preview-bar');
+    expect(h).toContain('Preview of an Archived listing');
+    expect(h).not.toContain('Stop preview');
+  });
+  it('an online class follows the design in the preview too: the taped class page for a published one with only the Stop preview button, still switched off and without private details', async () => {
+    const live = await createWorkshop({ ...online, status: 'APPROVED', title: 'Live Flow' });
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const on = await page(live.id);
+    expect(on).toContain('class="ct ct-online"');
+    expect(on).not.toContain('cd-hero');
+    expect(on).toContain('Stop preview');
+    for (const gone of ['aria-label="Breadcrumb"', 'ws-preview-bar', 'ws-preview-note', 'Open the public page', 'switched off here']) expect(on, gone).not.toContain(gone);
+    expect(on).toMatch(/<div class="ws-preview-page"[^>]*\binert=""/);
+    expect(on).not.toMatch(/private@example\.com|9000000009|zoom\.us\/j\/secret/);
+    design.fn.mockResolvedValue({ design: 'current', previewing: false });
+    const off = await page(live.id);
+    expect(off).toContain('cd-hero');
+    expect(off).not.toContain('ct-online');
+    expect(off).toContain('ws-preview-bar');
+    expect(off).not.toContain('Stop preview');
+  });
+  it('a draft online class keeps the admin bar and note while previewing the new design, and shows the taped class page', async () => {
+    const draft = await createWorkshop(online);
+    design.fn.mockResolvedValue({ design: 'taped', previewing: true });
+    const h = await page(draft.id);
+    expect(h).toContain('class="ct ct-online"');
+    expect(h).toContain('YOUR INSTRUCTOR');
+    expect(h).toContain('ws-preview-bar');
+    expect(h).toContain('Preview of a Draft');
+    expect(h).not.toContain('Stop preview');
+    expect(h).not.toMatch(/private@example\.com|9000000009|zoom\.us\/j\/secret/);
   });
   it('is admin only: the gate runs first and its refusal stops the page; an unknown id is a 404', async () => {
     const w = await createWorkshop(online);
