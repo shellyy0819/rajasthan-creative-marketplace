@@ -3,8 +3,15 @@ dialog.prebook { width: min(460px, calc(100% - 28px)); max-height: calc(100dvh -
 .prebook .dialog-head h2, .prebook-h2 { margin: 0; font: 500 18px var(--font-display); }
 .prebook-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 6px 0 0; border: 0; background: transparent; color: var(--green-d); font: 600 12px var(--font-sans), sans-serif; cursor: pointer; }
 .prebook-back:hover { color: var(--green); }
-.prebook-form { display: grid; gap: 12px; }
+/* .admin-form labels already carry a 12px margin above and below, so the form itself adds no gap. */
+.prebook-form { display: grid; gap: 0; }
 .prebook-lead { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.prebook-form > .prebook-lead { margin-bottom: 6px; }
+.prebook-form .prebook-choices { margin: 6px 0 4px; }
+.prebook-form .button.full { margin-top: 10px; }
+.prebook-form .button.full + .button.full { margin-top: 8px; }
+.prebook-form .fine-print { margin: 12px 0 0; }
+.prebook-form .admin-error, .prebook-form .form-note { margin: 4px 0 0; }
 .prebook-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .prebook-choice {
   display: grid; gap: 3px; align-content: start; padding: 12px; border: 1px solid var(--control-border); border-radius: 4px;
