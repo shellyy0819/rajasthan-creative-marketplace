@@ -78,6 +78,12 @@
 .ct-photo .cd-media { pointer-events: none; }
 .ct-photo .cd-art { aspect-ratio: 4 / 3.4; height: auto; width: 100%; border: 0; border-radius: 0; }
 .ct-tape { position: absolute; z-index: 1; top: -12px; left: 50%; width: 34%; height: 22px; transform: translateX(-50%) rotate(-5deg); background: var(--tape-marigold); }
+/* Under a thumb: a photo follows the finger (--dx, --rot set by PhotoStack) with no easing, lifts above the others, and springs back on release. Only sideways movement is taken, so the page still scrolls. */
+.ct-photo { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ct-photo[data-drag="true"] { transition: none; z-index: 3; cursor: grabbing; box-shadow: 0 22px 38px var(--ct-shadow); }
+.ct-photo[data-drag="true"][data-slot="front"] { transform: translateX(var(--dx, 0px)) rotate(calc(-4deg + var(--rot, 0deg))); }
+.ct-photo[data-drag="true"][data-slot="back"] { transform: translateX(var(--dx, 0px)) rotate(calc(7deg + var(--rot, 0deg))); }
+.ct-photo[data-drag="true"][data-slot="back2"] { transform: translateX(var(--dx, 0px)) rotate(calc(-8deg + var(--rot, 0deg))); }
 .ct-photo[data-slot="back"] .ct-tape { background: var(--tape-leaf); }
 .ct-photo[data-slot="back2"] .ct-tape { background: var(--tape-rose); }
 

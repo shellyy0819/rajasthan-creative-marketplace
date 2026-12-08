@@ -76,6 +76,15 @@ describe('the taped workshop page behaviour on small screens and for reduced mot
     const tsx = readFileSync('src/components/class/CraftDetailTaped.tsx', 'utf8');
     expect(tsx).toMatch(/<div className="ct-stack" data-count="1">[\s\S]*?className="ct-photo ct-photo-art"/);
   });
+  it('a photo can be dragged sideways without stopping the page scrolling, and follows the finger without easing', () => {
+    expect(css).toMatch(/\.ct-photo \{ touch-action: pan-y;/);
+    expect(rule(css, '.ct-photo[data-drag="true"]')).toMatch(/transition: none;[^}]*z-index: 3;/);
+    for (const [slot, deg] of [['front', '-4'], ['back', '7'], ['back2', '-8']]) {
+      expect(rule(css, `.ct-photo[data-drag="true"][data-slot="${slot}"]`)).toContain(`translateX(var(--dx, 0px)) rotate(calc(${deg}deg + var(--rot, 0deg)))`);
+    }
+    // After the hover rules, so a dragged back photo is not held by its hover tilt.
+    expect(css.indexOf('.ct-photo[data-drag="true"] {')).toBeGreaterThan(css.indexOf('.ct-photo[data-slot="back2"]:hover'));
+  });
   it('photos swap in 0.7s and the stack is height-capped on tablets and phones', () => {
     expect(rule(css, '.ct-photo')).toMatch(/transition:[^;]*\.7s cubic-bezier\(\.2, \.8, \.2, 1\)/);
     expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*\.ct-stack \{[^}]*height: clamp\(220px, 42vw, 340px\)/);

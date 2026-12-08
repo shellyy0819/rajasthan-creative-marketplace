@@ -89,3 +89,98 @@ describe('PhotoStack', () => {
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 });
+
+// jsdom has no PointerEvent, and React only reads the type and clientX, so a MouseEvent with the pointer type does the job.
+const pointer = (el: Element, type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', x: number) => fireEvent(el, new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x }));
+const photo = (name: string) => screen.getByRole('button', { name });
+const drag = (el: Element, from: number, to: number) => { pointer(el, 'pointerdown', from); pointer(el, 'pointermove', to); pointer(el, 'pointerup', to); };
+const p = (i: number, n = 3) => `Block Printing, photo ${i} of ${n}`;
+
+describe('PhotoStack under a thumb', () => {
+  it('follows the finger while dragging, then springs back when let go short of the distance', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    const front = photo(`${p(1)}. Open photo`);
+    pointer(front, 'pointerdown', 100);
+    pointer(front, 'pointermove', 120);
+    expect(front.getAttribute('data-drag')).toBe('true');
+    expect(front.style.getPropertyValue('--dx')).toBe('20px');
+    pointer(front, 'pointerup', 120);
+    expect(front.hasAttribute('data-drag')).toBe(false);
+    expect(slots()).toEqual({ front: p(1), back: p(2), back2: p(3) });
+  });
+
+  it('dragging the front photo left sends it behind the others and the next one comes forward', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    drag(photo(`${p(1)}. Open photo`), 200, 120);
+    expect(slots()).toEqual({ front: p(2), back: p(3), back2: p(1) });
+  });
+
+  it('dragging the front photo right brings the last one forward', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    drag(photo(`${p(1)}. Open photo`), 100, 180);
+    expect(slots()).toEqual({ front: p(3), back: p(1), back2: p(2) });
+  });
+
+  it('dragging a back photo either way brings it to the front', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    drag(photo(`Bring photo 2 of 3 to the front`), 100, 190);
+    expect(slots()).toEqual({ front: p(2), back: p(1), back2: p(3) });
+    drag(photo(`Bring photo 3 of 3 to the front`), 200, 110);
+    expect(slots()).toEqual({ front: p(3), back: p(2), back2: p(1) });
+  });
+
+  it('with two photos a drag swaps them, either way', () => {
+    render(<PhotoStack images={urls(2)} title="Block Printing" />);
+    drag(photo(`${p(1, 2)}. Open photo`), 200, 100);
+    expect(slots()).toEqual({ front: p(2, 2), back: p(1, 2) });
+    drag(photo(`${p(2, 2)}. Open photo`), 100, 200);
+    expect(slots()).toEqual({ front: p(1, 2), back: p(2, 2) });
+  });
+
+  it('the click that ends a drag does not open the viewer, but a plain tap still does', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    const front = photo(`${p(1)}. Open photo`);
+    drag(front, 100, 108); // moved a little, but not far enough to let go
+    fireEvent.click(front);
+    expect(screen.queryByTestId('viewer')).toBeNull();
+    pointer(front, 'pointerdown', 100);
+    pointer(front, 'pointermove', 103); // a shake of the thumb is still a tap
+    pointer(front, 'pointerup', 103);
+    fireEvent.click(front);
+    expect(screen.getByTestId('viewer').getAttribute('data-start')).toBe('0');
+  });
+
+  it('a cancelled touch (the page took over to scroll) leaves everything as it was', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    const front = photo(`${p(1)}. Open photo`);
+    pointer(front, 'pointerdown', 200);
+    pointer(front, 'pointermove', 90);
+    pointer(front, 'pointercancel', 90);
+    expect(front.hasAttribute('data-drag')).toBe(false);
+    expect(slots()).toEqual({ front: p(1), back: p(2), back2: p(3) });
+  });
+
+  it('the arrow keys do what the swipes do', () => {
+    render(<PhotoStack images={urls(3)} title="Block Printing" />);
+    fireEvent.keyDown(photo(`${p(1)}. Open photo`), { key: 'ArrowLeft' });
+    expect(slots()).toEqual({ front: p(2), back: p(3), back2: p(1) });
+    fireEvent.keyDown(photo(`${p(2)}. Open photo`), { key: 'ArrowRight' });
+    expect(slots()).toEqual({ front: p(1), back: p(2), back2: p(3) });
+    fireEvent.keyDown(photo(`Bring photo 3 of 3 to the front`), { key: 'ArrowLeft' });
+    expect(slots()).toEqual({ front: p(3), back: p(1), back2: p(2) });
+  });
+
+  it('a single photo is not draggable: it only opens the viewer', () => {
+    render(<PhotoStack images={urls(1)} title="Block Printing" />);
+    const only = photo(`${p(1, 1)}. Open photo`);
+    drag(only, 200, 80);
+    pointer(only, 'pointerdown', 200); pointer(only, 'pointermove', 80);
+    expect(only.hasAttribute('data-drag')).toBe(false);
+    fireEvent.keyDown(only, { key: 'ArrowLeft' });
+    expect(slots()).toEqual({ front: p(1, 1) });
+  });
+
+  it('the photos themselves cannot be dragged away as images by the browser', () => {
+    expect(html(3).match(/draggable="false"/g)).toHaveLength(3);
+  });
+});
