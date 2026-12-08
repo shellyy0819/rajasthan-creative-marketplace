@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { clock12 } from '@/lib/class-page';
 import { useCallback, useState } from 'react';
 import { ListingForm } from './ListingForm';
 import './AdminTableControls.css';
@@ -89,7 +90,7 @@ export function WorkshopsAdmin({ initial, topics, fromRequest, presetStatus, edi
                   <td>{w.host}</td>
                   <td>{w.mode === 'online' ? 'Online' : 'In person'}{w.topic ? ` · ${w.topic.name}` : ''}{w.mode !== 'online' && w.city ? <><br /><small className="muted">{w.city}</small></> : null}</td>
                   <td>{w.kind === 'class' && w.schedule ? describeSchedule(w.schedule) : <>{day(w.date)}{w.endsOn ? ` to ${day(w.endsOn)}` : ''}</>}</td>
-                  <td>{day(w.date)}, {w.time}</td>
+                  <td>{day(w.date)}, {clock12(w.time)}</td>
                   <td>{w.createdAt ? created(w.createdAt) : '—'}</td>
                   <td><div className="admin-tags">{tagsOf(w).map(t => <span key={t.label} className={`badge ${t.cls}`}>{t.label}</span>)}</div></td>
                   <td>

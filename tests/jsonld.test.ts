@@ -42,14 +42,14 @@ describe('productJsonLd', () => {
 });
 
 describe('workshopJsonLd', () => {
-  it('builds an Event with IST start date, offline mode, and no offers (contact-only)', () => {
+  it('builds an Event with IST start date, offline mode, and the price the page shows', () => {
     const j = workshopJsonLd(workshop) as any;
     expect(j['@type']).toBe('Event');
     expect(j.startDate).toBe('2026-11-08T11:00:00+05:30');
     expect(j.eventAttendanceMode).toBe('https://schema.org/OfflineEventAttendanceMode');
     expect(j.eventStatus).toBe('https://schema.org/EventScheduled');
     expect(j.location).toMatchObject({ '@type': 'Place', name: 'The Courtyard Café', address: { addressLocality: 'Udaipur', addressRegion: 'Rajasthan', addressCountry: 'IN' } });
-    expect(j).not.toHaveProperty('offers');
+    expect(j.offers).toMatchObject({ '@type': 'Offer', price: '499.00', priceCurrency: 'INR', availability: 'https://schema.org/InStock' });
     expect(j).not.toHaveProperty('remainingAttendeeCapacity');
   });
   it('leaves the place name out when the listing has no venue, instead of an empty string', () => {
@@ -66,10 +66,11 @@ describe('workshopJsonLd', () => {
     expect(noPage.organizer).not.toHaveProperty('url');
     expect(noPage.performer).toEqual(noPage.organizer);
   });
-  it('offers a free workshop at price 0, and still invents no price for a paid one without price rows', () => {
+  it('offers a free workshop at price 0, uses the shown price when there are no rows, and invents none when there is no price', () => {
     const free = workshopJsonLd({ ...workshop, type: 'FREE', pricePaise: 0 }) as any;
     expect(free.offers).toMatchObject({ '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: 'https://rr.test/workshops/beginner-crochet-w1', availability: 'https://schema.org/InStock' });
-    expect(workshopJsonLd({ ...workshop, type: 'PAID', prices: [] }) as any).not.toHaveProperty('offers');
+    expect((workshopJsonLd({ ...workshop, type: 'PAID', pricePaise: 99900, prices: [] }) as any).offers).toMatchObject({ price: '999.00', priceCurrency: 'INR' });
+    expect(workshopJsonLd({ ...workshop, type: 'PAID', pricePaise: 0, prices: [] }) as any).not.toHaveProperty('offers');
     const rows = workshopJsonLd({ ...workshop, prices: [{ label: 'Per person', amountPaise: 49900 } as any] }) as any;
     expect(rows.offers).toHaveLength(1);
     expect(rows.offers[0]).toMatchObject({ name: 'Per person', price: '499.00' });

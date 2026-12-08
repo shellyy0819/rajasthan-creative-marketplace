@@ -5,7 +5,7 @@ import { workshopSlug } from '@/lib/catalog-shared';
 import { describeSchedule, isCurrent, summarizePrices } from '@/lib/workshop-listing';
 import { LEVEL_LABEL } from '@/lib/workshop-support';
 import { ClassArt } from './class/ClassIllustration';
-import { artKind } from '@/lib/class-page';
+import { artKind, clock12 } from '@/lib/class-page';
 import { ReserveButton } from './ReserveButton';
 import './WorkshopListings.css';
 import { WorkshopContact } from './WorkshopContact';
@@ -54,7 +54,7 @@ export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: 
           <h3><WorkshopTitleLink href={`/workshops/${workshopSlug(w)}`} workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)}>{w.title}</WorkshopTitleLink></h3>
           {isClass
             ? <p>{w.schedule ? <ScheduleLine text={describeSchedule(w.schedule)} /> : 'Online class'}{!hideHost && <><br /><WorkshopHost label="Instructor" host={w.host} slug={w.hostSlug} logo={w.hostLogo} /></>}</p>
-            : <p>{w.venue} · <time dateTime={`${w.date}T${w.time}+05:30`}>{w.time}</time>{hideHost
+            : <p>{w.venue} · <time dateTime={`${w.date}T${w.time}+05:30`}>{clock12(w.time)}</time>{hideHost
               ? bookable && <><br /><span className="ws-seats-inline">{`${left} seats left`}</span></>
               : <><br /><span className="ws-host-row"><WorkshopHost label="Host" host={w.host} slug={w.hostSlug} logo={w.hostLogo} />{bookable && <span className="ws-seats-inline">{`· ${left} seats left`}</span>}</span></>}</p>}
         </div>
