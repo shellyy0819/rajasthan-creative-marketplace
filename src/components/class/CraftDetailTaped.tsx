@@ -70,7 +70,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share, crumbs }: 
               {where && (
                 <li className="ct-glance-where">
                   <span className="ct-glance-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></svg></span>
-                  <div><span className="ct-label">WHERE</span><span className="ct-v">{venueWithoutCity(w.venue ?? '', w.city, w.cityState)}{w.venue && w.city ? ', ' : ''}{w.city && w.citySlug ? <Link href={`/cities/${w.citySlug}`}>{w.city}</Link> : w.city}</span><a className="ct-maps" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
+                  <div><span className="ct-label">WHERE</span><span className="ct-v">{venueWithoutCity(w.venue ?? '', w.city, w.cityState)}{w.venue && w.city ? ', ' : ''}{w.city && w.citySlug ? <Link href={`/cities/${w.citySlug}`}>{w.city}</Link> : w.city}{w.city ? ', India' : ''}</span><a className="ct-maps" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
                 </li>
               )}
               <li className="ct-glance-when">

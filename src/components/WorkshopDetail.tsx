@@ -5,6 +5,7 @@ import { describeSchedule, summarizePrices } from '@/lib/workshop-listing';
 import type { WorkshopSellerDetail } from '@/lib/workshop-detail';
 import './AdminTableControls.css';
 import { placeLine } from '@/lib/place-line';
+import { clock12 } from '@/lib/class-page';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const Row = ({ label, children }: { label: string; children?: React.ReactNode }) => (children ? <><dt>{label}</dt><dd>{children}</dd></> : null);
@@ -58,7 +59,7 @@ export function WorkshopDetail({ workshopId, title, onClose }: { workshopId: str
                 <Row label="Title">{w.title}</Row>
                 <Row label="Status">{STATUS[w.status] ?? w.status}</Row>
                 <Row label="Type">{w.kind === 'class' ? 'Online class' : w.kind}</Row>
-                <Row label="Starts">{`${day(w.date)}, ${w.time}`}</Row>
+                <Row label="Starts">{`${day(w.date)}, ${clock12(w.time)}`}</Row>
                 <Row label="Ends">{w.endsOn ? day(w.endsOn) : undefined}</Row>
                 <Row label="Schedule">{w.schedule ? describeSchedule(w.schedule) : undefined}</Row>
                 <Row label="Where">{w.mode === 'online' ? `Online${w.platform ? ` on ${w.platform}` : ''}` : placeLine(w.venue, w.city, w.cityState)}</Row>

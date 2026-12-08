@@ -65,13 +65,13 @@ describe('start and created dates', () => {
     expect(screen.getByRole('columnheader', { name: 'Starts' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Created' })).toBeTruthy();
     const row = screen.getByText('Lac Craft').closest('tr') as HTMLElement;
-    expect(row.textContent).toContain('1 Dec 2099, 16:30');
+    expect(row.textContent).toContain('1 Dec 2099, 4:30 pm');
     expect(row.textContent).toContain('18 Nov 2026, 7:35 pm');
   });
   it('a class shows its start date, and a listing with no created time shows a dash', () => {
     render(<WorkshopsAdmin initial={[yoga]} topics={topics} />);
     const row = screen.getByText('Morning Flow').closest('tr') as HTMLElement;
-    expect(row.textContent).toContain('5 Jan 2099, 07:00');
+    expect(row.textContent).toContain('5 Jan 2099, 7:00 am');
     expect(row.querySelectorAll('td')[5].textContent).toBe('—');
   });
 });

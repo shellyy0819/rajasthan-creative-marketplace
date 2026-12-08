@@ -10,6 +10,16 @@ import { WorkshopCard } from '@/components/WorkshopCard';
 const base = { id: 'w1', title: 'Trinket tray painting', host: 'Linking House', venue: 'Santacruz', date: '2099-12-28', time: '15:00', type: 'PAID', pricePaise: 99900, prices: [], images: [], languages: ['Hindi'], level: 'ALL', seats: 12, booked: 2, instagram: null, whatsapp: null, publicPhone: null, website: null, kind: 'workshop', mode: 'in-person' } as const;
 const render = (extra: object, over: object = {}) => renderToStaticMarkup(<WorkshopCard w={{ ...base, ...over, ...extra } as never} />);
 
+describe('the start time on a workshop card', () => {
+  it('is in am/pm, never 24-hour, and the machine-readable time keeps the 24-hour value', () => {
+    const html = render({});
+    expect(html).toContain('>3:00 pm</time>');
+    expect(html).not.toContain('>15:00<');
+    expect(html).toContain('dateTime="2099-12-28T15:00+05:30"');
+    expect(render({}, { time: '09:05' })).toContain('>9:05 am</time>');
+  });
+});
+
 describe('the host line on a workshop card', () => {
   it('links the host name to their profile and shows their photo', () => {
     const html = render({ hostSlug: 'linking-house-142ada70', hostLogo: 'https://cdn.example.com/logo.jpg' });

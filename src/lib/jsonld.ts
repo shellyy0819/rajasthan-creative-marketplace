@@ -72,7 +72,8 @@ export function workshopJsonLd(w: Workshop) {
     location: w.mode === 'online' ? virtual : w.mode === 'hybrid' ? [place, virtual] : place,
     organizer, performer: organizer, // the host runs the session; Google lists both as optional
     ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' })) }
-      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } } : {}), // a paid workshop with no price rows stays contact-only: no price is invented
+      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } }
+      : w.pricePaise > 0 ? { offers: { '@type': 'Offer', price: (w.pricePaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } } : {}), // the page shows this price, so the markup states it; no price at all means no offer
     ...(w.schedule ? { eventSchedule: {
       '@type': 'Schedule', repeatFrequency: w.schedule.repeat === 'monthly' ? 'P1M' : 'P1W', scheduleTimezone: 'Asia/Kolkata', startTime: w.schedule.time, duration: `PT${w.schedule.durationMin}M`,
       byDay: w.schedule.days.map(d => `https://schema.org/${DAY_IRI[d]}`),

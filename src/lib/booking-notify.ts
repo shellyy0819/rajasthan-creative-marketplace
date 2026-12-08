@@ -9,6 +9,7 @@ import { siteUrl } from './site';
 import { teamRecipients } from './workshop-notify';
 import type { Booking, Workshop } from './types';
 import { placeLine } from '@/lib/place-line';
+import { clock12 } from '@/lib/class-page';
 
 const oneLine = (v: string) => v.replace(/[\r\n]+/g, ' ').trim();
 const line = (label: string, value: string | number | undefined | null) => (value === undefined || value === null || value === '' ? '' : `${label}: ${value}\n`);
@@ -25,7 +26,7 @@ export async function hostEmailFor(workshopId: string): Promise<string | null> {
   return w.contactEmail || null;
 }
 
-const when = (w: Workshop) => `${w.date}${w.time ? ` at ${w.time}` : ''}${w.endsOn && w.endsOn !== w.date ? ` (until ${w.endsOn})` : ''}`;
+const when = (w: Workshop) => `${w.date}${w.time ? ` at ${clock12(w.time)}` : ''}${w.endsOn && w.endsOn !== w.date ? ` (until ${w.endsOn})` : ''}`;
 const where = (w: Workshop) => placeLine(w.venue, w.city, w.cityState);
 const totalText = (b: Booking) => (b.totalPaise > 0 ? `${money(b.totalPaise)} (pay the host directly; nothing is collected on Craftofy)` : 'Free');
 
