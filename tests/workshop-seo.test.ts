@@ -28,7 +28,14 @@ describe('workshopTitle', () => {
 
 describe('workshopDescription', () => {
   it('puts kind, date, place with the country, price and host first, then the host\'s own words', () => {
-    expect(workshopDescription(base, '₹999')).toBe("In person · Sun 20 Dec 2026, 2:00 pm · Roxanne's, Andheri, Mumbai, India · ₹999 · Hosted by Tinkerly. Pick your favorite design and bedazzle a glass tumbler.");
+    expect(workshopDescription(base, '₹999')).toBe("Offline in-person workshop · Sun 20 Dec 2026, 2:00 pm · Roxanne's, Andheri, Mumbai, India · ₹999 · Hosted by Tinkerly. Pick your favorite design and bedazzle a glass tumbler.");
+  });
+  it('says "in a cafe" only when the venue is one, and keeps hybrid as it was', () => {
+    expect(workshopDescription({ ...base, venue: 'Blue Door Cafe, Bandra' }, 'Free')).toMatch(/^Offline in-person workshop in a cafe · /);
+    expect(workshopDescription({ ...base, venue: 'Café Mondegar, Colaba' }, 'Free')).toMatch(/^Offline in-person workshop in a cafe · /);
+    expect(workshopDescription({ ...base, venue: 'Cafeteria Block, Andheri' }, 'Free')).not.toContain('cafe');
+    expect(workshopDescription(base, 'Free')).not.toContain('cafe');
+    expect(workshopDescription({ ...base, mode: 'hybrid' }, 'Free')).toMatch(/^In person and online · /);
   });
   it('shows the city once even when the venue already ends with it', () => {
     expect(workshopDescription(base, '₹999').match(/Mumbai/g)).toHaveLength(1);

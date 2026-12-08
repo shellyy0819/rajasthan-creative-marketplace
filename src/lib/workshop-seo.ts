@@ -27,10 +27,14 @@ export function workshopTitle(w: Listing): string {
   return dated.length + TITLE_SUFFIX.length <= TITLE_MAX ? dated : base;
 }
 
+/** A cafe is named only when the host's venue says so (the venue is free text), never assumed. */
+export const isCafeVenue = (venue: string | null | undefined) => !!venue && /\bcaf[eé]s?(?![a-z])|\bcoffee (shop|house)\b/i.test(venue);
+
 /** The facts people search by come first, because the description is cut at 160 characters; the host's own text follows. */
 export function workshopDescription(w: Listing, price: string): string {
   const online = isOnlineListing(w);
-  const kind = online ? `Online class${w.platform ? ` on ${w.platform}` : ''}` : w.mode === 'hybrid' ? 'In person and online' : 'In person';
+  // "Offline" and "in a cafe" are what people type for a session that is not on Zoom; the cafe only when the venue is one.
+  const kind = online ? `Online class${w.platform ? ` on ${w.platform}` : ''}` : w.mode === 'hybrid' ? 'In person and online' : `Offline in-person workshop${isCafeVenue(w.venue) ? ' in a cafe' : ''}`;
   const when = w.schedule ? describeSchedule(w.schedule)
     : w.date ? `${longDay(w.date)}${w.time ? `, ${clock12(w.time)}` : ''}${w.endsOn && w.endsOn !== w.date ? ` to ${shortDay(w.endsOn)}` : ''}` : '';
   const place = online ? '' : placeLine(w.venue, w.city, w.cityState);
