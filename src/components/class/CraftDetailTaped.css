@@ -75,9 +75,26 @@
 .ct-stack[data-count="1"] .ct-photo[data-slot="front"] { left: 10%; top: 12%; width: 80%; }
 .ct-photo-art[data-slot="front"] { cursor: default; }
 .ct-photo img { display: block; width: 100%; aspect-ratio: 4 / 3.4; object-fit: cover; background: var(--cream); }
+/* The frame clips the blurred copy (shared `.product-photo-bg` look from globals.css) that fills the bars around a photo shown whole, as on the product cards. It only shows on tablets and phones; on wide screens the photo is cropped to fill and needs none. */
+.ct-photo-frame { position: relative; display: block; overflow: hidden; isolation: isolate; background: var(--cream); }
+.ct-photo-frame > img:not(.product-photo-bg) { position: relative; z-index: 1; background: transparent; }
+.ct-photo .product-photo-bg { object-fit: cover; pointer-events: none; }
+@media (min-width: 901px) { .ct-photo .product-photo-bg { display: none; } }
 .ct-photo .cd-media { pointer-events: none; }
 .ct-photo .cd-art { aspect-ratio: 4 / 3.4; height: auto; width: 100%; border: 0; border-radius: 0; }
 .ct-tape { position: absolute; z-index: 1; top: -12px; left: 50%; width: 34%; height: 22px; transform: translateX(-50%) rotate(-5deg); background: var(--tape-marigold); }
+/* Under a thumb: a photo follows the finger (--dx, --rot set by PhotoStack) with no easing, lifts above the others, and springs back on release. Only sideways movement is taken, so the page still scrolls. */
+.ct-photo { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ct-photo[data-drag="true"] { transition: none; z-index: 3; cursor: grabbing; box-shadow: 0 22px 38px var(--ct-shadow); }
+.ct-photo[data-drag="true"][data-slot="front"] { transform: translateX(var(--dx, 0px)) rotate(calc(-4deg + var(--rot, 0deg))); }
+.ct-photo[data-drag="true"][data-slot="back"] { transform: translateX(var(--dx, 0px)) rotate(calc(7deg + var(--rot, 0deg))); }
+.ct-photo[data-drag="true"][data-slot="back2"] { transform: translateX(var(--dx, 0px)) rotate(calc(-8deg + var(--rot, 0deg))); }
+/* First-visit hint (PhotoStack sets data-hint): the front photo nudges sideways twice and a "Swipe" label shows; PhotoStack removes both after a few seconds or at the first touch. */
+@keyframes ct-nudge { 0%, 45%, 100% { transform: rotate(-4deg); } 20%, 65% { transform: translateX(-28px) rotate(-8deg); } }
+.ct-stack[data-hint="true"] .ct-photo[data-slot="front"] { animation: ct-nudge 1.8s ease-in-out .4s 1 both; }
+.ct-swipe-hint { position: absolute; left: 50%; bottom: 2%; z-index: 4; transform: translateX(-50%); padding: 5px 12px; border-radius: 30px; background: var(--ink); color: var(--paper); font: 700 11px var(--font-sans); letter-spacing: .5px; white-space: nowrap; pointer-events: none; animation: ct-hint-in .4s ease .3s both; }
+@keyframes ct-hint-in { from { opacity: 0; transform: translateX(-50%) translateY(6px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ct-stack[data-hint="true"] .ct-photo[data-slot="front"] { animation: none; } .ct-swipe-hint { animation: none; } }
 .ct-photo[data-slot="back"] .ct-tape { background: var(--tape-leaf); }
 .ct-photo[data-slot="back2"] .ct-tape { background: var(--tape-rose); }
 
@@ -124,6 +141,16 @@
 .ct-tile a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .ct-tile a:hover { color: var(--green-d); }
 .ct-maps { font-size: 11px; }
+/* The date and place under the description, on the band: tokens only, so dark mode follows. Sizes are the tiles' own (.ct-label, .ct-v, .ct-s). */
+.ct-glance { list-style: none; margin: 10px 0 0; padding: 20px 0 0; border-top: 1px solid color-mix(in srgb, var(--haveli-ink) 22%, transparent); display: flex; flex-direction: column; gap: 18px; }
+.ct-glance li { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.ct-glance li > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
+.ct-glance-icon { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--haveli-ink) 35%, transparent); color: var(--haveli-ink); display: grid; place-items: center; }
+.ct-glance .ct-label, .ct-glance .ct-s, .ct-glance .ct-maps { color: var(--haveli-soft); }
+.ct-glance .ct-v { color: var(--haveli-ink); font-weight: 600; }
+.ct-glance a { color: var(--haveli-ink); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
+.ct-glance a.ct-maps { color: var(--haveli-soft); }
+.ct-glance a:hover { color: var(--marigold); }
 .ct-host { background: var(--card-2); border: 1px solid var(--line); display: flex; gap: 14px; align-items: flex-start; }
 .ct-host-text { min-width: 0; }
 .ct-avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--chip-green); color: var(--green-d); display: grid; place-items: center; font-weight: 700; }
@@ -171,6 +198,8 @@
   .ct-photo img { object-fit: contain; }
 }
 @media (max-width: 760px) {
+  /* Phones: the photos fill the page width (up to the stack's own 420px) instead of the tablet height cap, so they are as big as they can be. */
+  .ct-stack { width: 100%; max-width: min(100%, 420px); height: auto; }
   .ct-wrap { padding-inline: 16px; }
   .ct-hero { padding-bottom: 96px; }
   .ct-book { padding: 22px 18px 18px; gap: 14px 20px; }
