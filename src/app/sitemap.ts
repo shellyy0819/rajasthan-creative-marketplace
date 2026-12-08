@@ -3,13 +3,15 @@ import { requestOrigin } from '@/lib/request-origin';
 import { listProducts, listWorkshops, productSlug, workshopSlug } from '@/lib/catalog';
 import { listActiveCities } from '@/lib/cities';
 import { listCategoryIndex, listCategoryLastModified } from '@/lib/category-pages';
+import { latest, listListingModified } from '@/lib/sitemap-dates';
 
 export const dynamic = 'force-dynamic';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = await requestOrigin();
   const abs = (p: string) => origin + p;
-  const [products, workshops, cities, cats, catChanged] = await Promise.all([listProducts(), listWorkshops(), listActiveCities(), listCategoryIndex(), listCategoryLastModified()]);
+  const [products, workshops, cities, cats, catChanged, changed] = await Promise.all([listProducts(), listWorkshops(), listActiveCities(), listCategoryIndex(), listCategoryLastModified(), listListingModified()]);
+  const lastmod = (d: Date | undefined) => (d ? { lastModified: d } : {});
   return [
     { url: abs('/'), changeFrequency: 'weekly', priority: 1 },
     // An empty list page is a soft 404 to search engines: list /shop and /workshops only while they have something.
@@ -20,9 +22,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: abs('/trending'), changeFrequency: 'daily', priority: 0.6 },
     ...['/about', '/blogs', '/contact', '/help'].map(path => ({ url: abs(path), changeFrequency: 'monthly' as const, priority: 0.4 })),
     ...cities.map(c => ({ url: abs(`/cities/${c.slug}`), changeFrequency: 'weekly' as const, priority: 0.7 })),
-    ...products.map(p => ({ url: abs(`/products/${productSlug(p)}`), changeFrequency: 'weekly' as const, priority: 0.8 })),
+    ...products.map(p => ({ url: abs(`/products/${productSlug(p)}`), changeFrequency: 'weekly' as const, priority: 0.8, ...lastmod(changed.products.get(p.id)) })),
     // One profile per person: makers with products and hosts with a published class or workshop.
-    ...[...new Set([...products.map(p => p.sellerSlug), ...workshops.map(w => w.hostSlug)].filter((x): x is string => !!x))].map(slug => ({ url: abs(`/artists/${slug}`), changeFrequency: 'weekly' as const, priority: 0.6 })),
-    ...workshops.map(w => ({ url: abs(`/workshops/${workshopSlug(w)}`), changeFrequency: 'weekly' as const, priority: 0.8 })),
+    // A profile changed when its newest piece or class did.
+    ...[...new Set([...products.map(p => p.sellerSlug), ...workshops.map(w => w.hostSlug)].filter((x): x is string => !!x))].map(slug => ({
+      url: abs(`/artists/${slug}`), changeFrequency: 'weekly' as const, priority: 0.6,
+      ...lastmod(latest([...products.filter(p => p.sellerSlug === slug).map(p => changed.products.get(p.id)), ...workshops.filter(w => w.hostSlug === slug).map(w => changed.workshops.get(w.id))])),
+    })),
+    ...workshops.map(w => ({ url: abs(`/workshops/${workshopSlug(w)}`), changeFrequency: 'weekly' as const, priority: 0.8, ...lastmod(changed.workshops.get(w.id)) })),
   ];
 }

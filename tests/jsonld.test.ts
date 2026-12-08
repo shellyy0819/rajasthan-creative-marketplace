@@ -52,6 +52,11 @@ describe('workshopJsonLd', () => {
     expect(j).not.toHaveProperty('offers');
     expect(j).not.toHaveProperty('remainingAttendeeCapacity');
   });
+  it('leaves the place name out when the listing has no venue, instead of an empty string', () => {
+    const j = workshopJsonLd({ ...workshop, venue: null }) as any;
+    expect(j.location).not.toHaveProperty('name');
+    expect(j.location.address.addressLocality).toBe('Udaipur');
+  });
   it('links the organizer to the host profile and names the host as performer, only when the host has a page', () => {
     const withPage = workshopJsonLd({ ...workshop, hostSlug: 'shauk-and-stuff' }) as any;
     expect(withPage.organizer).toEqual({ '@type': 'Organization', name: 'Shauk and Stuff', url: 'https://rr.test/artists/shauk-and-stuff' });

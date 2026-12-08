@@ -26,4 +26,15 @@ describe('sitemap profiles', () => {
     await createWorkshop({ ...online, hostId: swati.id, status: 'DRAFT' });
     expect((await sitemap()).map(e => e.url)).not.toContain(`https://x.test/artists/${artistSlug('Swati Rao', swati.id)}`);
   });
+  it('gives workshop and profile entries the date the listing last changed', async () => {
+    const swati = await makeSeller('swati@x.co', 'Swati Rao');
+    await createWorkshop({ ...online, hostId: swati.id });
+    const entries = await sitemap();
+    const w = entries.find(e => e.url.includes('/workshops/') && e.url !== 'https://x.test/workshops');
+    const a = entries.find(e => e.url === `https://x.test/artists/${artistSlug('Swati Rao', swati.id)}`);
+    expect(w?.lastModified).toBeInstanceOf(Date);
+    // A profile is as new as its newest listing, so never older than the workshop it hosts.
+    expect(a?.lastModified).toBeInstanceOf(Date);
+    expect((a!.lastModified as Date).getTime()).toBeGreaterThanOrEqual((w!.lastModified as Date).getTime());
+  });
 });
