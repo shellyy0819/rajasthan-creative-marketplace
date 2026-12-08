@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { describeSchedule, summarizePrices } from '@/lib/workshop-listing';
 import type { WorkshopSellerDetail } from '@/lib/workshop-detail';
 import './AdminTableControls.css';
+import { placeLine } from '@/lib/place-line';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 const Row = ({ label, children }: { label: string; children?: React.ReactNode }) => (children ? <><dt>{label}</dt><dd>{children}</dd></> : null);
@@ -60,7 +61,7 @@ export function WorkshopDetail({ workshopId, title, onClose }: { workshopId: str
                 <Row label="Starts">{`${day(w.date)}, ${w.time}`}</Row>
                 <Row label="Ends">{w.endsOn ? day(w.endsOn) : undefined}</Row>
                 <Row label="Schedule">{w.schedule ? describeSchedule(w.schedule) : undefined}</Row>
-                <Row label="Where">{w.mode === 'online' ? `Online${w.platform ? ` on ${w.platform}` : ''}` : [w.venue, w.city].filter(Boolean).join(', ')}</Row>
+                <Row label="Where">{w.mode === 'online' ? `Online${w.platform ? ` on ${w.platform}` : ''}` : placeLine(w.venue, w.city, w.cityState)}</Row>
                 <Row label="Meeting link (private)">{w.joinLink ? <a href={w.joinLink} target="_blank" rel="noopener noreferrer">{w.joinLink}</a> : undefined}</Row>
                 <Row label="Price">{w.prices.length ? summarizePrices(w.prices).all.map(p => <div key={p}>{p}</div>) : undefined}</Row>
                 <Row label="Languages">{w.languages.length ? w.languages.join(', ') : undefined}</Row>

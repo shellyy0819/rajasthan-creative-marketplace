@@ -20,6 +20,7 @@ import './CraftDetail.css';
 import './CraftDetailTaped.css';
 import './ClassDetailTaped.css';
 import { EndedActions } from './EndedActions'; // after the page's own stylesheets so its bar rules win
+import { placeLine, venueWithoutCity } from '@/lib/place-line';
 
 function Button({ c, outline, w, primary }: { c: Channel; outline?: boolean; w: Workshop; primary?: boolean }) {
   return (
@@ -51,7 +52,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share,
   const level = w.level ? (w.level === 'beginner' ? 'Beginners' : LEVEL_LABEL[w.level]) : '';
   const languages = w.languages.join(', ');
   const live = `Live on ${w.platform ?? 'video call'}`;
-  const where = w.mode !== 'online' ? [w.venue, w.city].filter(Boolean).join(', ') : '';
+  const where = w.mode !== 'online' ? placeLine(w.venue, w.city, w.cityState) : '';
   const starts = w.endsOn && w.endsOn !== w.date ? `${fullDate(w.date)} to ${fullDate(w.endsOn)}` : w.endsOn ? fullDate(w.date) : `From ${fullDate(w.date)}`;
   const perClass = (amount: number, sessions: number | null) => (sessions && sessions > 1 && amount > 0 ? `${sessions} sessions · about ${money(Math.round(amount / sessions))} a class` : sessions ? `${sessions} ${sessions === 1 ? 'session' : 'sessions'}` : '');
   // The small tiles under the instructor: each only when its data exists; the grid spreads the ones that are there (data-row2 is how many).
@@ -124,7 +125,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share,
             </div>
             <div className="ct-where-text">
               <span className="ct-label">WHERE</span>
-              <span className="ct-v">{where ? <>{w.venue}{w.venue && w.city ? ', ' : ''}{w.city && w.citySlug ? <Link href={`/cities/${w.citySlug}`}>{w.city}</Link> : w.city}</> : live}</span>
+              <span className="ct-v">{where ? <>{venueWithoutCity(w.venue ?? '', w.city, w.cityState)}{w.venue && w.city ? ', ' : ''}{w.city && w.citySlug ? <Link href={`/cities/${w.citySlug}`}>{w.city}</Link> : w.city}</> : live}</span>
               {where
                 ? <><a className="ct-maps" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a>{w.mode === 'hybrid' && <span className="ct-s">Also live on {w.platform ?? 'video call'}</span>}</>
                 : <span className="ct-s">The meeting link is sent to you privately.</span>}

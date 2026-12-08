@@ -18,6 +18,7 @@ import './ClassDetail.css';
 import './CraftDetail.css';
 import './CraftDetailTaped.css';
 import { EndedActions } from './EndedActions'; // after the page's own stylesheets so its bar rules win
+import { placeLine, venueWithoutCity } from '@/lib/place-line';
 
 /** Seat dots up to this many seats; above it the plain bar. */
 const MAX_DOTS = 24;
@@ -33,7 +34,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share, crumbs }: 
   const seats = w.seats;
   const left = seats === null ? null : Math.max(0, seats - w.booked);
   const bookable = !ended && seats !== null && left !== null && left > 0;
-  const where = [w.venue, w.city].filter(Boolean).join(', ');
+  const where = placeLine(w.venue, w.city, w.cityState);
   const when = `${fullDate(w.date)}, ${clock12(w.time)}${w.endsOn && w.endsOn !== w.date ? ` to ${fullDate(w.endsOn)}` : ''}`;
   const soon = ended ? null : startsIn(w.date, now);
   const free = w.type === 'FREE';
@@ -110,7 +111,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share, crumbs }: 
             <div className="ct-tile ct-where">
               <svg className="ct-tile-arch" aria-hidden="true" width="120" height="120" viewBox="0 0 120 120"><path d="M10 120 V60 Q10 10 60 10 Q110 10 110 60 V120" strokeWidth="6" /><path d="M30 120 V64 Q30 30 60 30 Q90 30 90 64 V120" strokeWidth="2" /></svg>
               <div className="ct-pin" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z" /><circle cx="12" cy="10" r="2.5" /></svg></div>
-              <div className="ct-where-text"><span className="ct-label">WHERE</span><span className="ct-v">{w.venue}{w.venue && w.city ? ', ' : ''}{w.city && w.citySlug ? <Link href={`/cities/${w.citySlug}`}>{w.city}</Link> : w.city}</span><a className="ct-maps" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
+              <div className="ct-where-text"><span className="ct-label">WHERE</span><span className="ct-v">{venueWithoutCity(w.venue ?? '', w.city, w.cityState)}{w.venue && w.city ? ', ' : ''}{w.city && w.citySlug ? <Link href={`/cities/${w.citySlug}`}>{w.city}</Link> : w.city}</span><a className="ct-maps" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}`} target="_blank" rel="noopener noreferrer">Open in Maps</a></div>
             </div>
           )}
           <div className="ct-tile ct-b2 ct-host">

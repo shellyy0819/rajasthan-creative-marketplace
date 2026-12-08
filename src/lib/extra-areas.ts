@@ -5,6 +5,7 @@ import { verifyCityRef } from './city-ref';
 import { ApiError } from './errors';
 import { DEFAULT_EXTRA_AREAS, MAX_EXTRA_AREAS, type ExtraArea } from './extra-areas-shared';
 import { bad, obj, text } from './validate';
+import { invalidateWorkshops } from './workshop-cache';
 
 const KEY = 'extra-areas';
 const sameArea = (a: Pick<ExtraArea, 'osmType' | 'osmId'>, b: Pick<ExtraArea, 'osmType' | 'osmId'>) => a.osmType === b.osmType && a.osmId === b.osmId;
@@ -93,7 +94,7 @@ export async function renameExtraArea(input: unknown, actorEmail: string, q?: Q)
   const name = text(raw.name, 'name', 80);
   if (name.length < 2) throw bad('name must be 2 to 80 characters.');
   const target = { osmType: raw.osmType, osmId: raw.osmId };
-  return withExtraAreasLock(async tx => {
+  const result = await withExtraAreasLock(async tx => {
     const current = await getExtraAreas(tx);
     const area = current.find(a => sameArea(a, target));
     if (!area) throw new ApiError(404, 'That area is not in the list.');
@@ -104,6 +105,8 @@ export async function renameExtraArea(input: unknown, actorEmail: string, q?: Q)
     await tx.update(cities).set({ name }).where(and(eq(cities.osmType, target.osmType), eq(cities.osmId, target.osmId)));
     return next;
   }, q);
+  invalidateWorkshops();
+  return result;
 }
 
 /**

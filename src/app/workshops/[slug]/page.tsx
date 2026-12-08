@@ -17,6 +17,7 @@ import { CraftDetail } from '@/components/class/CraftDetail';
 import { CraftDetailTaped } from '@/components/class/CraftDetailTaped';
 import { DesignPreviewBar } from '@/components/DesignPreviewBar';
 import { designForRequest } from '@/lib/workshop-design-request';
+import { placeLine } from '@/lib/place-line';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ slug: string }> };
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: online ? `${w.title} — online class` : `${w.title} — workshop in ${w.city}`,
     description: online
       ? `${w.description} Online${w.platform ? ` on ${w.platform}` : ''}. Hosted by ${w.host}. ${price}.`
-      : `${w.description} ${w.date} at ${w.venue}, ${w.city}. Hosted by ${w.host}. ${price}.`,
+      : `${w.description} ${w.date} at ${placeLine(w.venue, w.city, w.cityState)}. Hosted by ${w.host}. ${price}.`,
     path: `/workshops/${workshopSlug(w)}`,
     image: false,
     // An ended event keeps its page for people who hold the link, but it is not something to find in search.

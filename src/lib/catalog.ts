@@ -7,6 +7,7 @@ import { normalizeQuery, textSearch } from './search';
 import { productSlug, workshopSlug } from './catalog-shared';
 import type { Product, Workshop } from './types';
 import { isCurrent, lastDay } from './workshop-listing';
+import { cachedRead } from './workshop-cache';
 
 export { DEFAULT_CATEGORIES, productSlug, workshopSlug } from './catalog-shared';
 
@@ -90,19 +91,22 @@ export async function countProductsByCategory(): Promise<{ name: string; count: 
  * with a notice). Online classes have no city, so a city filter never matches them.
  */
 export async function listWorkshops(f: WorkshopFilter = {}): Promise<Workshop[]> {
-  const where: (SQL | undefined)[] = [eq(workshopsT.status, 'APPROVED')];
-  if (!anyCity(f.city)) {
-    const city = await getCityByNameOrSlug(f.city!);
-    if (!city) return [];
-    where.push(inArray(workshopsT.cityId, await sameCityIds(city)));
-  }
-  if (f.type && f.type !== 'ALL') where.push(eq(workshopsT.type, f.type));
-  if (f.mode === 'online') where.push(inArray(workshopsT.mode, ['online', 'hybrid']));
-  if (f.mode === 'in_person') where.push(inArray(workshopsT.mode, ['in_person', 'hybrid']));
-  const search = textSearch(workshopDoc, f.q);
-  where.push(search.where);
-  const rows = await workshopsQuery(getDb()).where(and(...where)).orderBy(...(search.rank ? [desc(search.rank)] : []), ...idOrder(workshopsT));
-  const all = await withPrices(getDb(), rows.map(toWorkshop));
+  // The database part is cached (shared by every visitor until a workshop changes); which ones are on or ended is decided here, from the clock, on every read.
+  const all = await cachedRead(['workshops', 'list', f.city ?? '', f.type ?? '', f.mode ?? '', f.q ?? ''], async () => {
+    const where: (SQL | undefined)[] = [eq(workshopsT.status, 'APPROVED')];
+    if (!anyCity(f.city)) {
+      const city = await getCityByNameOrSlug(f.city!);
+      if (!city) return [];
+      where.push(inArray(workshopsT.cityId, await sameCityIds(city)));
+    }
+    if (f.type && f.type !== 'ALL') where.push(eq(workshopsT.type, f.type));
+    if (f.mode === 'online') where.push(inArray(workshopsT.mode, ['online', 'hybrid']));
+    if (f.mode === 'in_person') where.push(inArray(workshopsT.mode, ['in_person', 'hybrid']));
+    const search = textSearch(workshopDoc, f.q);
+    where.push(search.where);
+    const rows = await workshopsQuery(getDb()).where(and(...where)).orderBy(...(search.rank ? [desc(search.rank)] : []), ...idOrder(workshopsT));
+    return withPrices(getDb(), rows.map(toWorkshop));
+  });
   const current = all.filter(w => isCurrent(w));
   if (f.status === 'open' || (!f.status && !f.includeEnded)) return current;
   const ended = all.filter(w => !isCurrent(w)).sort((a, b) => (lastDay(b) ?? '').localeCompare(lastDay(a) ?? ''));
@@ -138,7 +142,10 @@ export async function getProductBySlug(slug: string): Promise<Product | undefine
 export async function getWorkshopBySlug(slug: string): Promise<Workshop | undefined> {
   const id = slug.slice(slug.lastIndexOf('-') + 1);
   if (!/^w\d+$/.test(id)) return undefined;
-  const [row] = await workshopsQuery(getDb()).where(and(eq(workshopsT.id, id), eq(workshopsT.status, 'APPROVED')));
-  const w = row && (await withPrices(getDb(), [toWorkshop(row)]))[0];
-  return w && workshopSlug(w) === slug ? w : undefined;
+  const w = await cachedRead(['workshops', 'slug', slug], async () => {
+    const [row] = await workshopsQuery(getDb()).where(and(eq(workshopsT.id, id), eq(workshopsT.status, 'APPROVED')));
+    const found = row && (await withPrices(getDb(), [toWorkshop(row)]))[0];
+    return found && workshopSlug(found) === slug ? found : null; // JSON has no undefined: "not found" is null in the cache
+  });
+  return w ?? undefined;
 }

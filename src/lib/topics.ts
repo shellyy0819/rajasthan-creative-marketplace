@@ -4,6 +4,7 @@ import { workshopTopics } from '../db/schema';
 import { ApiError } from './errors';
 import { checkCategoryName } from './category-name';
 import { bad, obj } from './validate';
+import { invalidateWorkshops } from './workshop-cache';
 
 export type TopicOption = { id: number; name: string };
 export type Topic = { id: number; slug: string; name: string; parentId: number | null; active: boolean };
@@ -51,5 +52,6 @@ export async function createTopic(input: unknown): Promise<Topic> {
 export async function setTopicActive(id: number, active: boolean): Promise<Topic> {
   const [row] = await getDb().update(workshopTopics).set({ active }).where(eq(workshopTopics.id, id)).returning();
   if (!row) throw new ApiError(404, 'Topic not found.');
+  invalidateWorkshops();
   return { id: row.id, slug: row.slug, name: row.name, parentId: row.parentId, active: row.active };
 }
