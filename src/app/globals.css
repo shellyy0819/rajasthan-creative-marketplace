@@ -4344,6 +4344,8 @@ body.modal-open {
   place-items: center;
   padding: 56px 64px;
   background: #0b0e0bf0;
+  /* Sideways swipes belong to the viewer (they switch photos); vertical ones stay the browser's. */
+  touch-action: pan-y;
 }
 .photo-viewer img {
   max-width: 100%;

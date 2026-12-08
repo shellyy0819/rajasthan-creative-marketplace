@@ -85,6 +85,16 @@ describe('the taped workshop page behaviour on small screens and for reduced mot
     // After the hover rules, so a dragged back photo is not held by its hover tilt.
     expect(css.indexOf('.ct-photo[data-drag="true"] {')).toBeGreaterThan(css.indexOf('.ct-photo[data-slot="back2"]:hover'));
   });
+  it('on phones the photos fill the width of the page instead of the tablet height cap', () => {
+    expect(css).toMatch(/@media \(max-width: 760px\) \{[^@]*\.ct-stack \{[^}]*width: 100%[^}]*max-width: min\(100%, 420px\)[^}]*height: auto/);
+  });
+  it('the date and place in the band use the band tokens, so dark mode follows, and the site label and value sizes', () => {
+    expect(rule(css, '.ct-glance')).toMatch(/border-top:[^;]*var\(--haveli-ink\)/);
+    expect(rule(css, '.ct-glance .ct-v')).toMatch(/color: var\(--haveli-ink\)/);
+    expect(css).toMatch(/\.ct-glance \.ct-label, \.ct-glance \.ct-s, \.ct-glance \.ct-maps \{[^}]*color: var\(--haveli-soft\)/);
+    expect(rule(css, '.ct-glance-icon')).toMatch(/border: 1px solid[^;]*var\(--haveli-ink\)/);
+    expect(css).not.toMatch(/\.ct-glance[^{]*\{[^}]*font-size: (?!1[0-4]px)/); // nothing bigger than the 14px values on this page
+  });
   it('photos swap in 0.7s and the stack is height-capped on tablets and phones', () => {
     expect(rule(css, '.ct-photo')).toMatch(/transition:[^;]*\.7s cubic-bezier\(\.2, \.8, \.2, 1\)/);
     expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*\.ct-stack \{[^}]*height: clamp\(220px, 42vw, 340px\)/);

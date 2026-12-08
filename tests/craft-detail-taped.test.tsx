@@ -36,16 +36,15 @@ describe('the taped workshop page', () => {
     const h = html();
     expect(h).toMatch(/^<div class="ct">/);
     expect(h).toContain('<h1 id="ct-h1">Block printing on cotton</h1>');
-    for (const s of ['WORKSHOP · BLOCK PRINTING · JAIPUR', '8 of 12 seats left', '₹1,200', 'per person', 'What you will make', 'A cotton tote bag', 'Printed with a border.', 'Included', 'What to bring', 'Masala chai', 'Old clothes', 'Open in Maps', 'Hands-on printing with wooden blocks.']) expect(text(h), s).toContain(s);
+    for (const s of ['8 of 12 seats left', '₹1,200', 'per person', 'What you will make', 'A cotton tote bag', 'Printed with a border.', 'Included', 'What to bring', 'Masala chai', 'Old clothes', 'Open in Maps', 'Hands-on printing with wooden blocks.']) expect(text(h), s).toContain(s);
     expect(h).toContain('class="ct-squiggle"');
     expect(h).toContain('data-reserve');
     expect(h).toContain('22 Nov 2026, 4:00 pm');
-    expect(h).toContain('>SUN<');
     expect(h).toContain('Starts in 3 days');
     expect(h).toContain('<a href="/cities/jaipur">Jaipur</a>');
     expect(h).toContain('https://www.google.com/maps/search/?api=1&amp;query=Rang%20Studio%2C%20Bani%20Park%2C%20Jaipur');
     expect(h).toContain('aria-label="Workshop at a glance"');
-    for (const c of ['ct-when', 'ct-where', 'ct-host', 'ct-for', 'ct-group', 'ct-book', 'ct-band', 'ct-garland', 'ct-tassel', 'ct-frieze']) expect(h, c).toContain(c);
+    for (const c of ['ct-glance', 'ct-host', 'ct-for', 'ct-group', 'ct-book', 'ct-band', 'ct-garland', 'ct-tassel', 'ct-frieze']) expect(h, c).toContain(c);
     expect(h).toContain('12 people at most');
     expect(h).toContain('Ages 14 and over');
     expect(h).toContain('About the host');
@@ -54,11 +53,51 @@ describe('the taped workshop page', () => {
     expect(h.indexOf('data-reserve')).toBeLessThan(h.indexOf('Workshop at a glance'));
   });
 
-  it('the eyebrow follows the kind', () => {
-    expect(text(html({ kind: 'market' } as never))).toContain('FLEA MARKET ·');
-    expect(text(html({ kind: 'meetup' } as never))).toContain('MEETUP ·');
-    expect(text(html({ kind: 'popup' } as never))).toContain('POP-UP ·');
-    expect(html({ topic: null, city: null } as never)).toContain('<p class="ct-eyebrow">WORKSHOP</p>');
+  /** The eyebrow's visible text, or null when the page has none. */
+  const eyebrow = (h: string) => { const m = h.match(/<p class="ct-eyebrow">(.*?)<\/p>/); return m ? text(m[1]) : null; };
+
+  it('the eyebrow carries only what the top of the page does not already say: the topic, and the kind when it is not a plain workshop', () => {
+    expect(eyebrow(html())).toBe('BLOCK PRINTING'); // not "WORKSHOP": the breadcrumb already says Workshops; not the city: the WHERE tile says it
+    expect(html()).toContain('class="ct-squiggle"');
+    expect(eyebrow(html({ kind: 'market' } as never))).toBe('FLEA MARKET · BLOCK PRINTING');
+    expect(eyebrow(html({ kind: 'meetup' } as never))).toBe('MEETUP · BLOCK PRINTING');
+    expect(eyebrow(html({ kind: 'popup' } as never))).toBe('POP-UP · BLOCK PRINTING');
+  });
+
+  it('a plain workshop with no topic has no eyebrow at all, and never shows the city there', () => {
+    const h = html({ topic: null } as never);
+    expect(h).not.toContain('ct-eyebrow');
+    expect(h).toContain('<h1 id="ct-h1">Block printing on cotton</h1>');
+    expect(eyebrow(html({ kind: 'meetup', topic: null } as never))).toBe('MEETUP');
+    for (const x of [html(), html({ kind: 'market' } as never)]) expect(eyebrow(x)).not.toMatch(/JAIPUR/i);
+  });
+
+  /** The When and Where facts sit in the green band, under the description, and nowhere else: not repeated in the tiles below. */
+  const band = (h: string) => h.slice(h.indexOf('<section class="ct-band'), h.indexOf('</section>'));
+  const bento = (h: string) => h.slice(h.indexOf('<section class="ct-bento'));
+
+  it('shows where and when under the description, in the band, the place first', () => {
+    const h = html();
+    const b = band(h);
+    expect(b).toContain('class="ct-glance"');
+    expect(b.indexOf('ct-lead')).toBeLessThan(b.indexOf('ct-glance'));
+    expect(b.indexOf('ct-glance')).toBeLessThan(b.indexOf('ct-media'));
+    expect(b.indexOf('>WHERE<')).toBeLessThan(b.indexOf('>WHEN<'));
+    expect(text(b)).toContain('Rang Studio, Bani Park, Jaipur');
+    expect(b).toContain('<a href="/cities/jaipur">Jaipur</a>');
+    expect(b).toContain('https://www.google.com/maps/search/?api=1&amp;query=Rang%20Studio%2C%20Bani%20Park%2C%20Jaipur');
+    expect(b).toContain('Open in Maps');
+    expect(b).toContain('<time dateTime="2026-11-22T16:00+05:30">22 Nov 2026, 4:00 pm</time>');
+    expect(b).toContain('Starts in 3 days');
+  });
+
+  it('says each of them once: the tiles below no longer carry When or Where', () => {
+    const h = html();
+    const t = bento(h);
+    for (const s of ['ct-when', 'ct-where', '>WHEN<', '>WHERE<', 'Open in Maps', 'Jaipur', '22 Nov 2026', 'Starts in']) expect(t, s).not.toContain(s);
+    expect(t).not.toContain('data-row1');
+    for (const s of ['Jaipur', '22 Nov 2026', 'Open in Maps']) expect(text(h).split(s).length - 1, s).toBe(1); // the visible words (the maps link also holds the city in its address)
+    expect(t).toContain('ct-host');
   });
 
   it('a free listing says Free and no per-person price', () => {
@@ -134,10 +173,18 @@ describe('the taped workshop page', () => {
 
   it('leaves out tiles whose data is missing', () => {
     const h = html({ venue: null, city: null, citySlug: null, level: null, languages: [], minAge: null } as never);
-    expect(h).not.toContain('ct-where');
+    expect(h).not.toContain('ct-glance-where');
     expect(h).not.toContain('Open in Maps');
     expect(h).not.toContain('ct-for');
+    expect(h).toContain('ct-glance-when'); // the date is always known
     expect(html({ citySlug: null } as never)).not.toContain('/cities/');
+  });
+
+  it('an ended event keeps its date and place in the band, without the countdown', () => {
+    const h = html({}, true);
+    expect(band(h)).toContain('ct-glance-where');
+    expect(band(h)).toContain('22 Nov 2026');
+    expect(h).not.toContain('Starts in');
   });
 
   it('two makes with the same title both appear', () => {
