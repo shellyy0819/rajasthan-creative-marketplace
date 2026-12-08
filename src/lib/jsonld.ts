@@ -57,7 +57,7 @@ const DAY_IRI: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'W
 
 export function workshopJsonLd(w: Workshop) {
   const path = `/workshops/${workshopSlug(w)}`;
-  const place = { '@type': 'Place', name: w.venue ?? '', address: { '@type': 'PostalAddress', addressLocality: w.city, ...(w.cityState ? { addressRegion: w.cityState } : {}), addressCountry: 'IN' } };
+  const place = { '@type': 'Place', ...(w.venue ? { name: w.venue } : {}), address: { '@type': 'PostalAddress', addressLocality: w.city, ...(w.cityState ? { addressRegion: w.cityState } : {}), addressCountry: 'IN' } };
   // The host's own page, only when it has one (a published listing whose host has an account); never a guessed address.
   const organizer = { '@type': 'Organization', name: w.host, ...(w.hostSlug ? { url: abs(`/artists/${w.hostSlug}`) } : {}) };
   const virtual = { '@type': 'VirtualLocation', url: abs(path) }; // the join link is never published; the listing page is the place to find the class
