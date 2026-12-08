@@ -8,6 +8,7 @@ import type { SessionUser } from './authz';
 import { ApiError } from './errors';
 import type { Booking, Order } from './types';
 import { isCurrent } from './workshop-listing';
+import { invalidateWorkshops } from './workshop-cache';
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown, fallback: string, max: number) => String(v ?? fallback).slice(0, max) || fallback;
@@ -63,7 +64,7 @@ export async function createBooking(input: unknown, userEmail: string): Promise<
   const qty = Number(b.quantity ?? 1);
   const workshopId = typeof b.workshopId === 'string' ? b.workshopId : '';
 
-  return getDb().transaction(async tx => {
+  const booking = await getDb().transaction(async tx => {
     const guest = await ensureUser(tx, userEmail);
     const [w] = await tx.select().from(workshopsT)
       .where(and(eq(workshopsT.id, workshopId), eq(workshopsT.status, 'APPROVED'))).for('update');
@@ -87,6 +88,8 @@ export async function createBooking(input: unknown, userEmail: string): Promise<
     await tx.update(workshopsT).set({ booked: sql`${workshopsT.booked} + ${qty}`, updatedAt: new Date() }).where(eq(workshopsT.id, w.id));
     return toBooking(row, guest.email);
   });
+  invalidateWorkshops(); // seats left changed: the list and the page re-read it
+  return booking;
 }
 
 const ownedBy = (u: SessionUser) => (u.role === 'admin' ? undefined : sql`lower(${users.email}) = ${u.email.toLowerCase()}`);

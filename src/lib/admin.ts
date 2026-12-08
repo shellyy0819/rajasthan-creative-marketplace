@@ -16,6 +16,7 @@ import { markRequestListed } from './workshop-requests';
 import { loadImages, parseImages, resolveImages, saveImages, unreferencedKeys } from './product-images';
 import { deleteObjects, storageConfig } from './storage';
 import type { AdminProduct, Workshop } from './types';
+import { invalidateWorkshops } from './workshop-cache';
 
 const PRODUCT_KEYS = ['name', 'category', 'sourcingTypeId', 'cityId', 'cityRef', 'pricePaise', 'description', 'stock', 'status', 'images', 'workshopId', 'pickupLocation'] as const;
 const WORKSHOP_KEYS = [
@@ -273,7 +274,7 @@ export async function createWorkshop(input: unknown, adminEmail?: string): Promi
   const hostId = optionalUuid(raw.hostId, 'hostId');
   const sourceRequestId = optionalUuid(raw.sourceRequestId, 'sourceRequestId');
   const data = validateWorkshop(raw);
-  return getDb().transaction(async tx => {
+  const result = await getDb().transaction(async tx => {
     await requireHost(tx, hostId);
     await requireTopic(tx, data.topicId);
     if (data.status === 'APPROVED') await assertNoOtherPublished(tx, sourceRequestId);
@@ -285,6 +286,8 @@ export async function createWorkshop(input: unknown, adminEmail?: string): Promi
     if (sourceRequestId) await markRequestListed(tx, sourceRequestId, id);
     return loadWorkshop(tx, id);
   });
+  invalidateWorkshops(); // after the commit, so nobody re-caches the old data
+  return result;
 }
 
 /** `owns` and `keepStatus` are for a seller editing their own listing: the check and the kept status use the locked row, so nothing can change in between. */
@@ -292,7 +295,7 @@ export async function updateWorkshop(id: string, input: unknown, opts: { owns?: 
   rejectFreeTextCity(obj(input));
   const patch = pick(obj(input), WORKSHOP_KEYS);
   const hostId = optionalUuid(patch.hostId, 'hostId');
-  return getDb().transaction(async tx => {
+  const result = await getDb().transaction(async tx => {
     const [joined] = await workshopsQuery(tx).where(eq(workshopsT.id, id)).for('update', { of: workshopsT });
     if (!joined) throw new ApiError(404, 'Workshop not found.');
     const row = joined.w;
@@ -314,11 +317,13 @@ export async function updateWorkshop(id: string, input: unknown, opts: { owns?: 
     if ('prices' in patch) await savePrices(tx, id, next.prices);
     return loadWorkshop(tx, id);
   });
+  invalidateWorkshops(); // after the commit, so nobody re-caches the old data
+  return result;
 }
 
 /** Deleting a workshop keeps its products (they just lose the link). Returns how many were unlinked. */
 export async function deleteWorkshop(id: string): Promise<{ unlinkedProducts: number }> {
-  return getDb().transaction(async tx => {
+  const result = await getDb().transaction(async tx => {
     const [{ n }] = await tx.select({ n: count() }).from(productsT).where(eq(productsT.workshopId, id));
     const [gone] = await tx.select({ source: workshopsT.sourceRequestId }).from(workshopsT).where(eq(workshopsT.id, id));
     // A request that became this listing is open again, so an admin can list it anew (before the delete: the foreign key would clear the link first)...
@@ -332,4 +337,6 @@ export async function deleteWorkshop(id: string): Promise<{ unlinkedProducts: nu
     }
     return { unlinkedProducts: n };
   });
+  invalidateWorkshops(); // after the commit, so nobody re-caches the old data
+  return result;
 }

@@ -13,6 +13,7 @@ import {
 import { isOwnLogoUrl, storageConfig } from './storage';
 import type { AdminUser, ContactMethod, SellerProfile, UserImpact } from './types';
 import { EMAIL_RE, bad, obj, optionalEmail, optionalPhone, optionalText, pick, text } from './validate';
+import { invalidateWorkshops } from './workshop-cache';
 
 const ASSIGNABLE: readonly StoredRole[] = ['seller', 'admin'];
 /** Serialises every change that can affect who is an admin, so two admins cannot remove each other at the same time. */
@@ -124,7 +125,7 @@ export async function updateUser(id: string, input: unknown, actorEmail: string)
   if (raw.active !== undefined && typeof raw.active !== 'boolean') throw bad('active must be true or false.');
   const roles = raw.roles === undefined ? undefined : parseRoles(raw.roles);
   const name = raw.name === undefined ? undefined : text(raw.name, 'name', 100);
-  return getDb().transaction(async tx => {
+  const result = await getDb().transaction(async tx => {
     await lockAdmins(tx);
     const me = await ensureUser(tx, actorEmail);
     const [u] = await tx.select().from(users).where(and(eq(users.id, id), isNull(users.deletedAt))).for('update');
@@ -144,6 +145,8 @@ export async function updateUser(id: string, input: unknown, actorEmail: string)
     if (roles) await setRoles(tx, id, name ?? u.name, roles, me.id);
     return loadUser(tx, id);
   });
+  invalidateWorkshops();
+  return result;
 }
 
 /**
@@ -164,6 +167,7 @@ export async function deleteUser(id: string, actorEmail: string): Promise<void> 
     await tx.update(products).set({ status: 'ARCHIVED', updatedAt: new Date() }).where(and(eq(products.sellerId, id), eq(products.status, 'APPROVED')));
     await tx.update(workshops).set({ status: 'ARCHIVED', updatedAt: new Date() }).where(and(eq(workshops.hostId, id), eq(workshops.status, 'APPROVED')));
   });
+  invalidateWorkshops(); // the host's listings are archived
 }
 
 /**
@@ -257,7 +261,7 @@ export async function saveProfile(userId: string, input: unknown): Promise<Selle
   const category = has('category') ? (blank('category') ? null : take('category', validateCategory(raw.category))) : undefined;
   if (has('contactMethods') && !Array.isArray(raw.contactMethods)) throw fieldFail('contactMethods', 'Choose at least one way for customers to reach you.');
   const methodsIn = has('contactMethods') ? (raw.contactMethods as unknown[]) : undefined;
-  return getDb().transaction(async tx => {
+  const result = await getDb().transaction(async tx => {
     const [u] = await tx.select({ id: users.id, email: users.email }).from(users).where(and(eq(users.id, userId), isNull(users.deletedAt)));
     if (!u) throw new ApiError(404, 'User not found.');
     const holds = await tx.select({ r: userRoles.roleId }).from(userRoles).where(and(eq(userRoles.userId, userId), inArray(userRoles.roleId, [ROLE_ID.seller, ROLE_ID.admin])));
@@ -305,6 +309,8 @@ export async function saveProfile(userId: string, input: unknown): Promise<Selle
       .onConflictDoUpdate({ target: sellerProfiles.userId, set: { ...vals, cityId, ...extra } });
     return toProfile((await loadProfile(tx, userId))!);
   });
+  invalidateWorkshops();
+  return result;
 }
 /** Adds a logo to a profile that has none. Everything else about an onboarded seller's profile stays locked. */
 export async function addMissingLogo(userId: string, input: unknown): Promise<SellerProfile> {
@@ -315,13 +321,15 @@ export async function addMissingLogo(userId: string, input: unknown): Promise<Se
   const cfg = storageConfig();
   if (!cfg && process.env.NODE_ENV === 'production') throw new ApiError(400, 'Upload your logo.', 'logoUrl');
   if (cfg && !isOwnLogoUrl(cfg, userId, logoUrl)) throw new ApiError(400, 'Upload your logo.', 'logoUrl');
-  return getDb().transaction(async tx => {
+  const result = await getDb().transaction(async tx => {
     const [cur] = await tx.select().from(sellerProfiles).where(eq(sellerProfiles.userId, userId));
     if (!cur) throw new ApiError(404, 'Profile not found.');
     if (cur.logoUrl) throw new ApiError(403, 'Your details are locked. Contact Craftofy to change them.');
     await tx.update(sellerProfiles).set({ logoUrl }).where(eq(sellerProfiles.userId, userId));
     return toProfile((await loadProfile(tx, userId))!);
   });
+  invalidateWorkshops();
+  return result;
 }
 async function isEnvAdmin(tx: Tx, userId: string) {
   const [u] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId));

@@ -5122,6 +5122,8 @@ button.fair-opt:hover { background: var(--cream); }
 .skeleton-row { height: 84px; }
 .skeleton-filters { height: 44px; margin-bottom: 24px; }
 .skeleton-button { width: 170px; height: 44px; border-radius: 3px; }
+/* The profile page's loading frame: the hero card with name lines inside. */
+.artist-skeleton { display: grid; gap: 14px; padding: 36px clamp(18px, 4vw, 40px); }
 .skeleton-workshop { height: 120px; }
 .skeleton-line { height: 12px; width: 100%; max-width: 260px; margin-bottom: 12px; }
 .skeleton-line.short { max-width: 120px; height: 10px; }
