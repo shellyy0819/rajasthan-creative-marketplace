@@ -2244,7 +2244,7 @@ select:disabled {
 }
 /* Text fields, selects and textareas: the ring above is an outline 2px OUTSIDE the field, which next to the field's own border reads as two borders.
    A focused field shows ONE border instead: 2px (border plus an inset line) in the brand's dark green, red when the field has an error.
-   Checkboxes, radios, ranges, files, colours and buttons keep the ring. */
+   Checkboxes, radios, ranges, files and colours keep the ring; buttons do not (see the rule after the field rules). */
 :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']), select, textarea):focus-visible {
   outline: none;
   border-color: var(--green);
@@ -2253,6 +2253,11 @@ select:disabled {
 :is(input, select, textarea)[aria-invalid='true']:focus-visible {
   border-color: var(--danger);
   box-shadow: inset 0 0 0 1px var(--danger);
+}
+/* Buttons, and links drawn as buttons, show no orange focus ring: a dialog focuses its main button when it opens, and the ring then looked like a stray border
+   around it. The more specific selector wins over the site-wide ring above. */
+:is(button, a.button, [role='button']):focus-visible {
+  outline: none;
 }
 
 .rr-toast-wrap {
