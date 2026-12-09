@@ -92,6 +92,23 @@ export async function ensureCityByName(tx: Q, name: string, extra?: { state?: st
   return toCity(row);
 }
 
+/**
+ * For an admin publishing a host's request: the city the host typed ("Name" or "Name, State"). An existing city of that name (and state, when given) is used;
+ * otherwise a plain city is added, without map coordinates, as the legacy and seed cities are. The text comes from the stored request, never from the browser.
+ */
+export async function cityForRequestText(tx: Q, label: string): Promise<number> {
+  const [rawName, rawState] = label.split(',').map(x => x.trim().replace(/\s+/g, ' '));
+  if (!rawName) throw new ApiError(400, 'city is required.');
+  const title = (v: string) => (v === v.toLowerCase() ? v.replace(/(^|\s)\S/g, c => c.toUpperCase()) : v);
+  const name = title(rawName), state = rawState ? title(rawState) : undefined;
+  const same = await tx.select().from(cities).where(sql`lower(btrim(${cities.name})) = lower(${name})`).orderBy(cities.id);
+  const hit = state ? same.find(c => (c.state ?? '').toLowerCase() === state.toLowerCase()) : same[0];
+  if (hit) return hit.id;
+  const slug = await freeSlug(tx, name, state);
+  const [row] = await tx.insert(cities).values({ name, slug, state: state ?? null }).returning({ id: cities.id });
+  return row.id;
+}
+
 export async function getCityBySlug(slug: string): Promise<City | undefined> {
   const [r] = await getDb().select().from(cities).where(eq(cities.slug, slug)).limit(1);
   return r ? toCity(r) : undefined;
@@ -117,6 +134,20 @@ export async function sameCityIds(city: City): Promise<number[]> {
   const mine = city.state?.toLowerCase();
   const ids = rows.filter(r => (mine ? !r.state || r.state.toLowerCase() === mine : r.state ? states.size <= 1 : true)).map(r => r.id);
   return ids.includes(city.id) ? ids : [city.id, ...ids];
+}
+
+/**
+ * The city a typed "Name" or "Name, State" stands for, when we already have exactly one such city (names compared without case or extra spaces; the state, when given,
+ * must match too). More than one candidate, or none, is undefined: a person then picks.
+ */
+export async function findCityByLabel(label: string): Promise<City | undefined> {
+  const [name, state] = label.split(',').map(x => x.trim().toLowerCase());
+  if (!name) return undefined;
+  const rows = await getDb().select().from(cities).where(and(
+    sql`lower(btrim(${cities.name})) = ${name}`,
+    state ? sql`lower(btrim(coalesce(${cities.state}, ''))) = ${state}` : sql`true`,
+  )).limit(2);
+  return rows.length === 1 ? toCity(rows[0]) : undefined;
 }
 
 /** Cities with at least one APPROVED product or workshop, sorted by name. */

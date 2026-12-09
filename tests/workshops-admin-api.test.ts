@@ -27,7 +27,34 @@ const onlineRequest = {
   startDate: '2099-01-05', platform: 'Zoom', schedule: { days: ['mon'], time: '07:00', durationMin: 60 }, prices: [{ label: 'Monthly', amountPaise: 150000, sessions: 12 }], whatsapp: '9989898999',
 };
 
+const eventRequest = {
+  hostName: 'Urban Flea', contactName: 'Asha', phone: '99898 98999', email: 'asha@flea.in', city: 'udaipur', venue: 'Riverfront', title: 'Winter Market', kind: 'market',
+  description: 'Stalls and music', startDate: '2099-12-18', priceType: 'FREE', seats: 40,
+};
+const event = { title: 'Winter Market', kind: 'market', mode: 'in_person', venue: 'Riverfront', date: '2099-12-18', time: '10:00', seats: 40, type: 'FREE', pricePaise: 0, host: 'Urban Flea', description: 'Stalls and music' };
+
 beforeEach(async () => { authMock.mockReset(); authMock.mockResolvedValue(null); await resetTestDb(); setMailSenderForTests(async () => {}); });
+
+describe('publishing a request whose typed city is not a known city', () => {
+  it('uses the city the host wrote in the request, adding it once, and never accepts city text from the browser', async () => {
+    asAdmin();
+    const r = await createWorkshopRequest(eventRequest);
+    const first = await postWorkshop(req('POST', { ...event, sourceRequestId: r.id, useRequestCity: true }));
+    expect(first.status).toBe(201);
+    expect(await first.json()).toMatchObject({ city: 'Udaipur', citySlug: 'udaipur' });
+    const r2 = await createWorkshopRequest({ ...eventRequest, title: 'Second Market' });
+    const second = await (await postWorkshop(req('POST', { ...event, title: 'Second Market', sourceRequestId: r2.id, useRequestCity: true }))).json();
+    expect(second.cityId).toBe((await (await postWorkshop(req('POST', { ...event, title: 'x', sourceRequestId: r2.id, useRequestCity: true }))).json()).cityId);
+    expect((await postWorkshop(req('POST', { ...event, city: 'Mumbai' }))).status).toBe(400);
+  });
+  it('needs a source request, and a signed-out or non-admin caller gets nothing', async () => {
+    asAdmin();
+    expect((await postWorkshop(req('POST', { ...event, useRequestCity: true }))).status).toBe(400);
+    asCustomer();
+    const r = await createWorkshopRequest(eventRequest);
+    expect((await postWorkshop(req('POST', { ...event, sourceRequestId: r.id, useRequestCity: true }))).status).toBe(403);
+  });
+});
 
 describe('admin listing routes', () => {
   it('only an admin can create a listing or change its status', async () => {

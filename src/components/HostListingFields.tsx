@@ -49,7 +49,7 @@ export function InstagramField({ errors }: { errors?: Record<string, string> }) 
 }
 
 /** Step 2 of an in-person event: when, where, seats and the single price. */
-export function EventWhereWhen({ startDate, setStartDate, paid, setPaid, cityRequired = true, cityDefault, errors }: { errors?: Record<string, string>; startDate: string; setStartDate: (v: string) => void; paid: boolean; setPaid: (v: boolean) => void; cityRequired?: boolean; cityDefault?: { id: number; label: string } }) {
+export function EventWhereWhen({ startDate, setStartDate, paid, setPaid, cityRequired = true, cityDefault, cityText, plainCity = false, seatsRequired = false, errors }: { errors?: Record<string, string>; startDate: string; setStartDate: (v: string) => void; paid: boolean; setPaid: (v: boolean) => void; cityRequired?: boolean; cityDefault?: { id: number; label: string }; /** A request's typed city that matched no known city: shown as text, to be replaced by a pick (the admin's create-from-request form). */ cityText?: string; /** The public host form: a plain text City field, no search. */ plainCity?: boolean; /** The admin's listing form needs the number of seats; the public form leaves it optional. */ seatsRequired?: boolean }) {
   return (
     <>
       <div className="admin-form-row">
@@ -62,8 +62,8 @@ export function EventWhereWhen({ startDate, setStartDate, paid, setPaid, cityReq
         <label>End time<input name="endTime" type="time" /><FieldError errors={errors} name="endTime" /></label>
       </div>
       <div className="admin-form-row">
-        <label><span className="lbl">City</span><CityInput required={cityRequired} valueFormat="name" defaultCity={cityDefault} /></label>
-        <label>Seats<input name="seats" type="number" min={1} max={100000} inputMode="numeric" /><FieldError errors={errors} name="seats" /></label>
+        <label><span className="lbl">City</span>{plainCity ? <><input name="city" data-field="cityRef" required maxLength={100} placeholder="e.g. Udaipur" autoComplete="address-level2" autoCapitalize="words" enterKeyHint="next" /><FieldError errors={errors} name="cityRef" /></> : <CityInput required={cityRequired} valueFormat="name" defaultCity={cityDefault} defaultText={cityText} />}</label>
+        <label>{seatsRequired ? <span className="lbl">Seats</span> : 'Seats'}<input name="seats" type="number" min={1} max={100000} inputMode="numeric" required={seatsRequired} /><FieldError errors={errors} name="seats" /></label>
       </div>
       <label><span className="lbl">Venue and address</span><input name="venue" required maxLength={300} autoComplete="street-address" autoCapitalize="words" enterKeyHint="next" /><FieldError errors={errors} name="venue" /></label>
       <label>Price
@@ -75,7 +75,7 @@ export function EventWhereWhen({ startDate, setStartDate, paid, setPaid, cityReq
 }
 
 /** Step 2 of an online class: platform, dates, class days, time, duration, price plans and the free trial. */
-export function ClassWhenAndPrice({ startDate, setStartDate, rows, setRows, repeat, setRepeat, errors }: { errors?: Record<string, string>; startDate: string; setStartDate: (v: string) => void; rows: PriceDraft[]; setRows: (r: PriceDraft[]) => void; repeat: 'weekly' | 'monthly'; setRepeat: (v: 'weekly' | 'monthly') => void }) {
+export function ClassWhenAndPrice({ startDate, setStartDate, rows, setRows, repeat, setRepeat, plainCity = false, errors }: { errors?: Record<string, string>; startDate: string; setStartDate: (v: string) => void; rows: PriceDraft[]; setRows: (r: PriceDraft[]) => void; repeat: 'weekly' | 'monthly'; setRepeat: (v: 'weekly' | 'monthly') => void; /** The public host form: a plain text City field, no search. */ plainCity?: boolean }) {
   const patch = (i: number, p: Partial<PriceDraft>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
   const [endsOn, setEndsOn] = useState('');
   // Start and end on the same day (or no end date, which means the same day): one class, so nothing repeats.
@@ -96,7 +96,7 @@ export function ClassWhenAndPrice({ startDate, setStartDate, rows, setRows, repe
     <>
       <label><span className="lbl">Online platform</span><input name="platform" list="host-platforms" required maxLength={60} placeholder="Zoom, Google Meet…" autoCapitalize="words" enterKeyHint="next" /><FieldError errors={errors} name="platform" /></label>
       <datalist id="host-platforms"><option value="Zoom" /><option value="Google Meet" /><option value="Microsoft Teams" /></datalist>
-      <label>City (optional)<CityInput valueFormat="name" /></label>
+      <label>City (optional){plainCity ? <><input name="city" data-field="cityRef" maxLength={100} placeholder="e.g. Udaipur" autoComplete="address-level2" autoCapitalize="words" enterKeyHint="next" /><FieldError errors={errors} name="cityRef" /></> : <CityInput valueFormat="name" />}</label>
       <p className="form-note">The city you teach from. It helps us see where our instructors are. It is never shown on the website.</p>
       <label>Meeting link (optional)<input name="joinLink" type="url" inputMode="url" maxLength={500} placeholder="https://zoom.us/j/…" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" /><FieldError errors={errors} name="joinLink" /></label>
       <p className="form-note">Private: only our team sees it. It is never shown on the website.</p>

@@ -16,11 +16,13 @@ const CHOOSE = 'Choose a city from the suggestions.';
  */
 export type PickedCity = { ref: string; label: string; /** The bare city name (the label without the state). */ name?: string; state?: string };
 
-export function CityInput({ name = 'city', defaultCity, defaultRef, required = false, onPick: onPicked, ariaInvalid, describedBy, valueFormat = 'label', allowRequest = false, onMessage }: {
+export function CityInput({ name = 'city', defaultCity, defaultRef, defaultText, required = false, onPick: onPicked, ariaInvalid, describedBy, valueFormat = 'label', allowRequest = false, onMessage }: {
   name?: 'city';
   defaultCity?: { id: number; label: string };
   /** A previously picked (signed) suggestion, e.g. restored from a draft. */
   defaultRef?: PickedCity;
+  /** Text to start with when no city is chosen yet (an admin reviewing a request whose typed city matches no known city). It is only shown: no search runs and no list opens until the text is edited. Left as it is it is accepted (the server uses the request's own city); edited, it must be replaced by a pick. */
+  defaultText?: string;
   required?: boolean;
   /** Called with the picked suggestion, or null once the text is edited and no city is chosen. */
   onPick?: (city: PickedCity | null) => void;
@@ -36,7 +38,7 @@ export function CityInput({ name = 'city', defaultCity, defaultRef, required = f
   const shown = (c: { label: string; name?: string }) => (valueFormat === 'name' ? c.name ?? c.label : c.label);
   const initial: Choice | null = defaultRef ? { kind: 'ref', ref: defaultRef.ref, label: defaultRef.label, name: defaultRef.name, state: defaultRef.state }
     : defaultCity ? { kind: 'id', id: defaultCity.id, label: defaultCity.label } : null;
-  const [value, setValue] = useState(initial ? shown(initial) : '');
+  const [value, setValue] = useState(initial ? shown(initial) : defaultText ?? '');
   const [choice, setChoice] = useState<Choice | null>(initial);
   // The last valid choice: restored when the search service fails.
   const kept = useRef<Choice | null>(initial);
@@ -73,8 +75,8 @@ export function CityInput({ name = 'city', defaultCity, defaultRef, required = f
   useEffect(() => { if (down && onMessage) onMessage('error', CITY_SEARCH_DOWN); }, [down]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (added && !adding && onMessage) onMessage('success', added); }, [added, adding]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Free text that is not a chosen city makes the form invalid; an empty optional field is fine.
-  const invalid = value.trim() !== '' && !choice;
+  // Free text that is not a chosen city makes the form invalid; an empty optional field is fine. The text a request came with, left as it is, is accepted: the server uses the city from the request itself.
+  const invalid = value.trim() !== '' && !choice && !(defaultText && value === defaultText);
   useEffect(() => { inputRef.current?.setCustomValidity(invalid ? CHOOSE : ''); }, [invalid]);
 
   return (

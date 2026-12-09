@@ -105,13 +105,13 @@ describe('step 2 and 3 on the online class path', () => {
       val(/whatsapp/i, '9989898999');
       fireEvent.click(screen.getByRole('button', { name: /send details/i }));
     };
-    openClass(); fill(); val(/^city/i, 'signed-ref-1'); finish();
+    openClass(); fill(); val(/^city/i, 'Udaipur'); finish();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ mode: 'online', cityRef: 'signed-ref-1' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ mode: 'online', city: 'Udaipur' });
     cleanup(); fetchMock.mockClear();
     openClass(); fill(); finish();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('cityRef');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty('city');
   });
   it('Next needs at least one class day', () => {
     openClass(); classStep1(); next();

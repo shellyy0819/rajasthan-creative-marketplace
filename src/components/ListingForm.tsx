@@ -49,7 +49,7 @@ function defaultsFor(src: Workshop | WorkshopRequest | undefined): Defaults {
  * The admin's listing form: the same fields and limits as the public host form, on one page. An admin adds a listing for a host,
  * edits one, or creates one from a request. Nothing here is emailed or rate limited; the listing is a Draft until the admin publishes it.
  */
-export function ListingForm({ topics, workshop, fromRequest, presetStatus, sellerMode = false, onSaved, onClose }: { topics: TopicOption[]; workshop?: Workshop; fromRequest?: WorkshopRequest; presetStatus?: string; /** A seller editing their own workshop: no Status choice (the team publishes and archives). */ sellerMode?: boolean; onSaved: (w: Workshop) => void; onClose: () => void }) {
+export function ListingForm({ topics, workshop, fromRequest, requestCity, presetStatus, sellerMode = false, onSaved, onClose }: { topics: TopicOption[]; workshop?: Workshop; fromRequest?: WorkshopRequest; /** The known city the request's typed city matched, chosen from the start. */ requestCity?: { id: number; label: string }; presetStatus?: string; /** A seller editing their own workshop: no Status choice (the team publishes and archives). */ sellerMode?: boolean; onSaved: (w: Workshop) => void; onClose: () => void }) {
   const d = useRef((() => { const x = defaultsFor(workshop ?? fromRequest); return fromRequest && presetStatus ? { ...x, values: { ...x.values, status: presetStatus } } : x; })()).current;
   const [path, setPath] = useState<HostPath>(d.path);
   const [startDate, setStartDate] = useState(d.startDate);
@@ -96,8 +96,8 @@ export function ListingForm({ topics, workshop, fromRequest, presetStatus, selle
     if (path === 'class' && !durationValid(durationMinutes(String(new FormData(form).get('durationValue') ?? ''), String(new FormData(form).get('durationUnit') ?? '')))) { fail('durationValue', DURATION_ERROR); return; }
     if (path === 'class' && priceRowsIncomplete(rows)) { fail('prices', PRICE_ROW_ERROR); return; }
     if (path === 'class' && repeat === 'monthly' && !form.querySelector('input[name="weeks"]:checked')) { fail('weeks', 'Choose at least one week of the month.'); return; }
-    if (!form.checkValidity()) { form.reportValidity(); return; }
     if (path === 'event' && !/^\d+$/.test(String(new FormData(form).get('seats') ?? '').trim())) { fail('seats', 'Enter the number of seats.'); return; }
+    if (!form.checkValidity()) { form.reportValidity(); return; }
     const f = new FormData(form);
     const isClass = path === 'class';
     const common = {
@@ -118,7 +118,7 @@ export function ListingForm({ topics, workshop, fromRequest, presetStatus, selle
       ...common, mode: 'in_person', kind: field(f, 'kind') || 'workshop', venue: field(f, 'venue'), date: field(f, 'startDate'), time: field(f, 'startTime') || '09:00',
       endsOn: field(f, 'endDate') || null, seats: Number(field(f, 'seats')),
       platform: null, schedule: null, prices: [], freeTrial: false, ...craftFields(f),
-      ...(field(f, 'cityRef') ? { cityRef: field(f, 'cityRef') } : field(f, 'cityId') ? { cityId: Number(field(f, 'cityId')) } : {}),
+      ...(field(f, 'cityRef') ? { cityRef: field(f, 'cityRef') } : field(f, 'cityId') ? { cityId: Number(field(f, 'cityId')) } : fromRequest && field(f, 'city') ? { useRequestCity: true } : {}),
       type: paid ? 'PAID' : 'FREE', pricePaise: paid ? Math.round(Number(field(f, 'priceRupees')) * 100) : 0,
     };
     setSending(true); setError('');
@@ -167,7 +167,7 @@ export function ListingForm({ topics, workshop, fromRequest, presetStatus, selle
           <ImageUploader initial={d.images} max={MAX_REQUEST_IMAGES} endpoint="/api/uploads/workshop-request-image" legend="Photos (up to 3)" onBusyChange={setUploading} />
           {path === 'class'
             ? <ClassWhenAndPrice errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} rows={rows} setRows={setRows} repeat={repeat} setRepeat={setRepeat} />
-            : <EventWhereWhen errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} paid={paid} setPaid={setPaid} cityRequired={!workshop?.cityId} cityDefault={workshop?.cityId && workshop.city ? { id: workshop.cityId, label: workshop.city } : undefined} />}
+            : <EventWhereWhen seatsRequired errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} paid={paid} setPaid={setPaid} cityRequired={!workshop?.cityId} cityDefault={workshop?.cityId && workshop.city ? { id: workshop.cityId, label: workshop.city } : !workshop ? requestCity : undefined} cityText={!workshop && !requestCity ? fromRequest?.city || undefined : undefined} />}
           <fieldset>
             <legend>Host</legend>
             <label><span className="lbl">Host, studio, cafe or organiser name</span><input name="hostName" required maxLength={200} /><FieldError errors={fieldErrors} name="hostName" /></label>

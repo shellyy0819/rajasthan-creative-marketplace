@@ -40,6 +40,15 @@ describe('createWorkshopRequest', () => {
     for (const [bad, msg] of cases) await expect(createWorkshopRequest({ ...ok, ...bad })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(msg) });
     expect(await listWorkshopRequests()).toHaveLength(0);
   });
+  it('takes the city as plain text from the public form, trimmed, with no signed pick needed', async () => {
+    const { cityRef: _ref, ...typed } = ok;
+    expect((await createWorkshopRequest({ ...typed, city: '  Udaipur ' })).city).toBe('Udaipur');
+  });
+  it('needs a city for an in-person event, but an online class may leave it out', async () => {
+    const { cityRef: _ref, ...typed } = ok;
+    await expect(createWorkshopRequest({ ...typed, city: '   ' })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/city/) });
+    await expect(createWorkshopRequest({ ...typed, city: 'x'.repeat(101) })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/city/) });
+  });
   it('allows an earlier end time on a later end date', async () => {
     expect((await createWorkshopRequest({ ...ok, endDate: '2026-12-19', startTime: '22:00', endTime: '02:00' })).endTime).toBe('02:00');
   });

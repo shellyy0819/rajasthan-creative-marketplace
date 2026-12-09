@@ -33,7 +33,7 @@ const previewHref = (w: Workshop) => `/dashboard/workshops/${w.id}`;
  * Every listing, in every status. An admin adds, edits, publishes and archives listings on behalf of hosts. A click on a row opens its preview.
  * `editId` opens that listing's edit form at once (the preview page's Edit button links here).
  */
-export function WorkshopsAdmin({ initial, topics, fromRequest, presetStatus, editId }: { initial: Workshop[]; topics: TopicOption[]; fromRequest?: WorkshopRequest; presetStatus?: string; editId?: string }) {
+export function WorkshopsAdmin({ initial, topics, fromRequest, requestCity, presetStatus, editId }: { initial: Workshop[]; topics: TopicOption[]; fromRequest?: WorkshopRequest; requestCity?: { id: number; label: string }; presetStatus?: string; editId?: string }) {
   const router = useRouter();
   const [list, setList] = useState(initial);
   const editing = editId ? initial.find(x => x.id === editId) : undefined;
@@ -43,7 +43,15 @@ export function WorkshopsAdmin({ initial, topics, fromRequest, presetStatus, edi
   const [toast, setToast] = useState<ToastState>(null);
   const notify = (kind: 'success' | 'error', text: string) => setToast({ id: Date.now() + Math.random(), kind, text });
   const closeToast = useCallback(() => setToast(null), []);
-  const closeForm = useCallback(() => setForm(null), []);
+  // The form was opened by a link (?from=<request>&status=…, or ?edit=<listing>): once it is closed or saved those parts of the address no longer apply, so they go.
+  const dropFormParams = useCallback(() => {
+    const url = new URL(window.location.href);
+    const had = ['from', 'status', 'edit'].filter(k => url.searchParams.has(k));
+    if (!had.length) return;
+    had.forEach(k => url.searchParams.delete(k));
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  }, []);
+  const closeForm = useCallback(() => { setForm(null); dropFormParams(); }, [dropFormParams]);
 
   async function setStatus(w: Workshop, status: string) {
     if (busy) return;
@@ -72,7 +80,7 @@ export function WorkshopsAdmin({ initial, topics, fromRequest, presetStatus, edi
 
   function saved(w: Workshop) {
     setList(l => (l.some(x => x.id === w.id) ? l.map(x => (x.id === w.id ? w : x)) : [w, ...l]));
-    setForm(null);
+    setForm(null); dropFormParams();
     notify('success', `${w.title} saved as ${STATUS_LABEL[w.status] ?? w.status}.`);
   }
 
@@ -111,7 +119,7 @@ export function WorkshopsAdmin({ initial, topics, fromRequest, presetStatus, edi
           </table>
         </div>
       )}
-      {form && <ListingForm key={form.workshop?.id ?? form.request?.id ?? 'new'} topics={topics} workshop={form.workshop} fromRequest={form.request} presetStatus={presetStatus} onSaved={saved} onClose={closeForm} />}
+      {form && <ListingForm key={form.workshop?.id ?? form.request?.id ?? 'new'} topics={topics} workshop={form.workshop} fromRequest={form.request} requestCity={form.request ? requestCity : undefined} presetStatus={presetStatus} onSaved={saved} onClose={closeForm} />}
       <PageLoader show={!!busy} label="Saving…" />
       <Toast toast={toast} onClose={closeToast} />
     </>

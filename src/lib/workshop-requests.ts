@@ -96,6 +96,12 @@ function cityLabel(ref: unknown): string {
   const c = verifyCityRef(ref); // 400 "Invalid city selection." for anything else
   return c.state ? `${c.name}, ${c.state}` : c.name;
 }
+/** The public form types the city as plain text (the search is not used there); an older client may still send a signed pick. Either way it is stored as text and the team reads it on review. */
+function requestCity(raw: Record<string, unknown>, optional: boolean): string | null {
+  if (raw.cityRef !== undefined && raw.cityRef !== null && raw.cityRef !== '') return cityLabel(raw.cityRef);
+  if (raw.city === undefined || raw.city === null || raw.city === '') { if (optional) return null; throw bad('city is required.'); }
+  return text(raw.city, 'city', 100);
+}
 
 export async function createWorkshopRequest(input: unknown): Promise<WorkshopRequest> {
   await purgeUnverifiedWorkshopRequests();
@@ -127,7 +133,7 @@ export async function createWorkshopRequest(input: unknown): Promise<WorkshopReq
   }
   const [row] = await getDb().insert(workshopRequests).values({
     hostName: text(raw.hostName, 'hostName', 150), contactName: text(raw.contactName, 'contactName', 100), phone: `+91${phone.slice(-10)}`, phonePublic, email,
-    city: online ? (raw.cityRef === undefined || raw.cityRef === null || raw.cityRef === '' ? null : cityLabel(raw.cityRef)) : cityLabel(raw.cityRef), venue: online ? null : text(raw.venue, 'venue', 300), title: text(raw.title, 'title', 150),
+    city: requestCity(raw, online), venue: online ? null : text(raw.venue, 'venue', 300), title: text(raw.title, 'title', 150),
     kind: l.kind, mode: l.mode, topicId: l.topicId, description: text(raw.description, 'description', 2000),
     startDate, endDate, startTime: startTime ?? null, endTime: endTime ?? null, seats, priceType, pricePaise,
     instagram: l.instagram, website: l.website, notes: optionalText(raw.notes, 'notes', 2000) ?? null, images: requestImages(raw.images),
