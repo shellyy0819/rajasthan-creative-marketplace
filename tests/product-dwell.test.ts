@@ -76,6 +76,12 @@ describe('POST /api/events type=dwell', () => {
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ seconds: 60, visits: 2 });
   });
+  it('one address is one visitor however many User-Agents it claims', async () => {
+    for (let i = 0; i < 6; i++) await post(dwell(), { ...H, 'user-agent': `Mozilla/5.0 (X11; Linux) Fake/${i} Safari/605.1.15` });
+    const r = await rows();
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ seconds: 180, visits: 6 });
+  });
   it('limits reports per proxy-seen address, whatever the caller writes first in X-Forwarded-For', async () => {
     let last = 204;
     for (let i = 0; i < 31; i++) last = (await post(dwell(), { ...H, 'x-forwarded-for': `10.0.0.${i}, 1.2.3.4` })).status;
