@@ -77,7 +77,7 @@ export function EventWhereWhen({ startDate, setStartDate, paid, setPaid, cityReq
 
 /**
  * "Want to include any discount?": a special price and the date and time it is valid till (India time). Both are optional. The price replaces the lowest normal
- * price while it is valid; with no date it stays until the host changes it. Read back as `discountRupees` and `discountUntil`.
+ * price while it is valid; with no date it stays until the host changes it. The condition says when it applies. Read back as `discountRupees`, `discountUntil` and `discountCondition`.
  */
 export function DiscountFields({ errors }: { errors?: Record<string, string> }) {
   return (
@@ -87,7 +87,8 @@ export function DiscountFields({ errors }: { errors?: Record<string, string> }) 
         <label><span className="lbl">Discounted price (Rs.)</span><input name="discountRupees" type="number" min={1} max={1000000} inputMode="numeric" placeholder="Lower than the price" /><FieldError errors={errors} name="discountRupees" /></label>
         <label><span className="lbl">Valid till</span><input name="discountUntil" type="datetime-local" /><FieldError errors={errors} name="discountUntil" /></label>
       </div>
-      <p className="form-note">People see this price next to the normal one until the date and time you choose (India time). With no date, it stays until you change it. Both are optional.</p>
+      <label><span className="lbl">Condition</span><input name="discountCondition" maxLength={200} placeholder="e.g. Bring one more person, or book before 5 Jan" autoCapitalize="sentences" enterKeyHint="next" /><FieldError errors={errors} name="discountCondition" /></label>
+      <p className="form-note">People see this price next to the normal one until the date and time you choose (India time). With no date, it stays until you change it. The condition is shown beside the price, in your words. All three are optional.</p>
     </fieldset>
   );
 }
@@ -170,10 +171,10 @@ export function ClassWhenAndPrice({ startDate, setStartDate, rows, setRows, repe
   );
 }
 
-/** The discount the form typed: rupees and the end ("2026-12-31T18:00", India time), each null when left empty. */
-export function readDiscount(f: FormData): { rupees: number | null; until: string | null } {
+/** The discount the form typed: rupees, the end ("2026-12-31T18:00", India time) and the condition in the host's words, each null when left empty. */
+export function readDiscount(f: FormData): { rupees: number | null; until: string | null; condition: string | null } {
   const get = (k: string) => String(f.get(k) ?? '').trim();
-  return { rupees: get('discountRupees') ? Number(get('discountRupees')) : null, until: get('discountUntil') || null };
+  return { rupees: get('discountRupees') ? Number(get('discountRupees')) : null, until: get('discountUntil') || null, condition: get('discountCondition') || null };
 }
 
 const MAKE_ROWS = 3;

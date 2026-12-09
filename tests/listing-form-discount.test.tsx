@@ -15,7 +15,7 @@ const inPerson = {
   id: 'w1', title: 'Clay day', type: 'PAID', pricePaise: 119900, kind: 'workshop', mode: 'in_person', topicId: null, city: 'Jodhpur', cityId: 3, citySlug: 'jodhpur', venue: 'Studio 9',
   date: '2099-02-05', time: '10:00', endsOn: null, seats: 10, booked: 0, host: 'Studio', description: 'Bowls.', status: 'DRAFT', platform: null, schedule: null, languages: [], level: null,
   experience: null, certifications: null, freeTrial: false, freeTrialDays: null, makes: [], included: [], bring: [], minAge: null, whatsapp: null, instagram: '@studio', website: null, images: [], prices: [],
-  discountPricePaise: 99900, discountUntil: '2099-01-31T12:30:00.000Z',
+  discountPricePaise: 99900, discountUntil: '2099-01-31T12:30:00.000Z', discountCondition: 'Book before 5 Jan',
 } as unknown as Workshop;
 const online = {
   ...inPerson, id: 'w2', title: 'Morning Flow', kind: 'class', mode: 'online', city: null, cityId: null, venue: null, seats: null, platform: 'Zoom', schedule: { days: ['mon'], time: '07:00', durationMin: 60 },
@@ -31,6 +31,7 @@ describe.each([['admin', false], ['seller', true]])('editing a workshop (%s)', (
     render(<ListingForm topics={topics} workshop={inPerson} sellerMode={sellerMode} onSaved={vi.fn()} onClose={vi.fn()} />);
     expect((screen.getByLabelText(/discounted price/i) as HTMLInputElement).value).toBe('999');
     expect((screen.getByLabelText(/valid till/i) as HTMLInputElement).value).toBe('2099-01-31T18:00'); // 12:30 UTC is 18:00 in India
+    expect((screen.getByLabelText(/condition/i) as HTMLInputElement).value).toBe('Book before 5 Jan');
   });
   it('sends a changed price and the same end; clearing both sends null so the discount is removed', async () => {
     fetchMock.mockResolvedValue(ok(inPerson));
@@ -39,14 +40,15 @@ describe.each([['admin', false], ['seller', true]])('editing a workshop (%s)', (
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(fetchMock.mock.calls[0][1].method).toBe('PATCH');
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ discountPricePaise: 89900, discountUntil: '2099-01-31T18:00' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ discountPricePaise: 89900, discountUntil: '2099-01-31T18:00', discountCondition: 'Book before 5 Jan' });
     cleanup(); fetchMock.mockClear();
     render(<ListingForm topics={topics} workshop={inPerson} sellerMode={sellerMode} onSaved={vi.fn()} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/discounted price/i), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText(/valid till/i), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/condition/i), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /save/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ discountPricePaise: null, discountUntil: null });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ discountPricePaise: null, discountUntil: null, discountCondition: null });
   });
   it('an online class with price plans has it too', () => {
     render(<ListingForm topics={topics} workshop={online} sellerMode={sellerMode} onSaved={vi.fn()} onClose={vi.fn()} />);

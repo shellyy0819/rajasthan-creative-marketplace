@@ -41,16 +41,18 @@ describe('Want to include any discount?', () => {
     expect((screen.getByLabelText(/discounted price/i) as HTMLInputElement).required).toBe(false);
     expect((screen.getByLabelText(/valid till/i) as HTMLInputElement).required).toBe(false);
     expect((screen.getByLabelText(/valid till/i) as HTMLInputElement).type).toBe('datetime-local');
+    expect((screen.getByLabelText(/condition/i) as HTMLInputElement).required).toBe(false);
+    expect((screen.getByLabelText(/condition/i) as HTMLInputElement).maxLength).toBe(200);
     val(/^price$/i, 'free');
     expect(screen.queryByText(/want to include any discount/i)).toBeNull();
   });
   it('sends the price in rupees and the end with the details; empty fields send nothing', async () => {
     fetchMock.mockResolvedValue(reply({ id: 'r1', email: 'asha@example.com', status: 'unverified' }));
     toStepThree({ paid: true });
-    val(/discounted price/i, '999'); val(/valid till/i, '2027-01-31T18:00');
+    val(/discounted price/i, '999'); val(/valid till/i, '2027-01-31T18:00'); val(/condition/i, 'Bring one more person');
     send();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ priceType: 'PAID', priceRupees: 1199, discountRupees: 999, discountUntil: '2027-01-31T18:00' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ priceType: 'PAID', priceRupees: 1199, discountRupees: 999, discountUntil: '2027-01-31T18:00', discountCondition: 'Bring one more person' });
     cleanup(); fetchMock.mockClear();
     toStepThree({ paid: true });
     send();
@@ -58,6 +60,7 @@ describe('Want to include any discount?', () => {
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body).not.toHaveProperty('discountRupees');
     expect(body).not.toHaveProperty('discountUntil');
+    expect(body).not.toHaveProperty('discountCondition');
   });
   it('a server message about the discount shows under that field', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'discountRupees must be lower than the normal price (Rs. 1199).' }) });

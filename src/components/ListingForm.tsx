@@ -35,7 +35,7 @@ function defaultsFor(src: Workshop | WorkshopRequest | undefined): Defaults {
     whatsapp: src.whatsapp ?? '', freeTrialDays: src.freeTrialDays ? String(src.freeTrialDays) : '', instagram: src.instagram ?? '', website: src.website ?? '',
     classTime: src.schedule?.time ?? '', ...(src.schedule && src.schedule.durationMin >= 60 && src.schedule.durationMin % 60 === 0 ? { durationValue: String(src.schedule.durationMin / 60), durationUnit: 'hours' } : { durationValue: src.schedule ? String(src.schedule.durationMin) : '60', durationUnit: 'mins' }),
     priceRupees: paid && paise ? rupees(paise) : '',
-    discountRupees: src.discountPricePaise ? rupees(src.discountPricePaise) : '', discountUntil: src.discountUntil ? `${istParts(new Date(src.discountUntil)).date}T${istParts(new Date(src.discountUntil)).time}` : '',
+    discountRupees: src.discountPricePaise ? rupees(src.discountPricePaise) : '', discountCondition: src.discountCondition ?? '', discountUntil: src.discountUntil ? `${istParts(new Date(src.discountUntil)).date}T${istParts(new Date(src.discountUntil)).time}` : '',
     minAge: src.minAge ? String(src.minAge) : '', included: (src.included ?? []).join('\n'), bring: (src.bring ?? []).join('\n'),
     ...Object.fromEntries((src.makes ?? []).flatMap((m, i) => [[`makeTitle${i + 1}`, m.title], [`makeText${i + 1}`, m.text]])),
   };
@@ -110,7 +110,7 @@ export function ListingForm({ topics, workshop, fromRequest, requestCity, preset
       contactName: field(f, 'contactName') || null, contactPhone: field(f, 'contactPhone') || null, phonePublic: f.get('phonePublic') === 'on', contactEmail: field(f, 'contactEmail') || null,
       ...(fromRequest ? { sourceRequestId: fromRequest.id } : {}),
       // null clears it, so an admin can take a discount off
-      discountPricePaise: discount.rupees !== null ? Math.round(discount.rupees * 100) : null, discountUntil: discount.until,
+      discountPricePaise: discount.rupees !== null ? Math.round(discount.rupees * 100) : null, discountUntil: discount.until, discountCondition: discount.condition,
     };
     const body = isClass ? {
       ...common, mode: 'online', kind: 'class', platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || null, date: field(f, 'startDate'), time: field(f, 'classTime'), endsOn: field(f, 'endsOn') || field(f, 'startDate'),

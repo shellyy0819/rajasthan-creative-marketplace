@@ -24,11 +24,11 @@ beforeEach(async () => { await resetTestDb(); setMailSenderForTests(async () => 
 describe('parseDiscount', () => {
   const now = new Date('2026-12-09T10:00:00Z');
   it('is nothing when both are empty', () => {
-    expect(parseDiscount(undefined, undefined, 99900)).toEqual({ discountPricePaise: null, discountUntil: null });
-    expect(parseDiscount('', null, 99900)).toEqual({ discountPricePaise: null, discountUntil: null });
+    expect(parseDiscount(undefined, undefined, 99900)).toEqual({ discountPricePaise: null, discountUntil: null, discountCondition: null });
+    expect(parseDiscount('', null, 99900)).toEqual({ discountPricePaise: null, discountUntil: null, discountCondition: null });
   });
   it('a price alone has no end; a price and a typed date and time end in India time', () => {
-    expect(parseDiscount(79900, undefined, 99900)).toEqual({ discountPricePaise: 79900, discountUntil: null });
+    expect(parseDiscount(79900, undefined, 99900)).toEqual({ discountPricePaise: 79900, discountUntil: null, discountCondition: null });
     const d = parseDiscount(79900, '2026-12-31T18:00', 99900, { requireFuture: true, now });
     expect(d.discountUntil?.toISOString()).toBe('2026-12-31T12:30:00.000Z'); // 18:00 in India is 12:30 UTC
   });
@@ -47,11 +47,24 @@ describe('parseDiscount', () => {
   });
 });
 
+describe('the discount condition', () => {
+  it('is kept trimmed, optional, and only with a price', () => {
+    expect(parseDiscount(79900, undefined, 99900, { requireFuture: false, condition: '  Bring one more person  ' }).discountCondition).toBe('Bring one more person');
+    expect(parseDiscount(79900, undefined, 99900, { requireFuture: false, condition: '   ' }).discountCondition).toBeNull();
+    expect(parseDiscount(79900, undefined, 99900).discountCondition).toBeNull();
+    expect(() => parseDiscount(undefined, undefined, 99900, { requireFuture: false, condition: 'Book early' })).toThrow(/discountCondition needs the discounted price/);
+    expect(() => parseDiscount(79900, undefined, 99900, { requireFuture: false, condition: 'x'.repeat(201) })).toThrow(/discountCondition/);
+  });
+  it('is part of the discount shown, and does not end it', () => {
+    expect(activeDiscount({ type: 'PAID', pricePaise: 99900, discountPricePaise: 79900, discountCondition: ' Book before 5 Jan ' })).toMatchObject({ paise: 79900, condition: 'Book before 5 Jan' });
+  });
+});
+
 describe('activeDiscount', () => {
   const w = { type: 'PAID' as const, pricePaise: 99900, discountPricePaise: 79900 };
   const now = new Date('2026-12-09T10:00:00Z');
   it('applies with no end, applies before the end, and stops at the end', () => {
-    expect(activeDiscount(w, now)).toEqual({ paise: 79900, until: null });
+    expect(activeDiscount(w, now)).toEqual({ paise: 79900, until: null, condition: null });
     expect(activeDiscount({ ...w, discountUntil: '2026-12-09T10:00:01Z' }, now)?.paise).toBe(79900);
     expect(activeDiscount({ ...w, discountUntil: '2026-12-09T10:00:00Z' }, now)).toBeNull();
     expect(activeDiscount({ ...w, discountUntil: '2026-12-08T10:00:00Z' }, now)).toBeNull();
@@ -83,6 +96,14 @@ describe('a host asking for a discount in the request form', () => {
     const [row] = await (await getTestDb()).select().from(workshopRequests).where(eq(workshopRequests.id, r.id));
     expect(row.discountPricePaise).toBe(99900);
     expect(row.discountUntil).toBeInstanceOf(Date);
+  });
+  it('keeps the host\'s condition, and refuses one with no price', async () => {
+    const r = await createWorkshopRequest({ ...ok, discountRupees: 999, discountCondition: 'Bring one more person with you' });
+    expect(r).toMatchObject({ discountPricePaise: 99900, discountCondition: 'Bring one more person with you' });
+    const [row] = await (await getTestDb()).select().from(workshopRequests).where(eq(workshopRequests.id, r.id));
+    expect(row.discountCondition).toBe('Bring one more person with you');
+    await expect(createWorkshopRequest({ ...ok, discountCondition: 'Book early' })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/discountCondition needs the discounted price/) });
+    await expect(createWorkshopRequest({ ...ok, discountRupees: 999, discountCondition: 'x'.repeat(201) })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/discountCondition/) });
   });
   it('both fields are optional: none, price only', async () => {
     const none = await createWorkshopRequest(ok);
@@ -118,7 +139,7 @@ describe('a listing with a discount (admin)', () => {
     expect(w).toMatchObject({ discountPricePaise: 99900, discountUntil: '2099-01-31T12:30:00.000Z' });
     const changed = await updateWorkshop(w.id, { discountPricePaise: 89900 });
     expect(changed).toMatchObject({ discountPricePaise: 89900, discountUntil: '2099-01-31T12:30:00.000Z' }); // the end stays
-    const removed = await updateWorkshop(w.id, { discountPricePaise: null, discountUntil: null });
+    const removed = await updateWorkshop(w.id, { discountPricePaise: null, discountUntil: null, discountCondition: null });
     expect(removed).not.toHaveProperty('discountPricePaise');
     expect(removed).not.toHaveProperty('discountUntil');
   });
@@ -127,17 +148,26 @@ describe('a listing with a discount (admin)', () => {
     const w = await createWorkshop(listing({ discountPricePaise: 99900 }));
     await expect(updateWorkshop(w.id, { pricePaise: 90000 })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/lower than the normal price/) });
   });
+  it('saves, changes and removes the condition with the discount', async () => {
+    const w = await createWorkshop(listing({ discountPricePaise: 99900, discountCondition: 'Book before 5 Jan' }));
+    expect(w.discountCondition).toBe('Book before 5 Jan');
+    expect((await updateWorkshop(w.id, { discountCondition: 'Bring one more person' })).discountCondition).toBe('Bring one more person');
+    const removed = await updateWorkshop(w.id, { discountPricePaise: null, discountUntil: null, discountCondition: null });
+    expect(removed).not.toHaveProperty('discountCondition');
+    await expect(updateWorkshop(w.id, { discountCondition: 'Book early' })).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/needs the discounted price/) });
+  });
   it('a free listing cannot carry one', async () => {
     await expect(createWorkshop(listing({ type: 'FREE', pricePaise: 0, discountPricePaise: 5000 }))).rejects.toMatchObject({ status: 400 });
   });
   it('a seller\'s own request becomes their draft with the discount carried over', async () => {
     await makeSeller('abc@gmail.com', 'Abc Crafts');
-    const created = await createWorkshopRequest({ ...ok, email: 'abc@gmail.com', discountRupees: 999 }, { verifiedEmail: 'abc@gmail.com' });
+    const created = await createWorkshopRequest({ ...ok, email: 'abc@gmail.com', discountRupees: 999, discountCondition: 'Bring one more person' }, { verifiedEmail: 'abc@gmail.com' });
     expect(created.alreadyVerified).toBe(true);
     await draftForSeller(created);
     const drafts = (await (await getTestDb()).select().from(workshops)).filter(w => w.title === 'Clay day');
     expect(drafts).toHaveLength(1);
     expect(drafts[0].discountPricePaise).toBe(99900);
+    expect(drafts[0].discountCondition).toBe('Bring one more person');
   });
 });
 
@@ -150,6 +180,15 @@ describe('what visitors see', () => {
     expect(html).toMatch(/<s class="ws-price-was">₹1,199<\/s> ₹999/);
     expect(html).toContain('till ');
     expect(html).toContain('data-testid="workshop-offer"');
+  });
+  it('the card and the page show the condition in the host\'s words, escaped', () => {
+    const w = { ...(base as object), discountPricePaise: 99900, discountCondition: 'Bring one more person <b>now</b>' } as never;
+    const card = renderToStaticMarkup(<WorkshopCard w={w} />);
+    expect(card).toContain('ws-offer-condition');
+    expect(card).toContain('Bring one more person &lt;b&gt;now&lt;/b&gt;');
+    const page = renderToStaticMarkup(<WorkshopOffer w={w as never} />);
+    expect(page).toContain('Bring one more person &lt;b&gt;now&lt;/b&gt;');
+    expect(renderToStaticMarkup(<WorkshopCard w={{ ...(w as object), discountUntil: past } as never} />)).not.toContain('ws-offer-condition'); // ended: gone with the discount
   });
   it('a price with no end shows no end', () => {
     const html = renderToStaticMarkup(<WorkshopCard w={{ ...(base as object), discountPricePaise: 99900 } as never} />);

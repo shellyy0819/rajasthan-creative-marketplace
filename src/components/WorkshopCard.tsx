@@ -71,6 +71,7 @@ export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: 
         <span className="ws-price-main">
           {offer ? <b><s className="ws-price-was">{price}</s> {money(offer.paise)}</b> : <b>{price}</b>}
           {offer?.until && <span className="ws-offer-until" data-testid="workshop-offer">till {discountUntilLabel(offer.until)}</span>}
+          {offer?.condition && <span className="ws-offer-condition">{offer.condition}</span>}
           {trialChip && <span className="ws-price-trial">{trialChip}</span>}
           {bookable && <span className="ws-seats">{left} seats left</span>}
         </span>

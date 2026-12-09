@@ -25,7 +25,7 @@ export const KIND_LABEL: Record<RequestKind, string> = { workshop: 'Workshop', m
 export type WorkshopRequest = {
   id: string; hostName: string; contactName: string; phone: string; phonePublic: boolean; email: string; city: string; venue: string; title: string;
   kind: RequestKind; mode: 'in_person' | 'online'; topicId?: number; topic?: string; description: string; startDate: string; endDate: string; startTime?: string; endTime?: string;
-  status: 'unverified' | 'received' | 'listed' | 'on_hold' | 'archived'; emailVerified: boolean; images: string[]; seats?: number; priceType: 'FREE' | 'PAID'; pricePaise?: number; discountPricePaise?: number; discountUntil?: string; instagram?: string; website?: string; notes?: string; createdAt: string;
+  status: 'unverified' | 'received' | 'listed' | 'on_hold' | 'archived'; emailVerified: boolean; images: string[]; seats?: number; priceType: 'FREE' | 'PAID'; pricePaise?: number; discountPricePaise?: number; discountUntil?: string; discountCondition?: string; instagram?: string; website?: string; notes?: string; createdAt: string;
   makes: Make[]; included: string[]; bring: string[]; minAge?: number;
   endsOn?: string; platform?: string; schedule?: Schedule; languages: string[]; level?: Level; experience?: string; certifications?: string; freeTrial: boolean; freeTrialDays?: number; joinLink?: string; whatsapp?: string; prices: PriceRow[]; listedWorkshopId?: string; listedStatus?: string; listedEnded?: boolean;
 };
@@ -35,7 +35,7 @@ const toRequest = (r: typeof workshopRequests.$inferSelect): WorkshopRequest => 
   kind: r.kind as RequestKind, mode: r.mode as 'in_person' | 'online', ...(r.topicId != null ? { topicId: r.topicId } : {}), description: r.description, startDate: r.startDate, endDate: r.endDate,
   ...(r.startTime ? { startTime: r.startTime } : {}), ...(r.endTime ? { endTime: r.endTime } : {}),
   ...(r.seats != null ? { seats: r.seats } : {}), priceType: r.priceType as 'FREE' | 'PAID', ...(r.pricePaise != null ? { pricePaise: r.pricePaise } : {}),
-  ...(r.discountPricePaise != null ? { discountPricePaise: r.discountPricePaise, ...(r.discountUntil ? { discountUntil: r.discountUntil.toISOString() } : {}) } : {}),
+  ...(r.discountPricePaise != null ? { discountPricePaise: r.discountPricePaise, ...(r.discountUntil ? { discountUntil: r.discountUntil.toISOString() } : {}), ...(r.discountCondition ? { discountCondition: r.discountCondition } : {}) } : {}),
   ...(r.instagram ? { instagram: r.instagram } : {}), ...(r.website ? { website: r.website } : {}), ...(r.notes ? { notes: r.notes } : {}),
   status: r.status as WorkshopRequest['status'], emailVerified: r.verifiedAt != null, images: r.images ?? [], createdAt: r.createdAt.toISOString(),
   ...(r.endsOn ? { endsOn: r.endsOn } : {}), ...(r.platform ? { platform: r.platform } : {}), ...(r.schedule ? { schedule: r.schedule as Schedule } : {}),
@@ -134,7 +134,7 @@ export async function createWorkshopRequest(input: unknown, opts: { verifiedEmai
   else if (online && raw.priceType === undefined) { priceType = 'FREE'; pricePaise = null; }
   else { priceType = oneOf(raw.priceType, 'priceType', ['FREE', 'PAID'] as const); pricePaise = priceType === 'PAID' ? int(raw.priceRupees, 'priceRupees', 1, 1_000_000) * 100 : null; }
   // The host's optional special price: needs a paid listing, lower than the normal (lowest) price, and an end that is still ahead.
-  const discount = parseDiscount(raw.discountRupees === undefined || raw.discountRupees === null || raw.discountRupees === '' ? undefined : Number(raw.discountRupees) * 100, raw.discountUntil, priceType === 'PAID' ? pricePaise : null, { requireFuture: true });
+  const discount = parseDiscount(raw.discountRupees === undefined || raw.discountRupees === null || raw.discountRupees === '' ? undefined : Number(raw.discountRupees) * 100, raw.discountUntil, priceType === 'PAID' ? pricePaise : null, { requireFuture: true, condition: raw.discountCondition });
   const seats = online || raw.seats === undefined || raw.seats === null || raw.seats === '' ? null : int(raw.seats, 'seats', 1, 100_000);
   if (l.topicId != null) {
     const [t] = await getDb().select({ id: workshopTopics.id }).from(workshopTopics).where(and(eq(workshopTopics.id, l.topicId), eq(workshopTopics.active, true)));

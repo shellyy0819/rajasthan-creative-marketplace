@@ -171,3 +171,5 @@
 .ws-offer { margin: 6px 0 0; font-size: 13px; line-height: 1.4; }
 .ws-offer strong { color: var(--orange); }
 .ws-offer s { opacity: .6; }
+.ws-offer-condition { display: block; font-size: 12px; font-weight: 500; line-height: 1.35; max-width: 240px; text-align: right; opacity: .85; }
+.ws-offer .ws-offer-condition { font-size: 13px; text-align: left; max-width: none; }

@@ -268,7 +268,7 @@ export function HostWorkshopButton({ className = 'button outline', contactEmail 
       instagram: field(f, 'instagram'), website: field(f, 'website'), notes: field(f, 'notes'), images: f.getAll('images').map(v => String(v).trim()).filter(Boolean), companyWebsite: field(f, 'companyWebsite'),
     };
     const d = readDiscount(f);
-    const discount = { ...(d.rupees !== null ? { discountRupees: d.rupees } : {}), ...(d.until ? { discountUntil: d.until } : {}) };
+    const discount = { ...(d.rupees !== null ? { discountRupees: d.rupees } : {}), ...(d.until ? { discountUntil: d.until } : {}), ...(d.condition ? { discountCondition: d.condition } : {}) };
     const body = isClass ? {
       ...common, ...discount, mode: 'online', kind: 'class', city: field(f, 'city') || undefined, platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || undefined, endsOn: field(f, 'endsOn') || field(f, 'startDate'), // no end date: the classes end on the start date
      
