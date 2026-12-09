@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const SCALE = new Set(['9px', '10px', '11px', '12px', '13px', '14px', '18px', '22px']);
 
 const KNOWN: Record<string, Record<string, number>> = {
-  'src/app/globals.css': { '11.5px': 2, '12.5px': 5, '15px': 7, '16px': 8, '17px': 6, '20px': 9, '23px': 2, '24px': 3, '26px': 1, '27px': 2, '30px': 4, '36px': 2, '38px': 1, '39px': 1, '44px': 1, '48px': 2, '52px': 1, '57px': 1, '58px': 1, '64px': 1, '7px': 1, '76px': 1, '8px': 3 },
+  'src/app/globals.css': { '11.5px': 2, '12.5px': 5, '15px': 7, '16px': 8, '17px': 5, '20px': 9, '23px': 2, '24px': 3, '26px': 1, '27px': 2, '30px': 4, '36px': 2, '38px': 1, '39px': 1, '44px': 1, '48px': 2, '52px': 1, '57px': 1, '58px': 1, '64px': 1, '7px': 1, '76px': 1, '8px': 3 },
   'src/components/AdminTableControls.css': { '20px': 1 },
   'src/components/HostWorkshopStepper.css': { '16px': 3 },
   'src/components/RichTextField.css': { '16px': 1 },

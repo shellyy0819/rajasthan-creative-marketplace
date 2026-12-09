@@ -595,6 +595,7 @@ h2 em {
 }
 .intro h2,
 .section h2,
+.why h2,
 .workshop-intro h2,
 .maker-cta h2 {
   font: 500 clamp(32px, 4vw, 45px)/1.15 var(--font-display);
@@ -3061,48 +3062,67 @@ main {
   vertical-align: -1px;
 }
 
-.value-props {
-  background: var(--white);
-  border-block: 1px solid var(--line);
-  padding: 26px 8.5%;
+.why {
+  padding: 72px 8.5% 80px;
 }
-.value-props ul {
-  list-style: none;
+.why-head {
+  text-align: center;
+}
+.why-head h2 {
+  margin: 0 0 12px;
+}
+.why-head p {
   margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--muted-2);
+}
+.why ol {
+  list-style: none;
+  margin: 40px auto 0;
   padding: 0;
+  max-width: 1100px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
 }
-.value-props li {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
+.why li {
   min-width: 0;
+  background: var(--card-2);
+  border: 1px solid var(--line-green);
+  border-radius: 6px;
+  padding: 24px;
 }
-.value-props svg {
-  flex: none;
-  width: 30px;
-  height: 30px;
+.why-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.why-num {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--orange);
+}
+.why svg {
+  width: 28px;
+  height: 28px;
   color: var(--green);
-  margin-top: 2px;
 }
-.value-props h3 {
-  font: 500 17px var(--font-display);
-  margin: 0 0 4px;
+.why h3 {
+  font: 500 18px/1.2 var(--font-display);
+  margin: 0 0 8px;
 }
-.value-props p {
+.why li p {
   margin: 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--muted);
+  color: var(--muted-2);
 }
 @media (max-width: 820px) {
-  .value-props {
-    padding: 22px 6%;
-  }
-  .value-props ul {
-    grid-template-columns: minmax(0, 1fr);
+  .why {
+    padding: 56px 6% 64px;
   }
 }
 

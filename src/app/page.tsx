@@ -11,7 +11,7 @@ import { TrendingWorkshopsSection } from '@/components/TrendingWorkshopsSection'
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { ShopByCategory } from '@/components/ShopByCategory';
 import { SignedOutToast } from '@/components/SignedOutToast';
-import { ValueProps } from '@/components/ValueProps';
+import { WhyChoose } from '@/components/WhyChoose';
 import { capitalize, getCatalogWording, siteCopy } from '@/lib/catalog-wording';
 import { listActiveCitiesCached } from '@/lib/cities';
 import { getDataVersion } from '@/lib/data-version';
@@ -71,7 +71,7 @@ async function HomeSections() {
   const cityLabel = cityLabeller(cities);
   return (
     <DataVersionProvider version={version}>
-      <ValueProps wording={wording} />
+      <WhyChoose />
       <Suspense fallback={null}><TrendingSection /></Suspense>
       <section className="section" id="shop" aria-labelledby="shop-h">
         <div className="section-heading">
