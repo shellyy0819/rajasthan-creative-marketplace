@@ -58,6 +58,13 @@ describe('createBooking', () => {
     await expect(createBooking({ workshopId: 'nope' }, 'x@y.co')).rejects.toMatchObject({ status: 404 });
     await expect(createBooking({ workshopId: 'w1', quantity: 10 }, 'x@y.co')).rejects.toMatchObject({ status: 409 });
   });
+  it('takes more than four seats in one booking, up to every seat left, and refuses one more', async () => {
+    const b = await createBooking({ workshopId: 'w1', attendeeName: 'X', email: 'x@y.co', quantity: 9 }, 'x@y.co'); // w1: 12 seats, 3 booked
+    expect(b.quantity).toBe(9);
+    const w = (await readDb()).workshops.find(w => w.id === 'w1')!;
+    expect(w.booked).toBe(w.seats);
+    await expect(createBooking({ workshopId: 'w1', quantity: 1 }, 'x@y.co')).rejects.toMatchObject({ status: 409 });
+  });
   it('does not overbook under concurrency', async () => {
     const r = await Promise.allSettled(
       Array.from({ length: 12 }, () => createBooking({ workshopId: 'w1', quantity: 1 }, 'x@y.co')),
