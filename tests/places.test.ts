@@ -105,7 +105,7 @@ describe('searchPlaces', () => {
     const hang = vi.fn((_u: string, init: RequestInit) => new Promise<Response>((_res, rej) => init.signal!.addEventListener('abort', () => rej(new Error('aborted')))));
     const p = searchPlaces('udaipur', hang as never);
     const assertion = expect(p).rejects.toMatchObject({ status: 502 });
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(16_000);
     await assertion;
     vi.useRealTimers();
   });

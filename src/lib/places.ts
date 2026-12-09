@@ -8,7 +8,7 @@ export const PLACES_URL = 'https://photon.komoot.io/api/';
 const INDIA_BBOX = '68.1,6.7,97.4,35.7'; // west,south,east,north
 const FETCH_LIMIT = 20;
 const RESULTS = 6;
-const TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 15_000; // Photon has been answering in 10-11 s; a 4 s limit turned every lookup into a 502
 const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX = 200;
 const UNAVAILABLE = () => new ApiError(502, 'Place search is unavailable.');
