@@ -32,14 +32,15 @@ describe('WhyChoose (home page, "Why Choose Craftofy")', () => {
     for (const el of Array.from(hidden)) expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('a, button')).toBeNull();
   });
-  it('replaces the old promise strip: it sits between the hero and the trending row', () => {
+  it('replaces the old promise strip and sits after the first product shelf, before the trending row', () => {
     const src = fs.readFileSync('src/app/page.tsx', 'utf8');
     expect(src).not.toMatch(/ValueProps/);
-    const hero = src.search(/<Hero[\s>]/);
-    expect(hero).toBeGreaterThan(-1);
-    expect(src.indexOf('<WhyChoose />')).toBeGreaterThan(hero);
-    expect(src.indexOf('<TrendingSection />')).toBeGreaterThan(src.indexOf('<WhyChoose />'));
     expect(site).not.toMatch(/\.value-props/);
+    const at = (s: string) => src.indexOf(s);
+    // new buyer order: hero, categories, finds, why choose, trending, workshops, maker call to action
+    const order = [src.search(/<Hero[\s>]/), at('<ShopByCategory />'), at('<HomeShelf />'), at('<WhyChoose />'), at('<TrendingSection />'), at('<HomeWorkshops />'), at('id="makers"')];
+    expect(order.every(n => n > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
   it('follows the site type scale and tokens', () => {
     expect(site).toMatch(/\.why h2,/); // the site section heading: 500 clamp(32px, 4vw, 45px)

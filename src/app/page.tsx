@@ -71,8 +71,7 @@ async function HomeSections() {
   const cityLabel = cityLabeller(cities);
   return (
     <DataVersionProvider version={version}>
-      <WhyChoose />
-      <Suspense fallback={null}><TrendingSection /></Suspense>
+      <Suspense fallback={null}><ShopByCategory /></Suspense>
       <section className="section" id="shop" aria-labelledby="shop-h">
         <div className="section-heading">
           <div><span className="eyebrow">THE MAKERS&apos; SHELF</span><h2 id="shop-h">Finds</h2></div>
@@ -80,7 +79,8 @@ async function HomeSections() {
         </div>
         <Suspense fallback={null}><HomeShelf /></Suspense>
       </section>
-      <Suspense fallback={null}><ShopByCategory /></Suspense>
+      <WhyChoose />
+      <Suspense fallback={null}><TrendingSection /></Suspense>
       <Suspense fallback={null}><HomeWorkshops /></Suspense>
       <Suspense fallback={null}><TrendingWorkshopsSection /></Suspense>
       <section className="maker-cta" id="makers" aria-labelledby="makers-h">
