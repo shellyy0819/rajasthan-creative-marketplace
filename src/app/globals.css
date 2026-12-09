@@ -3125,6 +3125,39 @@ main {
     padding: 56px 6% 64px;
   }
 }
+/* Phones: each card becomes a compact row, number and icon in a narrow left column, so the section is about two thirds as tall. */
+@media (max-width: 600px) {
+  .why {
+    padding: 40px 6% 44px;
+  }
+  .why ol {
+    margin-top: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .why li {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    column-gap: 14px;
+    padding: 16px;
+    align-items: start;
+  }
+  .why-top {
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+  .why svg {
+    width: 26px;
+    height: 26px;
+  }
+  .why h3 {
+    margin-bottom: 4px;
+  }
+}
 
 /* Listing requests, product photos (from production) */
 .hp-field {

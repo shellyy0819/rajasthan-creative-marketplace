@@ -53,4 +53,10 @@ describe('WhyChoose (home page, "Why Choose Craftofy")', () => {
     const block = site.slice(site.indexOf('.why {'), site.indexOf('/* Listing requests'));
     expect(block).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
+  it('on phones each card is a compact two-column row (number and icon left, text right) with a single column of cards', () => {
+    const phone = site.slice(site.indexOf('@media (max-width: 600px) { .why {'));
+    expect(phone).toMatch(/\.why ol \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+    expect(phone).toMatch(/\.why li \{[^}]*grid-template-columns: 32px minmax\(0, 1fr\)/);
+    expect(phone).toMatch(/\.why-top \{[^}]*flex-direction: column/);
+  });
 });
