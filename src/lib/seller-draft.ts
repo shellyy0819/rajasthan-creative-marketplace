@@ -44,6 +44,7 @@ export async function draftForSeller(r: WorkshopRequest): Promise<Workshop | nul
     status: 'DRAFT', hostId, sourceRequestId: r.id, title: r.title, description: r.description, host: r.hostName, topicId: r.topicId ?? null,
     instagram: r.instagram ?? null, website: r.website ?? null, images: r.images, contactName: r.contactName, contactPhone: r.phone, phonePublic: r.phonePublic, contactEmail: r.email,
     date: r.startDate, whatsapp: r.whatsapp ?? null,
+    ...(r.discountPricePaise != null ? { discountPricePaise: r.discountPricePaise, discountUntil: r.discountUntil ?? null } : {}),
   };
   const input = online ? {
     ...common, kind: 'class', mode: 'online', platform: r.platform ?? null, joinLink: r.joinLink ?? null, time: r.startTime ?? r.schedule?.time, endsOn: r.endsOn ?? r.startDate, schedule: r.schedule ?? null,

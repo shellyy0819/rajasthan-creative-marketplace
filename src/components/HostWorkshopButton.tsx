@@ -15,7 +15,7 @@ import type { TopicOption } from '@/lib/topics';
 import { fieldErrorFromMessage } from '@/lib/field-errors';
 import { JOIN_LINK_HINT, validJoinLink } from '@/lib/join-link';
 import { useFieldErrors } from './useFieldErrors';
-import { activePriceRows, BLANK_PRICE, ClassAbout, craftFields, EventAbout, FieldError, ClassWhenAndPrice, DURATION_ERROR, durationMinutes, durationValid, EventWhereWhen, InstagramField, PRICE_ROW_ERROR, priceRowsIncomplete, type PriceDraft } from './HostListingFields';
+import { activePriceRows, BLANK_PRICE, ClassAbout, craftFields, readDiscount, EventAbout, FieldError, ClassWhenAndPrice, DURATION_ERROR, durationMinutes, durationValid, EventWhereWhen, InstagramField, PRICE_ROW_ERROR, priceRowsIncomplete, type PriceDraft } from './HostListingFields';
 import './HostWorkshopStepper.css';
 import './WorkshopListings.css';
 
@@ -194,7 +194,7 @@ export function HostWorkshopButton({ className = 'button outline', contactEmail 
   }, [wait]);
 
   /** One POST to the workshop API. On failure `error` is the message to show the visitor. */
-  async function post(url: string, body: unknown): Promise<{ ok: boolean; data: { id?: string; email?: string; status?: string; notified?: boolean } | null; error: string }> {
+  async function post(url: string, body: unknown): Promise<{ ok: boolean; data: { id?: string; email?: string; status?: string; notified?: boolean; verified?: boolean } | null; error: string }> {
     try {
       const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const data = await r.json().catch(() => null);
@@ -267,15 +267,17 @@ export function HostWorkshopButton({ className = 'button outline', contactEmail 
       title: field(f, 'title'), description: field(f, 'description'), topicId, startDate: field(f, 'startDate'),
       instagram: field(f, 'instagram'), website: field(f, 'website'), notes: field(f, 'notes'), images: f.getAll('images').map(v => String(v).trim()).filter(Boolean), companyWebsite: field(f, 'companyWebsite'),
     };
+    const d = readDiscount(f);
+    const discount = { ...(d.rupees !== null ? { discountRupees: d.rupees } : {}), ...(d.until ? { discountUntil: d.until } : {}) };
     const body = isClass ? {
-      ...common, mode: 'online', kind: 'class', city: field(f, 'city') || undefined, platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || undefined, endsOn: field(f, 'endsOn') || field(f, 'startDate'), // no end date: the classes end on the start date
+      ...common, ...discount, mode: 'online', kind: 'class', city: field(f, 'city') || undefined, platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || undefined, endsOn: field(f, 'endsOn') || field(f, 'startDate'), // no end date: the classes end on the start date
      
       schedule: { repeat, days: f.getAll('days').map(String), ...(repeat === 'monthly' ? { weeks: f.getAll('weeks').map(w => (w === 'last' ? 'last' : Number(w))) } : {}), time: field(f, 'classTime'), durationMin: durationMinutes(field(f, 'durationValue'), field(f, 'durationUnit')) },
       prices: activePriceRows(priceRows).map(r => ({ label: r.label.trim(), amountPaise: Math.round(Number(r.amount) * 100), sessions: r.sessions ? Number(r.sessions) : null })),
       freeTrial: !!field(f, 'freeTrialDays'), freeTrialDays: field(f, 'freeTrialDays') ? Number(field(f, 'freeTrialDays')) : undefined, languages: field(f, 'languages').split(',').map(x => x.trim()).filter(Boolean),
       level: field(f, 'level') || undefined, experience: field(f, 'experience') || undefined, certifications: field(f, 'certifications') || undefined, whatsapp: field(f, 'whatsapp') || undefined,
     } : {
-      ...common, mode: 'in_person', kind: field(f, 'kind'), city: field(f, 'city'), venue: field(f, 'venue'),
+      ...common, ...discount, mode: 'in_person', kind: field(f, 'kind'), city: field(f, 'city'), venue: field(f, 'venue'),
       endDate: field(f, 'endDate'), startTime: field(f, 'startTime'), endTime: field(f, 'endTime'),
       seats: field(f, 'seats') ? Number(field(f, 'seats')) : undefined,
       priceType: paid ? 'PAID' : 'FREE', priceRupees: paid ? Number(field(f, 'priceRupees')) : undefined,
@@ -293,6 +295,7 @@ export function HostWorkshopButton({ className = 'button outline', contactEmail 
       const summary = { name: body.contactName, email: data.email ?? body.email, from: fmtDate(body.startDate), to: fmtDate(lastDate || body.startDate) };
       clearDraft();
       gaHostForm('submit', { path: path ?? 'event' });
+      if (data.verified) { setDone({ ...summary, confirmed: true, notified: data.notified === true }); setSending(false); return; } // signed in with this very address: already verified, no code
       if (data.status === 'received') { setDone({ ...summary, confirmed: false, notified: false }); setSending(false); return; } // the code email could not be sent; we still have the details
       setPending({ id: data.id ?? '', ...summary });
       setWait(60); setSending(false);

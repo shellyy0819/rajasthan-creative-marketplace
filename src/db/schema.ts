@@ -225,6 +225,9 @@ export const workshops = pgTable('workshops', {
   instagram: text('instagram'),
   website: text('website'),
   images: jsonb('images').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  /** An optional special price the host offers (instead of the lowest normal price) and the moment it ends (null: until changed). Only paid listings; shown while valid. */
+  discountPricePaise: integer('discount_price_paise'),
+  discountUntil: timestamp('discount_until', { withTimezone: true, mode: 'date' }),
   // Admin-only: how staff reach the host, who added the listing, and the request it came from. Never sent to the public.
   joinLink: text('join_link'), // the instructor's meeting link: staff only, never published
   contactName: text('contact_name'),
@@ -242,6 +245,7 @@ export const workshops = pgTable('workshops', {
   check('workshops_kind_valid', sql`${t.kind} in ('workshop', 'meetup', 'popup', 'market', 'class')`),
   check('workshops_mode_valid', sql`${t.mode} in ('in_person', 'online', 'hybrid')`),
   check('workshops_min_age_valid', sql`${t.minAge} is null or (${t.minAge} >= 1 and ${t.minAge} <= 99)`),
+  check('workshops_discount_valid', sql`(${t.discountPricePaise} is null or ${t.discountPricePaise} > 0) and (${t.discountUntil} is null or ${t.discountPricePaise} is not null)`),
   check('workshops_trial_days_valid', sql`${t.freeTrialDays} is null or (${t.freeTrialDays} >= 1 and ${t.freeTrialDays} <= 365)`),
   check('workshops_level_valid', sql`${t.level} is null or ${t.level} in ('beginner', 'intermediate', 'advanced', 'all')`),
   check('workshops_place_by_mode', sql`${t.mode} = 'online' or (${t.cityId} is not null and ${t.venue} is not null)`),
@@ -460,6 +464,8 @@ export const workshopRequests = pgTable('workshop_requests', {
   joinLink: text('join_link'),
   whatsapp: text('whatsapp'),
   prices: jsonb('prices').$type<{ label: string; amountPaise: number; sessions: number | null }[]>().notNull().default(sql`'[]'::jsonb`),
+  discountPricePaise: integer('discount_price_paise'),
+  discountUntil: timestamp('discount_until', { withTimezone: true, mode: 'date' }),
   listedWorkshopId: text('listed_workshop_id').references(() => workshops.id, { onDelete: 'set null' }),
   status: text('status').notNull().default('unverified'), // 'received' once the emailed code is confirmed, 'listed' once an admin made a listing from it
   codeHash: text('code_hash'),
@@ -478,6 +484,7 @@ export const workshopRequests = pgTable('workshop_requests', {
   check('workshop_requests_price_type_valid', sql`${t.priceType} in ('FREE', 'PAID')`),
   check('workshop_requests_dates_ordered', sql`${t.endDate} >= ${t.startDate}`),
   check('workshop_requests_seats_positive', sql`${t.seats} is null or ${t.seats} >= 1`),
+  check('workshop_requests_discount_valid', sql`(${t.discountPricePaise} is null or ${t.discountPricePaise} > 0) and (${t.discountUntil} is null or ${t.discountPricePaise} is not null)`),
   check('workshop_requests_price_nonneg', sql`${t.pricePaise} is null or ${t.pricePaise} >= 0`),
   check('workshop_requests_status_valid', sql`${t.status} in ('unverified', 'received', 'listed', 'on_hold', 'archived')`),
   index('workshop_requests_status_idx').on(t.status),

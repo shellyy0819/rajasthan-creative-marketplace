@@ -6,6 +6,7 @@ import { mailConfigured, sendMail } from './mailer';
 import { contactEmail } from './site';
 import { withTopicName, type WorkshopRequest } from './workshop-requests';
 import { describeSchedule, summarizePrices } from './workshop-listing';
+import { discountUntilLabel } from './workshop-discount';
 import { richToPlain } from './rich-text';
 import { placeLine } from '@/lib/place-line';
 
@@ -37,7 +38,7 @@ export function notificationMail(r: WorkshopRequest, kindLabel: string): { subje
     'A new host-a-workshop request was submitted, and the host confirmed their email.\n\n',
     line('Event', `${r.title} (${kindLabel})`), line('Format', online ? `Online${r.platform ? ` on ${r.platform}` : ''}` : 'In person'), line('Meeting link', online ? r.joinLink : ''), line('Topic', r.topic),
     line('What happens', r.description), line('When', when), line('Where', online ? '' : placeLine(r.venue, r.city)),
-    line('Seats', online ? '' : r.seats ?? 'Open'), line('Price', price), line('Free trial', online ? (r.freeTrial ? (r.freeTrialDays ? `yes (${r.freeTrialDays} days)` : 'yes') : 'no') : ''),
+    line('Seats', online ? '' : r.seats ?? 'Open'), line('Price', price), line('Discount', r.discountPricePaise != null ? `Rs. ${r.discountPricePaise / 100}${r.discountUntil ? ` till ${discountUntilLabel(r.discountUntil)}` : ''}` : ''), line('Free trial', online ? (r.freeTrial ? (r.freeTrialDays ? `yes (${r.freeTrialDays} days)` : 'yes') : 'no') : ''),
     line('Languages', r.languages.join(', ')), line('Level', r.level), line('Experience', richToPlain(r.experience)), line('Certifications', richToPlain(r.certifications)),
     '\n', line('Host / studio', r.hostName), line('Contact person', r.contactName), line('Phone', r.phone), line('WhatsApp', r.whatsapp), line('Email', r.email),
     line('Instagram', r.instagram), line('Website', r.website), line('Notes', r.notes),

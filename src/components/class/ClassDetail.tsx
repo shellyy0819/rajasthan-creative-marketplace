@@ -12,6 +12,7 @@ import { ClassIllustration } from './ClassIllustration';
 import { PhotoMosaic } from './PhotoMosaic';
 import { PhotoButton } from '../PhotoButton';
 import { WorkshopTrackedLink } from '../WorkshopTrackedLink';
+import { WorkshopOffer } from '../WorkshopOffer';
 import { gaWorkshopType, type WorkshopPlacement } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
 import './ClassDetail.css';
@@ -135,6 +136,7 @@ export function ClassDetail({ w, ended, now = new Date(), hostPhoto, share }: { 
           <section aria-labelledby="cd-plans-h">
             <h2 id="cd-plans-h">Plans</h2>
             <p className="cd-note">You pay the instructor directly. Craftofy collects no payment.</p>
+            <WorkshopOffer w={w} />
             <div className="cd-plans">
               {!w.prices.length && <div className="cd-plan"><span className="cd-plan-name">Per class</span><span className="cd-plan-price">{money(w.pricePaise)}</span></div>}
               {w.prices.map(p => (

@@ -2,6 +2,8 @@
 import { RichText } from './RichText';
 import { useEffect, useRef, useState } from 'react';
 import { describeSchedule, summarizePrices } from '@/lib/workshop-listing';
+import { money } from '@/lib/money';
+import { activeDiscount, discountUntilLabel } from '@/lib/workshop-discount';
 import type { WorkshopSellerDetail } from '@/lib/workshop-detail';
 import './AdminTableControls.css';
 import { placeLine } from '@/lib/place-line';
@@ -65,6 +67,7 @@ export function WorkshopDetail({ workshopId, title, onClose }: { workshopId: str
                 <Row label="Where">{w.mode === 'online' ? `Online${w.platform ? ` on ${w.platform}` : ''}` : placeLine(w.venue, w.city, w.cityState)}</Row>
                 <Row label="Meeting link (private)">{w.joinLink ? <a href={w.joinLink} target="_blank" rel="noopener noreferrer">{w.joinLink}</a> : undefined}</Row>
                 <Row label="Price">{w.prices.length ? summarizePrices(w.prices).all.map(p => <div key={p}>{p}</div>) : undefined}</Row>
+                <Row label="Special price">{w.discountPricePaise ? `${money(w.discountPricePaise)}${w.discountUntil ? ` till ${discountUntilLabel(w.discountUntil)}${activeDiscount(w) ? '' : ' (ended)'}` : ''}` : undefined}</Row>
                 <Row label="Languages">{w.languages.length ? w.languages.join(', ') : undefined}</Row>
                 <Row label="Level">{w.level ?? undefined}</Row>
                 <Row label="Free trial">{w.freeTrial ? (w.freeTrialDays ? `${w.freeTrialDays} days` : 'Yes') : undefined}</Row>

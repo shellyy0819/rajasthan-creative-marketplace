@@ -70,7 +70,25 @@ export function EventWhereWhen({ startDate, setStartDate, paid, setPaid, cityReq
         <select name="entry" value={paid ? 'paid' : 'free'} onChange={e => setPaid(e.target.value === 'paid')}><option value="free">Free</option><option value="paid">Paid</option></select>
       </label>
       {paid && <label><span className="lbl">Price per person (Rs.)</span><input name="priceRupees" type="number" min={1} max={1000000} inputMode="numeric" required /><FieldError errors={errors} name="priceRupees" /></label>}
+      {paid && <DiscountFields errors={errors} />}
     </>
+  );
+}
+
+/**
+ * "Want to include any discount?": a special price and the date and time it is valid till (India time). Both are optional. The price replaces the lowest normal
+ * price while it is valid; with no date it stays until the host changes it. Read back as `discountRupees` and `discountUntil`.
+ */
+export function DiscountFields({ errors }: { errors?: Record<string, string> }) {
+  return (
+    <fieldset className="host-discount" data-field="discount">
+      <legend>Want to include any discount? (optional)</legend>
+      <div className="admin-form-row">
+        <label><span className="lbl">Discounted price (Rs.)</span><input name="discountRupees" type="number" min={1} max={1000000} inputMode="numeric" placeholder="Lower than the price" /><FieldError errors={errors} name="discountRupees" /></label>
+        <label><span className="lbl">Valid till</span><input name="discountUntil" type="datetime-local" /><FieldError errors={errors} name="discountUntil" /></label>
+      </div>
+      <p className="form-note">People see this price next to the normal one until the date and time you choose (India time). With no date, it stays until you change it. Both are optional.</p>
+    </fieldset>
   );
 }
 
@@ -146,9 +164,16 @@ export function ClassWhenAndPrice({ startDate, setStartDate, rows, setRows, repe
         <FieldError errors={errors} name="prices" />
         <button type="button" className="button" disabled={rows.length >= PRICE_PLAN_LIMIT} onClick={() => setRows([...rows, { ...BLANK_PRICE }])}>Add new price details</button>
       </fieldset>
+      {rows.some(r => Number(r.amount) > 0) && <DiscountFields errors={errors} />}
       <label>Free trial length in days (optional)<input name="freeTrialDays" type="number" min={1} max={365} inputMode="numeric" placeholder="e.g. 7" enterKeyHint="next" /><FieldError errors={errors} name="freeTrialDays" /></label>
     </>
   );
+}
+
+/** The discount the form typed: rupees and the end ("2026-12-31T18:00", India time), each null when left empty. */
+export function readDiscount(f: FormData): { rupees: number | null; until: string | null } {
+  const get = (k: string) => String(f.get(k) ?? '').trim();
+  return { rupees: get('discountRupees') ? Number(get('discountRupees')) : null, until: get('discountUntil') || null };
 }
 
 const MAKE_ROWS = 3;

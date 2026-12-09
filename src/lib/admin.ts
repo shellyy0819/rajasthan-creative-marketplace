@@ -11,6 +11,7 @@ import { resolveSourcingTypeId } from './sourcing-types';
 import type { Actor } from './authz';
 import { ApiError } from './errors';
 import { bad, int, obj, oneOf, optionalEmail, optionalImageUrl, optionalInt, optionalPhone, optionalText, optionalUuid, pick, text, validDate, type Raw } from './validate';
+import { parseDiscount } from './workshop-discount';
 import { CLASS_CONTACT_MESSAGE, isCurrent, parseListingFields, priceCache, type PriceRow } from './workshop-listing';
 import { markRequestListed } from './workshop-requests';
 import { loadImages, parseImages, resolveImages, saveImages, unreferencedKeys } from './product-images';
@@ -22,7 +23,7 @@ const PRODUCT_KEYS = ['name', 'category', 'sourcingTypeId', 'cityId', 'cityRef',
 const WORKSHOP_KEYS = [
   'title', 'type', 'pricePaise', 'cityId', 'cityRef', 'venue', 'date', 'time', 'seats', 'host', 'hostId', 'description', 'status',
   'kind', 'mode', 'topicId', 'platform', 'schedule', 'endsOn', 'languages', 'level', 'experience', 'certifications', 'freeTrial', 'freeTrialDays', 'makes', 'included', 'bring', 'minAge',
-  'whatsapp', 'instagram', 'website', 'images', 'prices', 'joinLink', 'contactName', 'contactPhone', 'phonePublic', 'contactEmail', 'sourceRequestId', 'useRequestCity',
+  'whatsapp', 'instagram', 'website', 'images', 'prices', 'joinLink', 'contactName', 'contactPhone', 'phonePublic', 'contactEmail', 'sourceRequestId', 'useRequestCity', 'discountPricePaise', 'discountUntil',
 ] as const;
 const MAX_WORKSHOP_IMAGES = 3;
 const PRODUCT_STATUSES = ['APPROVED', 'DRAFT', 'ARCHIVED'] as const;
@@ -210,11 +211,12 @@ function validateWorkshop(v: Raw): WorkshopFields {
   if (phonePublic && !phone) throw bad('contactPhone is needed to show the phone number to the audience.');
   // (a phone number shown to the audience counts as a public contact)
   if (status === 'APPROVED' && (l.kind === 'class' || online) && !l.whatsapp && !l.instagram && !phonePublic && !(l.website && /^https?:\/\//i.test(l.website))) throw bad(CLASS_CONTACT_MESSAGE);
+  const discount = parseDiscount(v.discountPricePaise, v.discountUntil, cache.type === 'PAID' ? cache.pricePaise : null);
   const date = validDate(v.date);
   if (l.endsOn && l.endsOn < date) throw bad('endsOn cannot be before the start date.');
   return {
     title: text(v.title, 'title', 200),
-    ...cache,
+    ...cache, ...discount,
     kind: l.kind, mode: l.mode, topicId: l.topicId,
     venue: online ? optionalText(v.venue, 'venue', 200) ?? null : text(v.venue, 'venue', 200),
     date, time, endsOn: l.endsOn,

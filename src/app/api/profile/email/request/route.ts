@@ -13,5 +13,5 @@ export const POST = (req: Request) => handle(async () => {
   if (!limits.emailChangeLimiter.hit(mine.userId)) throw new ApiError(429, 'Too many requests. Please try again later.');
   const b = await readJson(req);
   const kind = b && typeof b === 'object' ? (b as Record<string, unknown>).kind : undefined;
-  return json(await requestEmailChange(mine.userId, kind, b), 200, { 'cache-control': 'no-store' });
+  return json(await requestEmailChange(mine.userId, kind, b, user.email), 200, { 'cache-control': 'no-store' });
 });

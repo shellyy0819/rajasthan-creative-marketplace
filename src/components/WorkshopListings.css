@@ -164,3 +164,10 @@
   .filters .fsel select { flex: none; width: 100%; }
   .filters .filter-sheet-done { display: block; width: 100%; height: 44px; margin-top: 18px; padding: 0 16px; border: 0; border-radius: 3px; background: var(--green); color: var(--on-green); font: 600 12px var(--font-sans); cursor: pointer; }
 }
+
+/* A host's special price: the normal price struck through, the special one beside it, and when it ends. */
+.ws-price-was { font-weight: 500; opacity: .6; margin-right: 4px; }
+.ws-offer-until { font-size: 12px; font-weight: 600; color: var(--orange); }
+.ws-offer { margin: 6px 0 0; font-size: 13px; line-height: 1.4; }
+.ws-offer strong { color: var(--orange); }
+.ws-offer s { opacity: .6; }
