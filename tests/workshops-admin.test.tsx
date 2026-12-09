@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }));
-vi.mock('@/components/CityInput', () => ({ CityInput: ({ required }: { required?: boolean }) => <input aria-label="City" name="cityRef" required={required} /> }));
+vi.mock('@/components/CityInput', () => ({ CityInput: ({ required, defaultText, defaultCity }: { required?: boolean; defaultText?: string; defaultCity?: { id: number; label: string } }) => <input aria-label="City" name="city" required={required} defaultValue={defaultCity?.label ?? defaultText} /> }));
 vi.mock('@/components/ImageUploader', () => ({ ImageUploader: () => <input type="hidden" name="images" value="https://img.test/a.jpg" /> }));
 
 import { WorkshopsAdmin } from '@/components/WorkshopsAdmin';
@@ -211,9 +211,34 @@ describe('listing form', () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).sourceRequestId).toBeUndefined();
     await waitFor(() => expect(screen.getByText('Morning Flow 2')).toBeTruthy());
   });
+  it('from a request: the city the host typed is handed to the city field to search and choose from', () => {
+    render(<WorkshopsAdmin initial={[]} topics={topics} fromRequest={{ ...req, kind: 'workshop', mode: 'in_person', city: 'dellhi', venue: 'Hall' } as WorkshopRequest} presetStatus="APPROVED" />);
+    expect((within(screen.getByRole('dialog')).getByLabelText('City') as HTMLInputElement).value).toBe('dellhi');
+  });
+  it('closing the form opened from a request takes ?from and ?status out of the address, keeping other parts', () => {
+    window.history.replaceState(null, '', '/dashboard/workshops?from=r1&status=APPROVED&q=yoga');
+    render(<WorkshopsAdmin initial={[]} topics={topics} fromRequest={req} presetStatus="APPROVED" />);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /close/i }));
+    expect(window.location.pathname + window.location.search).toBe('/dashboard/workshops?q=yoga');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    window.history.replaceState(null, '', '/');
+  });
+  it('from a request whose city matched a known one: that city is already chosen', () => {
+    render(<WorkshopsAdmin initial={[]} topics={topics} fromRequest={{ ...req, kind: 'workshop', mode: 'in_person', city: 'udaipur', venue: 'Hall' } as WorkshopRequest} requestCity={{ id: 3, label: 'Udaipur, Rajasthan' }} presetStatus="APPROVED" />);
+    expect((within(screen.getByRole('dialog')).getByLabelText('City') as HTMLInputElement).value).toBe('Udaipur, Rajasthan');
+  });
   it('from a request with Published chosen on the request: the form opens with Published preselected', () => {
     render(<WorkshopsAdmin initial={[]} topics={topics} fromRequest={req} presetStatus="APPROVED" />);
     expect((within(screen.getByRole('dialog')).getByLabelText('Status') as HTMLSelectElement).value).toBe('APPROVED');
+  });
+  it('publishing an event request with the typed city left as it is sends useRequestCity, never the city text', async () => {
+    fetchMock.mockResolvedValue(ok({ ...lac, id: 'w12', status: 'APPROVED' }, 201));
+    render(<WorkshopsAdmin initial={[]} topics={topics} fromRequest={{ ...req, kind: 'market', mode: 'in_person', city: 'udaipur', venue: 'Hall', seats: 40, priceType: 'FREE', pricePaise: null } as unknown as WorkshopRequest} presetStatus="APPROVED" />);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /save listing/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({ sourceRequestId: 'r1', status: 'APPROVED', useRequestCity: true });
+    expect(body).not.toHaveProperty('city'); expect(body).not.toHaveProperty('cityRef'); expect(body).not.toHaveProperty('cityId');
   });
   it('from a request: opens prefilled as Draft and posts the sourceRequestId', async () => {
     fetchMock.mockResolvedValue(ok({ ...yoga, id: 'w10', status: 'DRAFT', title: 'Evening Flow' }, 201));

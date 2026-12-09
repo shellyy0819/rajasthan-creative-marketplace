@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../src/db/client';
 import { cities, products, workshops } from '../src/db/schema';
-import { ensureCityByName, getCityByNameOrSlug, getCityBySlug, haversineKm, listActiveCities, nearestActiveCities, sameCityIds, upsertCity } from '../src/lib/cities';
+import { ensureCityByName, getCityByNameOrSlug, getCityBySlug, haversineKm, listActiveCities, nearestActiveCities, sameCityIds, upsertCity, findCityByLabel } from '../src/lib/cities';
 import { listProducts, listWorkshops } from '../src/lib/catalog';
 import { resetTestDb } from './helpers/testdb';
 
@@ -22,6 +22,20 @@ async function addProduct(cityId: number, status: 'APPROVED' | 'ARCHIVED', id: s
 }
 
 describe('cities library', () => {
+  it('findCityByLabel matches a typed name or "Name, State" to the one city we have, ignoring case and spaces', async () => {
+    await upsertCity(getDb(), { osmType: 'N', osmId: 9001, name: 'Udaipur', state: 'Rajasthan', lat: 24.5, lng: 73.7 });
+    expect(await findCityByLabel(' udaipur ')).toMatchObject({ name: 'Udaipur', state: 'Rajasthan' });
+    expect(await findCityByLabel('UDAIPUR, rajasthan')).toMatchObject({ name: 'Udaipur' });
+    expect(await findCityByLabel('Udaipur, Tripura')).toBeUndefined();
+    expect(await findCityByLabel('dellhi')).toBeUndefined();
+    expect(await findCityByLabel('  ')).toBeUndefined();
+  });
+  it('findCityByLabel gives nothing when two cities share the name, so a person picks', async () => {
+    await upsertCity(getDb(), { osmType: 'N', osmId: 9002, name: 'Udaipur', state: 'Rajasthan', lat: 24.5, lng: 73.7 });
+    await upsertCity(getDb(), { osmType: 'N', osmId: 9003, name: 'Udaipur', state: 'Tripura', lat: 23.5, lng: 91.4 });
+    expect(await findCityByLabel('Udaipur')).toBeUndefined();
+    expect(await findCityByLabel('Udaipur, Tripura')).toMatchObject({ state: 'Tripura' });
+  });
   it('upsertCity returns the same row for the same osm id', async () => {
     const a = await mk('Kota', 1, 25.2, 75.8);
     const b = await mk('Kota', 1, 25.2, 75.8);

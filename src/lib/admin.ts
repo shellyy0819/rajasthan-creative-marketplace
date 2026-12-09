@@ -5,7 +5,7 @@ import { istParts, productsQuery, toAdminProduct, toProductRow, toWorkshop, toAd
 import { ROLE_ID, ensureUser } from '../db/people';
 import { products as productsT, userRoles, users, workshopPrices as workshopPricesT, workshopRequests as workshopRequestsT, workshopTopics, workshops as workshopsT } from '../db/schema';
 import type { Tx } from '../db/client';
-import { resolveCityInput } from './cities';
+import { cityForRequestText, resolveCityInput } from './cities';
 import { canonicalCategory } from './categories';
 import { resolveSourcingTypeId } from './sourcing-types';
 import type { Actor } from './authz';
@@ -22,7 +22,7 @@ const PRODUCT_KEYS = ['name', 'category', 'sourcingTypeId', 'cityId', 'cityRef',
 const WORKSHOP_KEYS = [
   'title', 'type', 'pricePaise', 'cityId', 'cityRef', 'venue', 'date', 'time', 'seats', 'host', 'hostId', 'description', 'status',
   'kind', 'mode', 'topicId', 'platform', 'schedule', 'endsOn', 'languages', 'level', 'experience', 'certifications', 'freeTrial', 'freeTrialDays', 'makes', 'included', 'bring', 'minAge',
-  'whatsapp', 'instagram', 'website', 'images', 'prices', 'joinLink', 'contactName', 'contactPhone', 'phonePublic', 'contactEmail', 'sourceRequestId',
+  'whatsapp', 'instagram', 'website', 'images', 'prices', 'joinLink', 'contactName', 'contactPhone', 'phonePublic', 'contactEmail', 'sourceRequestId', 'useRequestCity',
 ] as const;
 const MAX_WORKSHOP_IMAGES = 3;
 const PRODUCT_STATUSES = ['APPROVED', 'DRAFT', 'ARCHIVED'] as const;
@@ -278,7 +278,13 @@ export async function createWorkshop(input: unknown, adminEmail?: string): Promi
     await requireHost(tx, hostId);
     await requireTopic(tx, data.topicId);
     if (data.status === 'APPROVED') await assertNoOtherPublished(tx, sourceRequestId);
-    const cityId = await resolveCityInput(tx, raw, { required: data.mode !== 'online' });
+    let cityId = await resolveCityInput(tx, raw, { required: data.mode !== 'online' && !(raw.useRequestCity === true && sourceRequestId) });
+    // Publishing a host's request whose typed city matched no known city: use the city the host wrote in the request (read here, never sent by the browser).
+    if (cityId == null && data.mode !== 'online' && raw.useRequestCity === true && sourceRequestId) {
+      const [req] = await tx.select({ city: workshopRequestsT.city }).from(workshopRequestsT).where(eq(workshopRequestsT.id, sourceRequestId));
+      if (!req?.city?.trim()) throw bad('city is required.');
+      cityId = await cityForRequestText(tx, req.city);
+    }
     const id = await allocateId(tx, 'w');
     const [creator] = adminEmail ? await tx.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${adminEmail.toLowerCase()}`) : [];
     await tx.insert(workshopsT).values({ id, ...toWorkshopRow({ ...data, cityId }), hostId: hostId ?? null, booked: 0, createdBy: creator?.id ?? null, sourceRequestId: sourceRequestId ?? null });

@@ -268,14 +268,14 @@ export function HostWorkshopButton({ className = 'button outline', contactEmail 
       instagram: field(f, 'instagram'), website: field(f, 'website'), notes: field(f, 'notes'), images: f.getAll('images').map(v => String(v).trim()).filter(Boolean), companyWebsite: field(f, 'companyWebsite'),
     };
     const body = isClass ? {
-      ...common, mode: 'online', kind: 'class', cityRef: field(f, 'cityRef') || undefined, platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || undefined, endsOn: field(f, 'endsOn') || field(f, 'startDate'), // no end date: the classes end on the start date
+      ...common, mode: 'online', kind: 'class', city: field(f, 'city') || undefined, platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || undefined, endsOn: field(f, 'endsOn') || field(f, 'startDate'), // no end date: the classes end on the start date
      
       schedule: { repeat, days: f.getAll('days').map(String), ...(repeat === 'monthly' ? { weeks: f.getAll('weeks').map(w => (w === 'last' ? 'last' : Number(w))) } : {}), time: field(f, 'classTime'), durationMin: durationMinutes(field(f, 'durationValue'), field(f, 'durationUnit')) },
       prices: activePriceRows(priceRows).map(r => ({ label: r.label.trim(), amountPaise: Math.round(Number(r.amount) * 100), sessions: r.sessions ? Number(r.sessions) : null })),
       freeTrial: !!field(f, 'freeTrialDays'), freeTrialDays: field(f, 'freeTrialDays') ? Number(field(f, 'freeTrialDays')) : undefined, languages: field(f, 'languages').split(',').map(x => x.trim()).filter(Boolean),
       level: field(f, 'level') || undefined, experience: field(f, 'experience') || undefined, certifications: field(f, 'certifications') || undefined, whatsapp: field(f, 'whatsapp') || undefined,
     } : {
-      ...common, mode: 'in_person', kind: field(f, 'kind'), cityRef: field(f, 'cityRef'), venue: field(f, 'venue'),
+      ...common, mode: 'in_person', kind: field(f, 'kind'), city: field(f, 'city'), venue: field(f, 'venue'),
       endDate: field(f, 'endDate'), startTime: field(f, 'startTime'), endTime: field(f, 'endTime'),
       seats: field(f, 'seats') ? Number(field(f, 'seats')) : undefined,
       priceType: paid ? 'PAID' : 'FREE', priceRupees: paid ? Number(field(f, 'priceRupees')) : undefined,
@@ -384,8 +384,8 @@ export function HostWorkshopButton({ className = 'button outline', contactEmail 
                 </div>
                 <div className="host-step" data-step={1} hidden={step !== 1}>
                   {path === 'class'
-                    ? <ClassWhenAndPrice errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} rows={priceRows} setRows={setPriceRows} repeat={repeat} setRepeat={setRepeat} />
-                    : <EventWhereWhen errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} paid={paid} setPaid={setPaid} />}
+                    ? <ClassWhenAndPrice errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} rows={priceRows} setRows={setPriceRows} repeat={repeat} setRepeat={setRepeat} plainCity />
+                    : <EventWhereWhen errors={fieldErrors} startDate={startDate} setStartDate={setStartDate} paid={paid} setPaid={setPaid} plainCity />}
                 </div>
                 <div className="host-step" data-step={2} hidden={step !== 2}>
                   <label><span className="lbl">Host, studio, cafe or organiser name</span><input name="hostName" required maxLength={150} autoComplete="organization" autoCapitalize="words" enterKeyHint="next" /><FieldError errors={fieldErrors} name="hostName" /></label>

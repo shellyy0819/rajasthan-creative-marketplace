@@ -174,4 +174,15 @@ describe('CityInput', () => {
     mount();
     expect(box().required).toBe(false);
   });
+  it('request text left as it came is shown without a search or a list and does not block the form; edited, it must be replaced by a pick', async () => {
+    mount({ required: true, defaultText: 'dellhi' });
+    expect(box().value).toBe('dellhi');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(form().checkValidity()).toBe(true);
+    fireEvent.change(box(), { target: { value: 'dellh' } });
+    expect(form().checkValidity()).toBe(false);
+    expect(box().validationMessage).toMatch(/choose a city/i);
+  });
 });

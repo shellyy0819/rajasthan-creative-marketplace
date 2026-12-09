@@ -10,6 +10,7 @@ import { requireAdminPage } from '@/lib/admin-page';
 import { listAdminWorkshops } from '@/lib/catalog';
 import { hostConfig } from '@/lib/hosts';
 import { listActiveTopics } from '@/lib/topics';
+import { findCityByLabel } from '@/lib/cities';
 import { listWorkshopRequests } from '@/lib/workshop-requests';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,9 @@ export default async function WorkshopsDashboardPage({ searchParams }: { searchP
   const previewing = chooseDesign(liveDesign, cookieStore.get(DESIGN_PREVIEW_COOKIE)?.value, session).previewing;
   // A request can be turned into a listing again while its listing is a Draft or has ended (a new run); a live published one cannot be duplicated.
   const fromRequest = requests.find(r => r.id === from && (r.status !== 'listed' || r.listedStatus === 'DRAFT' || r.listedEnded));
+  // The city the host typed, when it is one we already have: it opens chosen, with no search to wait for. Anything else stays as text to be replaced by a pick.
+  const known = fromRequest?.city ? await findCityByLabel(fromRequest.city) : undefined;
+  const requestCity = known ? { id: known.id, label: known.state ? `${known.name}, ${known.state}` : known.name } : undefined;
   const presetStatus = sp.status === 'APPROVED' ? 'APPROVED' : undefined; // the Published choice on a request opens the form with Published preselected
   const crumbs = [{ name: 'Home', path: hostConfig().publicOrigin ?? '/' }, { name: 'Dashboard', path: '/dashboard' }, { name: 'Workshops', path: '/dashboard/workshops' }];
   return (
@@ -37,7 +41,7 @@ export default async function WorkshopsDashboardPage({ searchParams }: { searchP
         <div className="admin-grid admin-grid-solo">
           <WorkshopDesignAdmin live={liveDesign} previewing={previewing} />
           <SignTextAdmin initial={signText} />
-          <WorkshopsAdmin initial={workshops} topics={topics} fromRequest={fromRequest} presetStatus={presetStatus} editId={editId} />
+          <WorkshopsAdmin initial={workshops} topics={topics} fromRequest={fromRequest} requestCity={requestCity} presetStatus={presetStatus} editId={editId} />
         </div>
       </section>
     </>
