@@ -20,7 +20,8 @@ import { hostMail, notifyBooking, visitorMail } from '@/lib/booking-notify';
 import { setMailSenderForTests, type Mail } from '@/lib/mailer';
 import { listWorkshopBookings } from '@/lib/workshop-bookings';
 import { cityRef } from './helpers/cities';
-import { makeSeller, resetTestDb } from './helpers/testdb';
+import { giveRole, makeSeller, resetTestDb } from './helpers/testdb';
+import { contactEmail } from '@/lib/site';
 
 const event = { title: 'Lac Craft', type: 'PAID', pricePaise: 30000, cityRef: cityRef('Jodhpur'), venue: 'Studio 9', date: '2099-12-01', time: '16:30', seats: 8, host: 'Marwar Lac', description: 'Learn lac craft.', status: 'APPROVED' };
 const post = (body: unknown) => new Request('http://x/api/bookings', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
@@ -41,7 +42,7 @@ describe('reserving a spot sends email', () => {
     asCustomer('asha@x.co');
     const r = await bookingRoute(post({ workshopId: w.id, attendeeName: 'Asha Rao', email: 'asha.typed@x.co', quantity: 2 }));
     expect(r.status).toBe(201);
-    expect(mails).toHaveLength(2);
+    expect(mails).toHaveLength(3); // host, visitor, and Craftofy's own copy
     const toHost = mails.find(m => m.to === 'host@x.co')!;
     expect(toHost.subject).toContain('Asha Rao');
     expect(toHost.subject).toContain('2 seats');
@@ -58,6 +59,49 @@ describe('reserving a spot sends email', () => {
     expect(toVisitor.text).not.toContain('host@x.co');
   });
 
+  it('Craftofy gets its own separate mail about every reservation, and the host is never on it nor told about it', async () => {
+    const host = await makeSeller('host@x.co', 'Host');
+    const w = await createWorkshop({ ...event, hostId: host.id });
+    asCustomer('asha@x.co');
+    await bookingRoute(post({ workshopId: w.id, attendeeName: 'Asha Rao', email: 'asha.typed@x.co', quantity: 2 }));
+    const toTeam = mails.find(m => Array.isArray(m.to) && m.to.includes(contactEmail()))!;
+    expect(toTeam).toBeTruthy();
+    expect(toTeam.subject).toBe('[Craftofy] Reservation: Asha Rao for Lac Craft (2 seats)');
+    expect(toTeam.text).toContain('Host email: host@x.co');
+    expect(toTeam.text).toContain('Signed in as: asha@x.co');
+    expect(toTeam.text).toContain('Email on the form: asha.typed@x.co');
+    expect(toTeam.text).toContain('Seats: 2');
+    expect(toTeam.replyTo).toBe('asha.typed@x.co');
+    expect(toTeam.to).not.toContain('host@x.co');
+    const toHost = mails.find(m => m.to === 'host@x.co')!;
+    expect(toHost).not.toBe(toTeam); // two messages, not one with the team in Cc
+    expect(JSON.stringify(toHost)).not.toContain(contactEmail()); // nothing in the host's message names Craftofy's address
+    expect(Object.keys(toHost).sort()).toEqual(['replyTo', 'subject', 'text', 'to']);
+  });
+
+  it('a host who is also an admin is left off the team mail', async () => {
+    const host = await makeSeller('host@x.co', 'Host');
+    await giveRole('host@x.co', 'admin');
+    const w = await createWorkshop({ ...event, hostId: host.id });
+    asCustomer('asha@x.co');
+    await bookingRoute(post({ workshopId: w.id, attendeeName: 'Asha Rao', email: 'a@x.co', quantity: 1 }));
+    const toTeam = mails.find(m => Array.isArray(m.to))!;
+    expect(toTeam.to).toContain(contactEmail());
+    expect(toTeam.to).not.toContain('host@x.co');
+    expect(mails.filter(m => m.to === 'host@x.co')).toHaveLength(1);
+  });
+
+  it('a failing team mail does not stop the host or the visitor from being told, nor the booking', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const host = await makeSeller('host@x.co', 'Host');
+    const w = await createWorkshop({ ...event, hostId: host.id });
+    asCustomer('asha@x.co');
+    setMailSenderForTests(async m => { if (Array.isArray(m.to)) throw new Error('team mailbox full'); mails.push(m); });
+    expect((await bookingRoute(post({ workshopId: w.id, attendeeName: 'Asha Rao', email: 'a@x.co', quantity: 1 }))).status).toBe(201);
+    expect(mails.map(m => m.to).sort()).toEqual(['asha@x.co', 'host@x.co']);
+    spy.mockRestore();
+  });
+
   it('uses the workshop\'s private contact email when no account is linked, and the team when there is neither', async () => {
     const a = await createWorkshop({ ...event, contactEmail: 'contact@x.co' });
     asCustomer('v@x.co');
@@ -69,6 +113,7 @@ describe('reserving a spot sends email', () => {
     const toTeam = mails.find(m => m.to !== 'v@x.co')!;
     expect(Array.isArray(toTeam.to)).toBe(true);
     expect(toTeam.subject).toContain('No contact');
+    expect(mails).toHaveLength(2); // the host mail went to the team already: no second copy, just the visitor's confirmation
   });
 
   it('a mail problem does not fail the booking, and nothing is sent when email is not set up', async () => {
@@ -97,7 +142,7 @@ describe('reserving a spot sends email', () => {
     const b = { id: 'b', createdAt: '', userEmail: 'v@x.co', workshopId: w.id, title: w.title, attendeeName: 'Asha\nBcc: evil@x.co', email: 'v@x.co', quantity: 1, totalPaise: 30000, status: 'DEMO_BOOKING_CREATED', note: '' };
     expect(hostMail(b, wk).subject).not.toMatch(/\n/);
     expect(visitorMail(b, wk).subject).not.toMatch(/\n/);
-    expect(await notifyBooking(b, 'v@x.co')).toEqual({ host: true, visitor: true });
+    expect(await notifyBooking(b, 'v@x.co')).toEqual({ host: true, visitor: true, team: true });
   });
 });
 
