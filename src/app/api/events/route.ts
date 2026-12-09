@@ -1,5 +1,5 @@
 import { auth } from '@/auth';
-import { clientIp, isBot, viewerActor } from '@/lib/actors';
+import { clientIp, isBot, proxyAddress, viewerActor } from '@/lib/actors';
 import { handle, readJson } from '@/lib/api';
 import { ApiError } from '@/lib/errors';
 import { recordEvent, recordWorkshopEvent, type EventType } from '@/lib/engagement';
@@ -32,7 +32,10 @@ export const POST = (req: Request) => handle(async () => {
     // Time on a product is for the admin to judge real interest, so the admin's own browsing (and bots) must not count. A deactivated account is ignored too.
     const user = isBot(ua) ? undefined : (await auth())?.user;
     if (isBot(ua) || user?.role === 'admin' || user?.active === false) return new Response(null, { status: 204 });
-    await recordDwell({ productId: b.productId, page: b.page as DwellPage, actor: viewerActor({ ip, userAgent: ua! }), seconds: b.seconds });
+    // Time is a number a visitor could pad, so the visitor and the limit come from the address our proxy saw: the caller's own X-Forwarded-For entries cannot mint visitors.
+    const address = proxyAddress(req.headers);
+    if (!limits.dwellLimiter.hit(address)) throw new ApiError(429, 'Too many requests.');
+    await recordDwell({ productId: b.productId, page: b.page as DwellPage, actor: viewerActor({ ip: address, userAgent: ua! }), seconds: b.seconds });
     return new Response(null, { status: 204 });
   }
   if (typeof b.type !== 'string' || !TYPES.includes(b.type)) throw new ApiError(400, `type must be one of: ${TYPES.join(', ')}.`);

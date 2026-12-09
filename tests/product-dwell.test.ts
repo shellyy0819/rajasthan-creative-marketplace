@@ -69,6 +69,18 @@ describe('POST /api/events type=dwell', () => {
     await post(dwell());
     expect(await rows()).toHaveLength(1);
   });
+  it('a forged X-Forwarded-For prefix does not make a new visitor: only the address our proxy saw counts', async () => {
+    await post(dwell(), { ...H, 'x-forwarded-for': '9.9.9.9, 1.2.3.4' });
+    await post(dwell(), { ...H, 'x-forwarded-for': '8.8.8.8, 7.7.7.7, 1.2.3.4' });
+    const r = await rows();
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ seconds: 60, visits: 2 });
+  });
+  it('limits reports per proxy-seen address, whatever the caller writes first in X-Forwarded-For', async () => {
+    let last = 204;
+    for (let i = 0; i < 31; i++) last = (await post(dwell(), { ...H, 'x-forwarded-for': `10.0.0.${i}, 1.2.3.4` })).status;
+    expect(last).toBe(429);
+  });
   it('does not record a deactivated account (its session can still say admin)', async () => {
     authMock.mockResolvedValue({ user: { email: 'a@x.co', role: 'admin', active: false } });
     await post(dwell());
