@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { eq, gte, sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { productDwell, products } from '../db/schema';
 
@@ -48,15 +48,15 @@ export type DwellStats = {
 };
 export type DwellByPage = Partial<Record<DwellPage, DwellStats>>;
 
-/** Per product, then per page: how many visitors spent time, how many visits, and how long. Covers the last `days` UTC days, today included. */
-export async function dwellByProduct({ days, now = new Date() }: { days: number; now?: Date }): Promise<Map<string, DwellByPage>> {
-  const firstDay = new Date(now.getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+/** Per product, then per page: how many visitors spent time, how many visits, and how long. Covers the last `days` UTC days, today included, or all time without `days`. */
+export async function dwellByProduct({ days, now = new Date() }: { days?: number; now?: Date } = {}): Promise<Map<string, DwellByPage>> {
+  const firstDay = days ? new Date(now.getTime() - (days - 1) * 86_400_000).toISOString().slice(0, 10) : undefined;
   const rows = await getDb().select({
     productId: productDwell.productId, page: productDwell.page,
     visitors: sql<number>`count(*)`.mapWith(Number),
     visits: sql<number>`sum(${productDwell.visits})`.mapWith(Number),
     totalSeconds: sql<number>`sum(${productDwell.seconds})`.mapWith(Number),
-  }).from(productDwell).where(and(gte(productDwell.day, firstDay))).groupBy(productDwell.productId, productDwell.page);
+  }).from(productDwell).where(firstDay ? gte(productDwell.day, firstDay) : undefined).groupBy(productDwell.productId, productDwell.page);
   const out = new Map<string, DwellByPage>();
   for (const r of rows) {
     const stats: DwellStats = { visitors: r.visitors, visits: r.visits, totalSeconds: r.totalSeconds, avgSeconds: Math.round(r.totalSeconds / r.visitors) };
@@ -65,11 +65,4 @@ export async function dwellByProduct({ days, now = new Date() }: { days: number;
   return out;
 }
 
-/** "45s", "3m 05s", "1h 02m": short enough for a table cell. */
-export function formatDuration(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
-}
+export { formatDuration } from './duration';
