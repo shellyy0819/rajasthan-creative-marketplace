@@ -6,6 +6,8 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 vi.mock('next/link', () => ({ default: ({ href, children, ...r }: any) => <a href={href} {...r}>{children}</a> }));
 vi.mock('@/components/ContactArtistButton', () => ({ ContactArtistButton: ({ product }: any) => <button>contact {product.id}</button> }));
 vi.mock('@/components/LikeButton', () => ({ LikeButton: () => null }));
+// The viewers-now pill polls /api/viewers on its own; these tests count catalog requests only.
+vi.mock('@/components/ViewingNow', () => ({ ViewingNow: () => null }));
 vi.mock('@/components/ReserveButton', () => ({ ReserveButton: ({ workshop }: any) => <button>reserve {workshop.id}</button> }));
 
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';

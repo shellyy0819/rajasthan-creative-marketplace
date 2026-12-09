@@ -1,5 +1,6 @@
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { requireAdminPage } from '@/lib/admin-page';
+import { dwellByProduct, formatDuration, type DwellStats } from '@/lib/dwell';
 import { hostConfig } from '@/lib/hosts';
 import { trendingBreakdown, WEIGHTS, type BreakdownStatus } from '@/lib/trending';
 import { trendingWorkshopsBreakdown, WORKSHOP_WEIGHTS, type WorkshopBreakdownStatus } from '@/lib/trending-workshops';
@@ -24,10 +25,15 @@ const WS_LABELS: Record<keyof typeof WORKSHOP_WEIGHTS, string> = { views: 'Viewe
 const WS_KEYS = Object.keys(WORKSHOP_WEIGHTS) as (keyof typeof WORKSHOP_WEIGHTS)[];
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const num = (n: number) => n.toFixed(3);
+/** Average time per visitor, with how many visitors and visits it rests on. Shown for the product page; time on other pages would get its own line. */
+const dwellCell = (d?: DwellStats) => d
+  ? <>{formatDuration(d.avgSeconds)} avg<br /><small>{d.visitors} {d.visitors === 1 ? 'visitor' : 'visitors'} · {d.visits} {d.visits === 1 ? 'visit' : 'visits'} · {formatDuration(d.totalSeconds)} total</small></>
+  : <>—<br /><small>no visits yet</small></>;
 
 export default async function AdminTrendingPage() {
   await requireAdminPage(); // admin only; sellers get a 404 here
   const [b, ws] = await Promise.all([trendingBreakdown(), trendingWorkshopsBreakdown()]);
+  const dwell = await dwellByProduct({ days: b.windowDays });
   const crumbs = [{ name: 'Home', path: hostConfig().publicOrigin ?? '/' }, { name: 'Dashboard', path: '/dashboard' }, { name: 'Trending', path: '/dashboard/trending' }];
   return (
     <>
@@ -52,6 +58,7 @@ export default async function AdminTrendingPage() {
                     <th scope="col">#</th>
                     <th scope="col">Product</th>
                     {KEYS.map(k => <th scope="col" key={k}>{LABELS[k]}<br /><small>weight {pct(WEIGHTS[k])} · max {b.max[k]}</small></th>)}
+                    <th scope="col">Time on product page<br /><small>last {b.windowDays} days, visitors other than admins</small></th>
                     <th scope="col">Score</th>
                     <th scope="col">Status</th>
                   </tr>
@@ -62,11 +69,12 @@ export default async function AdminTrendingPage() {
                       <td>{r.rank ?? '—'}</td>
                       <td>{r.name}<br /><small>{r.productId}</small></td>
                       {KEYS.map(k => <td key={k}>{r[k]}<br /><small>{b.max[k] ? `${r[k]} / ${b.max[k]} × ${WEIGHTS[k]} = ${num(r.parts[k])}` : '—'}</small></td>)}
+                      <td>{dwellCell(dwell.get(r.productId)?.product)}</td>
                       <td><b>{r.rank ? num(r.score) : '—'}</b></td>
                       <td><span className={r.status === 'shown' ? 'badge published' : 'badge draft'}>{STATUS[r.status]}</span></td>
                     </tr>
                   ))}
-                  {!b.rows.length && <tr><td colSpan={KEYS.length + 4}>No approved products yet.</td></tr>}
+                  {!b.rows.length && <tr><td colSpan={KEYS.length + 5}>No approved products yet.</td></tr>}
                 </tbody>
               </table>
             </div>

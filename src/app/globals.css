@@ -2245,7 +2245,7 @@ select:disabled {
 }
 /* Text fields, selects and textareas: the ring above is an outline 2px OUTSIDE the field, which next to the field's own border reads as two borders.
    A focused field shows ONE border instead: 2px (border plus an inset line) in the brand's dark green, red when the field has an error.
-   Checkboxes, radios, ranges, files, colours and buttons keep the ring. */
+   Checkboxes, radios, ranges, files and colours keep the ring; buttons do not (see the rule after the field rules). */
 :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit'], [type='reset'], [type='image']), select, textarea):focus-visible {
   outline: none;
   border-color: var(--green);
@@ -2254,6 +2254,11 @@ select:disabled {
 :is(input, select, textarea)[aria-invalid='true']:focus-visible {
   border-color: var(--danger);
   box-shadow: inset 0 0 0 1px var(--danger);
+}
+/* Buttons, and links drawn as buttons, show no orange focus ring: a dialog focuses its main button when it opens, and the ring then looked like a stray border
+   around it. The more specific selector wins over the site-wide ring above. */
+:is(button, a.button, [role='button']):focus-visible {
+  outline: none;
 }
 
 .rr-toast-wrap {
@@ -5442,4 +5447,94 @@ button.fair-opt:hover { background: var(--cream); }
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+/* "N viewing now": a card whose product has more than five visitors right now gets a pill under its tags, a slowly pulsing ring and a light sweep over the photo.
+   The pill only exists while that is true (ViewingNow renders nothing otherwise), so every rule here keys off it. Fixed overlay colours like the other pills. */
+.pc-viewing {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 6px 11px;
+  border-radius: 14px;
+  max-width: 100%;
+  background: #fffdf9e0;
+  color: #252a24;
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+  animation: pc-viewing-in 0.35s ease-out;
+}
+.pc-viewing-dot {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c66b43;
+}
+.pc-viewing-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #c66b43;
+  opacity: 0;
+  animation: pc-viewing-ping 1.6s ease-out infinite;
+}
+.product-card:has(.pc-viewing) {
+  box-shadow: 0 0 0 2px var(--orange), 0 8px 22px #0000001f;
+  animation: pc-ring 2.4s ease-out infinite;
+}
+.product-card:has(.pc-viewing)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 38%, #ffffff47 50%, transparent 62%) 120% 0 / 300% 100% no-repeat;
+  animation: pc-sweep 4.4s ease-in-out infinite;
+}
+.product-card:has(.pc-viewing) .product-photo {
+  animation: pc-breathe 3.6s ease-in-out infinite;
+}
+@keyframes pc-viewing-in { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes pc-viewing-ping { 0% { transform: scale(1); opacity: 0.7; } 80%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes pc-ring {
+  0% { box-shadow: 0 0 0 2px var(--orange), 0 0 0 0 #c66b4366, 0 8px 22px #0000001f; }
+  70%, 100% { box-shadow: 0 0 0 2px var(--orange), 0 0 0 16px #c66b4300, 0 8px 22px #0000001f; }
+}
+@keyframes pc-sweep { 0%, 55% { background-position: 120% 0; } 100% { background-position: -20% 0; } }
+@keyframes pc-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) {
+  /* Still marked (ring, pill), nothing moves */
+  .pc-viewing,
+  .pc-viewing-dot::after,
+  .product-card:has(.pc-viewing),
+  .product-card:has(.pc-viewing)::before,
+  .product-card:has(.pc-viewing) .product-photo {
+    animation: none;
+  }
+  .product-card:has(.pc-viewing)::before {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  /* Phones: the pill is as small as "Only N left", and the sweep is left out (the details panel is not a photo) */
+  .pc-viewing {
+    font-size: 9px;
+    padding: 4px 8px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .pc-viewing-dot {
+    width: 6px;
+    height: 6px;
+  }
+  .product-card:has(.pc-viewing)::before {
+    display: none;
+  }
 }
