@@ -44,3 +44,10 @@ export function sendDwell(productId: string, seconds: number, page: 'product' = 
     void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => undefined);
   } catch { /* tracking must never break the page */ }
 }
+
+/** Heartbeat: this visitor has the product page open and visible right now. Feeds "N viewing now" on the cards. Never throws. */
+export function sendViewing(productId: string): void {
+  try {
+    void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'viewing', productId }), keepalive: true }).catch(() => undefined);
+  } catch { /* a heartbeat must never break the page */ }
+}

@@ -7,6 +7,7 @@ import { LikeButton } from './LikeButton';
 import { ProductLink } from './ProductLink';
 import { ProductImage } from './ProductImage';
 import { ProductPlaceholder } from './ProductPlaceholder';
+import { ViewingNow } from './ViewingNow';
 
 export const visualIndex = (id: string) => Number(id.replace(/\D/g, '')) || 0;
 
@@ -20,6 +21,7 @@ export function ProductCard({ p, eager = false }: { p: Product; eager?: boolean 
         <span className="pc-chips">
           <span className="pc-chip">{p.category}</span>
           {low && <span className="pc-low">Only {p.stock} left</span>}
+          <ViewingNow productId={p.id} />
         </span>
         <LikeButton productId={p.id} initialCount={p.likeCount ?? 0} productName={p.name} />
       </div>

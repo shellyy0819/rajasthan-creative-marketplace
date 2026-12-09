@@ -4,6 +4,7 @@ import { handle, readJson } from '@/lib/api';
 import { ApiError } from '@/lib/errors';
 import { recordEvent, recordWorkshopEvent, type EventType } from '@/lib/engagement';
 import { DWELL_PAGES, recordDwell, type DwellPage } from '@/lib/dwell';
+import { recordViewing } from '@/lib/viewers';
 import * as limits from '@/lib/engagement-limits';
 import { METHOD_EVENTS, WORKSHOP_EVENTS, type WorkshopTrackType } from '@/lib/track';
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,17 @@ export const POST = (req: Request) => handle(async () => {
     const address = proxyAddress(req.headers);
     if (!limits.dwellLimiter.hit(address)) throw new ApiError(429, 'Too many requests.');
     await recordDwell({ productId: b.productId, page: b.page as DwellPage, actor: viewerActor({ ip: address, userAgent: ua! }), seconds: b.seconds });
+    return new Response(null, { status: 204 });
+  }
+  if (b.type === 'viewing') {
+    if (typeof b.productId !== 'string' || !/^p\d+$/.test(b.productId)) throw new ApiError(400, 'productId must look like p1.');
+    // "N viewing now" is a public number, so the admin's own browsing, bots and deactivated accounts must not move it.
+    const user = isBot(ua) ? undefined : (await auth())?.user;
+    if (isBot(ua) || user?.role === 'admin' || user?.active === false) return new Response(null, { status: 204 });
+    // The visitor and the limit come from the address our proxy saw, so the caller's own X-Forwarded-For entries cannot mint viewers.
+    const address = proxyAddress(req.headers);
+    if (!limits.viewingLimiter.hit(address)) throw new ApiError(429, 'Too many requests.');
+    await recordViewing({ productId: b.productId, actor: viewerActor({ ip: address, userAgent: ua! }) });
     return new Response(null, { status: 204 });
   }
   if (typeof b.type !== 'string' || !TYPES.includes(b.type)) throw new ApiError(400, `type must be one of: ${TYPES.join(', ')}.`);

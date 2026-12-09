@@ -309,6 +309,13 @@
       "when": 1796791512227,
       "tag": "0043_product_dwell",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796807187220,
+      "tag": "0044_product_viewers",
+      "breakpoints": true
     }
   ]
 }

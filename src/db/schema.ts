@@ -354,6 +354,13 @@ export const productDwell = pgTable('product_dwell', {
   index('product_dwell_day_idx').on(t.day),
 ]);
 
+/** Who has a product page open and visible right now: one row per visitor and product, refreshed by a heartbeat. Rows older than the viewing window are not counted and are swept on the next beat. */
+export const productViewers = pgTable('product_viewers', {
+  productId: text('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  actor: text('actor').notNull(),
+  seenAt: timestamp('seen_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, t => [primaryKey({ columns: [t.productId, t.actor] })]);
+
 /** What visitors do on a workshop page, one row per visitor, type and day (the same shape as product_events). Feeds the Trending workshops row. */
 export const workshopEvents = pgTable('workshop_events', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
