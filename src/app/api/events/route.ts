@@ -44,10 +44,11 @@ export const POST = (req: Request) => handle(async () => {
     // "N viewing now" is a public number, so the admin's own browsing, bots and deactivated accounts must not move it.
     const user = isBot(ua) ? undefined : (await auth())?.user;
     if (isBot(ua) || user?.role === 'admin' || user?.active === false) return new Response(null, { status: 204 });
-    // The visitor and the limit come from the address our proxy saw, so the caller's own X-Forwarded-For entries cannot mint viewers.
+    // The viewer and the limit come from the address our proxy saw and nothing the caller writes: not X-Forwarded-For entries, and not the User-Agent either,
+    // which a client picks freely and could vary to look like a crowd. So one address is at most one viewer (people sharing an office address count once).
     const address = proxyAddress(req.headers);
     if (!limits.viewingLimiter.hit(address)) throw new ApiError(429, 'Too many requests.');
-    await recordViewing({ productId: b.productId, actor: viewerActor({ ip: address, userAgent: ua! }) });
+    await recordViewing({ productId: b.productId, actor: viewerActor({ ip: address, userAgent: '' }) });
     return new Response(null, { status: 204 });
   }
   if (typeof b.type !== 'string' || !TYPES.includes(b.type)) throw new ApiError(400, `type must be one of: ${TYPES.join(', ')}.`);

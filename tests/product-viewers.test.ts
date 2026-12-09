@@ -87,6 +87,15 @@ describe('POST /api/events type=viewing', () => {
     for (const xff of ['9.9.9.9, 1.2.3.4', '8.8.8.8, 7.7.7.7, 1.2.3.4', '1.2.3.4']) await beat(undefined, { ...H, 'x-forwarded-for': xff });
     expect(await rows()).toHaveLength(1);
   });
+  it('one address is one viewer however many User-Agents it claims', async () => {
+    for (let i = 0; i < 8; i++) await beat(undefined, { ...H, 'user-agent': `Mozilla/5.0 (X11; Linux) Fake/${i} Safari/605.1.15` });
+    expect(await rows()).toHaveLength(1);
+  });
+  it('different proxy-seen addresses are different viewers', async () => {
+    for (let i = 0; i < 6; i++) await beat(undefined, { ...H, 'x-forwarded-for': `203.0.113.${i}` });
+    expect(await rows()).toHaveLength(6);
+    expect(await viewersNow(['p1'])).toEqual({ p1: 6 });
+  });
   it('limits beats per proxy-seen address', async () => {
     let last = 204;
     for (let i = 0; i < 61; i++) last = (await beat(undefined, { ...H, 'x-forwarded-for': `10.0.0.${i}, 1.2.3.4` })).status;
