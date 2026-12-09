@@ -610,7 +610,7 @@ h2 em {
   line-height: 1.8;
 }
 .section {
-  padding: 90px 8.5% 100px;
+  padding: 64px 8.5% 32px; /* the next section's top padding already separates them, so the bottom is short */
 }
 .section-heading {
   display: flex;
@@ -3063,7 +3063,7 @@ main {
 }
 
 .why {
-  padding: 72px 8.5% 80px;
+  padding: 64px 8.5% 32px;
 }
 .why-head {
   text-align: center;

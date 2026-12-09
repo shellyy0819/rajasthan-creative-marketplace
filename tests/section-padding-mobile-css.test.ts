@@ -8,7 +8,7 @@ describe('section padding', () => {
     const phone = /@media \(max-width: 600px\) \{\n  \.topbar \{[\s\S]*?\n\}\n/.exec(css)![0];
     expect(phone).toMatch(/\n  \.section \{\n    padding: 32px 5%;\n  \}/);
   });
-  it('on larger screens it keeps its roomy padding', () => {
-    expect(css).toMatch(/\n\.section \{\n  padding: 90px 8\.5% 100px;\n\}/);
+  it('on larger screens the bottom is short, because the next section\'s top padding already separates them', () => {
+    expect(css).toMatch(/\n\.section \{\n  padding: 64px 8\.5% 32px;/);
   });
 });
