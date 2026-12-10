@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import { getDb } from '../db/client';
 import { leads } from '../db/schema';
 
-import { LEAD_PATHS, LEAD_TRIGGER_KEY, type LeadPath } from './lead-config';
+import { LEAD_TRIGGER_KEY, isLeadPath } from './lead-config';
 
-export { LEAD_PATHS, LEAD_TRIGGER_KEY, type LeadPath };
+export { LEAD_TRIGGER_KEY, isLeadPath };
 
 export const MAX_KEYS = 30;
 const MAX_KEY_LEN = 60;
@@ -33,7 +33,6 @@ export function cleanLeadParams(input: unknown): LeadParams {
   return { ...out };
 }
 
-export const isLeadPath = (v: unknown): v is LeadPath => typeof v === 'string' && (LEAD_PATHS as readonly string[]).includes(v);
 export const isLead = (params: LeadParams) => Object.prototype.hasOwnProperty.call(params, LEAD_TRIGGER_KEY);
 
 /** Same keys and values in any order give the same text, so ?a=1&b=2 and ?b=2&a=1 count once. */
@@ -41,7 +40,7 @@ const canonical = (params: LeadParams) =>
   JSON.stringify(Object.keys(params).sort().map(k => [k, params[k]]));
 
 /** True when a new row was stored, false when the same visitor already sent the same links today. */
-export async function recordLead({ path, params, actor }: { path: LeadPath; params: LeadParams; actor: string }): Promise<boolean> {
+export async function recordLead({ path, params, actor }: { path: string; params: LeadParams; actor: string }): Promise<boolean> {
   const dedupeKey = crypto.createHash('sha256').update(`${actor}|${path}|${canonical(params)}`).digest('hex');
   const rows = await getDb().insert(leads).values({ path, params, actor, dedupeKey }).onConflictDoNothing().returning({ id: leads.id });
   return rows.length > 0;

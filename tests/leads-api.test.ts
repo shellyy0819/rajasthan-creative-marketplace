@@ -22,6 +22,11 @@ describe('POST /api/leads', () => {
     expect(row.params).toEqual({ marketing_source: 'insta', type: 'friend' });
     expect(row.actor).toMatch(/^h:[0-9a-f]{32}$/);
   });
+  it('stores the real path for every tracked page: home, trending, cities, states, categories, workshops and products, lists and detail pages', async () => {
+    const paths = ['/', '/trending', '/categories', '/categories/pottery', '/cities/jaipur', '/cities', '/states', '/states/rajasthan', '/workshops', '/workshops/block-printing-jaipur', '/products', '/products/blue-pottery-vase-p12', '/products/caf%C3%A9'];
+    for (const path of paths) expect((await send({ path, params: { marketing_source: 'insta', type: 'friend' } })).status, path).toBe(204);
+    expect((await rows()).map(r => r.path).sort()).toEqual([...paths].sort());
+  });
   it('stores keys it has never seen, so adding or removing a key needs no code change', async () => {
     await send({ path: '/workshops', params: { marketing_source: 'insta' } });
     await send({ path: '/workshops', params: { marketing_source: 'insta', campaign: 'diwali', ref: 'asha', utm_medium: 'story' } });
@@ -58,7 +63,8 @@ describe('POST /api/leads', () => {
     expect(await rows()).toHaveLength(0);
   });
   it('rejects pages that are not tracked, bad JSON and the wrong content type', async () => {
-    expect((await send({ path: '/products', params: { marketing_source: 'insta' } })).status).toBe(400);
+    for (const path of ['/about', '/dashboard', '/api/events', '/productsx', '/products/a/b/c/d', '/products/../admin', '/products//x', '/products/a b', '/workshops?x=1', 'products', '/' + 'a'.repeat(201)])
+      expect((await send({ path, params: { marketing_source: 'insta' } })).status, path).toBe(400);
     expect((await send({ params: { marketing_source: 'insta' } })).status).toBe(400);
     expect((await send('{nope')).status).toBe(400);
     expect((await send('{}', { ...H, 'content-type': 'text/plain' })).status).toBe(415);
@@ -78,6 +84,13 @@ describe('POST /api/leads', () => {
     for (let i = 0; i < 1000; i++) leadSiteLimiter.hit('site');
     expect((await send({ path: '/', params: { marketing_source: 'late' } })).status).toBe(429);
     expect(await rows()).toHaveLength(0);
+  });
+  it('concurrent requests cannot overshoot the per-address share', async () => {
+    const { leadIpStoredLimiter } = await import('@/lib/engagement-limits');
+    for (let i = 0; i < 49; i++) leadIpStoredLimiter.hit('3.3.3.3');   // 1 slot left
+    const results = await Promise.all(Array.from({ length: 10 }, (_, i) => send({ path: '/', params: { marketing_source: `c${i}` } }, { ...H, 'x-forwarded-for': '3.3.3.3' })));
+    expect((await rows()).length).toBeLessThanOrEqual(2);              // reservation, not check-then-insert: at most the one slot (plus none leaking)
+    expect(results.filter(r => r.status === 204).length).toBeLessThanOrEqual(2);
   });
   it('repeat visits do not spend the site budget: 20 identical visits charge it once', async () => {
     const { leadSiteLimiter } = await import('@/lib/engagement-limits');

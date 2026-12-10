@@ -12,6 +12,8 @@ export function createLimiter(max: number, windowMs: number, maxKeys = 10_000) {
     },
     /** Would `hit` be allowed right now? Records nothing, so several limiters can be checked before any is spent. */
     check(key: string, now = Date.now()): boolean { return (hits.get(key) ?? []).filter(t => now - t < windowMs).length < max; },
+    /** Give back the most recent hit of `key`: a reserved slot that turned out not to be needed. */
+    release(key: string): void { const h = hits.get(key); if (h?.length) h.pop(); },
     size: () => hits.size,
   };
 }

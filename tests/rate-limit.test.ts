@@ -16,4 +16,10 @@ describe('createLimiter', () => {
     for (let i = 0; i < 20_000; i++) l.hit(`k${i}`, 2000);
     expect(l.size()).toBeLessThanOrEqual(10_000);
   });
+  it('release gives back the latest hit', () => {
+    const l = createLimiter(1, 1000);
+    l.hit('a', 0); expect(l.hit('a', 1)).toBe(false);
+    l.release('a'); expect(l.hit('a', 2)).toBe(true);
+    l.release('nobody');                                // releasing an unknown key is harmless
+  });
 });

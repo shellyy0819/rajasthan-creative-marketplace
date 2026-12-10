@@ -13,13 +13,16 @@ export const POST = (req: Request) => handle(async () => {
   if (!limits.leadLimiter.hit(ip)) throw new ApiError(429, 'Too many requests.');
   const body = await readJson(req);
   const b = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
-  if (!isLeadPath(b.path)) throw new ApiError(400, 'path must be / or /workshops.');
+  if (!isLeadPath(b.path)) throw new ApiError(400, 'path is not a page that tracks marketing links.');
   const params = cleanLeadParams(b.params);
   const ua = req.headers.get('user-agent');
   if (isLead(params) && !isBot(ua)) {
-    // Budgets are only spent by a lead that is actually stored (a repeat visit costs nothing), and one address has its own, much smaller, share of the site's.
+    // A new lead spends one slot of the address's share and of the site's. Both are reserved before the insert (so concurrent requests cannot all pass the check) and given back when nothing new was stored (a repeat visit costs nothing).
     if (!limits.leadIpStoredLimiter.check(ip) || !limits.leadSiteLimiter.check('site')) throw new ApiError(429, 'Too many requests.');
-    if (await recordLead({ path: b.path, params, actor: viewerActor({ ip, userAgent: ua! }) })) { limits.leadIpStoredLimiter.hit(ip); limits.leadSiteLimiter.hit('site'); }
+    limits.leadIpStoredLimiter.hit(ip); limits.leadSiteLimiter.hit('site');
+    let stored = false;
+    try { stored = await recordLead({ path: b.path, params, actor: viewerActor({ ip, userAgent: ua! }) }); }
+    finally { if (!stored) { limits.leadIpStoredLimiter.release(ip); limits.leadSiteLimiter.release('site'); } }
   }
   return new Response(null, { status: 204 });
 });

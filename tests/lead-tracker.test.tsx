@@ -36,10 +36,18 @@ describe('LeadTracker', () => {
     visit('/', '');
     expect(fetchMock).not.toHaveBeenCalled();
   });
-  it('sends nothing on other pages', () => {
-    visit('/products', 'marketing_source=insta');
-    visit('/workshops/some-class', 'marketing_source=insta');
+  it.each(['/trending', '/categories', '/categories/pottery', '/cities/jaipur', '/states/rajasthan', '/workshops/block-printing', '/products/blue-vase'])('sends the real path from %s', path => {
+    visit(path, 'marketing_source=insta&type=friend');
+    expect(calls()).toEqual([{ url: '/api/leads', body: { path, params: { marketing_source: 'insta', type: 'friend' } } }]);
+  });
+  it.each(['/about', '/contact', '/signin', '/dashboard', '/dashboard/posts', '/admin', '/fair', '/sell', '/artists/asha'])('sends nothing on %s', path => {
+    visit(path, 'marketing_source=insta');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('moving to another tracked page with the link still in the URL sends again for that page', () => {
+    visit('/products/a', 'marketing_source=insta');
+    visit('/products/b', 'marketing_source=insta');
+    expect(calls().map(c => c.body.path)).toEqual(['/products/a', '/products/b']);
   });
   it('sends nothing on the dashboard host, even at /', () => {
     visit('/', 'marketing_source=insta', 'dashboard.example.com', 'dashboard.example.com');

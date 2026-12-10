@@ -349,8 +349,8 @@ export const workshopEvents = pgTable('workshop_events', {
 ]);
 
 /**
- * A visit that arrived with marketing query params on / or /workshops (?marketing_source=insta&type=friend). params holds EVERY key the link carried,
- * so adding or dropping a key needs no migration. One row per visitor, page and distinct params per day (dedupe_key), so a refresh is not a second lead.
+ * A visit that arrived with marketing query params on the home page or a product, workshop, city, state, category or trending page (?marketing_source=insta&type=friend). params holds EVERY key the link carried,
+ * so adding or dropping a key needs no migration. One row per visitor, page and distinct params per day (dedupe_key), so a refresh is not a second lead. path is the real path visited (/products/some-vase), see lib/lead-config.ts for which pages count.
  * actor is the salted daily visitor hash (never the ip or user agent).
  */
 export const leads = pgTable('leads', {
@@ -361,7 +361,7 @@ export const leads = pgTable('leads', {
   actor: text('actor').notNull(),
   dedupeKey: text('dedupe_key').notNull(),
 }, t => [
-  check('leads_path_valid', sql`${t.path} in ('/', '/workshops')`),
+  check('leads_path_valid', sql`${t.path} like '/%' and length(${t.path}) <= 200`),
   uniqueIndex('leads_dedupe_idx').on(t.dedupeKey),
   index('leads_created_idx').on(t.createdAt),
 ]);
