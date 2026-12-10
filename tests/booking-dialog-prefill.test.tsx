@@ -38,6 +38,11 @@ describe('the Reserve a spot form', () => {
     expect(name().value).toBe('');
     expect(email().value).toBe('asha@example.com');
   });
+  it('offers every seat left, not a fixed four (8 seats, 2 booked: 6 left)', () => {
+    render(<BookingDialog />);
+    const opts = Array.from((screen.getByLabelText(/number of seats/i) as HTMLSelectElement).options).map(o => o.textContent);
+    expect(opts).toEqual(['1 seat', '2 seats', '3 seats', '4 seats', '5 seats', '6 seats']);
+  });
   it('fills in when the session arrives after the dialog opened', () => {
     const { rerender } = render(<BookingDialog />);
     expect(name().value).toBe('');
