@@ -5,5 +5,5 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { presetKeys, renderTop } from './render-top';
 
-const css = fs.readFileSync(path.resolve(import.meta.dirname, '../src/app/globals.css'), 'utf8');
+const css = ['globals.css', 'christmas.css'].map((f) => fs.readFileSync(path.resolve(import.meta.dirname, '../src/app', f), 'utf8')).join('\n');
 process.stdout.write(JSON.stringify(Object.fromEntries(presetKeys().map((k) => [k, renderTop(k, css)]))));
