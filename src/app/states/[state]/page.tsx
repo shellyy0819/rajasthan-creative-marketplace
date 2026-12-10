@@ -6,8 +6,7 @@ import { PlaceLink } from '@/components/PlaceLink';
 import { StateListings } from '@/components/StateListings';
 import { PlaceViewTracker } from '@/components/PlaceViewTracker';
 import { JsonLd } from '@/components/JsonLd';
-import { listProducts, listWorkshops } from '@/lib/catalog';
-import { getStateWithCities } from '@/lib/cities';
+import { loadStatePageData } from '@/lib/place-data';
 import { isHandmade } from '@/lib/handmade';
 import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
@@ -16,15 +15,8 @@ import { placeMeta } from '@/lib/place-seo';
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ state: string }> };
 
-/** A state has a page while one of its cities is active (a product or an upcoming workshop); any other slug is a 404. It lists what its cities list. */
-const loadState = cache(async (slug: string) => {
-  const found = await getStateWithCities(slug);
-  if (!found) return undefined;
-  const per = await Promise.all(found.cities.map(async c => { const [products, workshops] = await Promise.all([listProducts({ city: c.slug }), listWorkshops({ city: c.slug })]); return { products, workshops }; }));
-  const products = per.flatMap(p => p.products);
-  const workshops = per.flatMap(p => p.workshops).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-  return { ...found, products, workshops };
-});
+/** A state has a page while one of its cities is active (a product or an upcoming workshop); any other slug is a 404. It lists what its cities list (read in two queries and kept in the data cache, see place-data). */
+const loadState = cache((slug: string) => loadStatePageData(slug));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = await loadState((await params).state);
