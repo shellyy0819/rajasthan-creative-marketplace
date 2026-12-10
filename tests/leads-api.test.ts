@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { POST as leadsPost } from '@/app/api/leads/route';
 import { resetLimitersForTests } from '@/lib/engagement-limits';
 import { cleanLeadParams } from '@/lib/leads';
@@ -78,6 +78,29 @@ describe('POST /api/leads', () => {
     for (let i = 0; i < 1000; i++) leadSiteLimiter.hit('site');
     expect((await send({ path: '/', params: { marketing_source: 'late' } })).status).toBe(429);
     expect(await rows()).toHaveLength(0);
+  });
+  it('repeat visits do not spend the site budget: 20 identical visits charge it once', async () => {
+    const { leadSiteLimiter } = await import('@/lib/engagement-limits');
+    for (let i = 0; i < 20; i++) await send({ path: '/', params: { marketing_source: 'insta' } });
+    expect(await rows()).toHaveLength(1);
+    for (let i = 0; i < 998; i++) leadSiteLimiter.hit('site');   // 1 charged by the stored lead + 998 = 999 of 1000
+    expect(leadSiteLimiter.check('site')).toBe(true);            // had the 19 repeats been charged, this would be full
+    leadSiteLimiter.hit('site');
+    expect(leadSiteLimiter.check('site')).toBe(false);
+  });
+  describe('one address cannot use up the site budget', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+    it('stops after 50 stored leads an hour from one address while another address still stores', async () => {
+      for (let i = 0; i < 50; i++) {
+        expect((await send({ path: '/', params: { marketing_source: `s${i}` } }, { ...H, 'x-forwarded-for': '8.8.8.8' })).status).toBe(204);
+        if (i % 25 === 24) vi.setSystemTime(Date.now() + 61_000); // past the per-minute limit, inside the hour
+      }
+      expect(await rows()).toHaveLength(50);
+      expect((await send({ path: '/', params: { marketing_source: 'too-many' } }, { ...H, 'x-forwarded-for': '8.8.8.8' })).status).toBe(429);
+      expect((await send({ path: '/', params: { marketing_source: 'other-visitor' } }, { ...H, 'x-forwarded-for': '9.9.9.9' })).status).toBe(204);
+      expect(await rows()).toHaveLength(51);
+    });
   });
   it('cannot be used to store junk: oversized values are cut, odd keys and nested values are dropped, an empty value is kept', async () => {
     await send({ path: '/', params: { marketing_source: 'x'.repeat(5000), 'bad key!': 'v', nested: { a: 1 }, ref: '' } });

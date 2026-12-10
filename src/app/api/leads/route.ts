@@ -17,9 +17,9 @@ export const POST = (req: Request) => handle(async () => {
   const params = cleanLeadParams(b.params);
   const ua = req.headers.get('user-agent');
   if (isLead(params) && !isBot(ua)) {
-    // Backstop: however many addresses a client invents, the table grows by at most this many rows an hour.
-    if (!limits.leadSiteLimiter.hit('site')) throw new ApiError(429, 'Too many requests.');
-    await recordLead({ path: b.path, params, actor: viewerActor({ ip, userAgent: ua! }) });
+    // Budgets are only spent by a lead that is actually stored (a repeat visit costs nothing), and one address has its own, much smaller, share of the site's.
+    if (!limits.leadIpStoredLimiter.check(ip) || !limits.leadSiteLimiter.check('site')) throw new ApiError(429, 'Too many requests.');
+    if (await recordLead({ path: b.path, params, actor: viewerActor({ ip, userAgent: ua! }) })) { limits.leadIpStoredLimiter.hit(ip); limits.leadSiteLimiter.hit('site'); }
   }
   return new Response(null, { status: 204 });
 });
