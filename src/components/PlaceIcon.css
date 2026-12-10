@@ -1,0 +1,20 @@
+/* Place illustrations: flat shapes in the stall's colours (same palette as the category pictures) */
+.place-ic {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.place-ic .c-clay { fill: var(--clay); }
+.place-ic .c-orange { fill: var(--orange); }
+.place-ic .c-sand { fill: var(--sand); }
+.place-ic .c-sage { fill: var(--sage); }
+.place-ic .c-sage-d { fill: var(--sage-d); }
+.place-ic .c-green { fill: var(--green); }
+.place-ic .c-line,
+.place-ic .c-line-sand {
+  fill: none;
+  stroke: var(--sand-line);
+  stroke-width: 1.800;
+  stroke-linecap: round;
+}
+.place-ic .c-line-sand { stroke: var(--sand); }

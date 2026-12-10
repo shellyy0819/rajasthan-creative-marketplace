@@ -1,8 +1,8 @@
 import { cache } from 'react';
-import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { PlaceLink } from '@/components/PlaceLink';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
@@ -49,7 +49,7 @@ export default async function StatePage({ params }: Props) {
         <h1>{noun} in {s.name}</h1>
       </div>
       <nav className="link-row" aria-label={`Cities in ${s.name}`}>
-        {s.cities.map(c => <Link key={c.slug} href={`/cities/${c.slug}`}>{noun} in {c.name}</Link>)}
+        {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} />)}
       </nav>
       {products.length > 0 && (
         <section className="section" aria-labelledby="s-shop">

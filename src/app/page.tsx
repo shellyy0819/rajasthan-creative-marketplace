@@ -16,6 +16,7 @@ import { capitalize, getCatalogWording, siteCopy } from '@/lib/catalog-wording';
 import { listActiveCitiesCached, statesOf } from '@/lib/cities';
 import { getDataVersion } from '@/lib/data-version';
 import { cityLabeller } from '@/lib/city-label';
+import { PlaceLink } from '@/components/PlaceLink';
 import { pageMetadata } from '@/lib/meta';
 import { SITE } from '@/lib/site';
 import { getRenderTheme } from '@/lib/themes/render';
@@ -114,12 +115,12 @@ async function HomeSections() {
       </section>
       {cities.length > 0 && (
         <nav className={`link-row${states.length ? ' link-row-tight' : ''}`} aria-label="Explore by city">
-          {cities.map(c => <Link key={c.slug} href={`/cities/${c.slug}`}>{capitalize(wording.finds)} &amp; workshops in {cityLabel(c)}</Link>)}
+          {cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={`${capitalize(wording.finds)} & workshops`} name={cityLabel(c)} slug={c.slug} />)}
         </nav>
       )}
       {states.length > 0 && (
         <nav className="link-row" aria-label="Explore by state">
-          {states.map(s => <Link key={s.slug} href={`/states/${s.slug}`}>{capitalize(wording.finds)} &amp; workshops in {s.name}</Link>)}
+          {states.map(s => <PlaceLink key={s.slug} href={`/states/${s.slug}`} lead={`${capitalize(wording.finds)} & workshops`} name={s.name} slug={s.slug} />)}
         </nav>
       )}
     </DataVersionProvider>
