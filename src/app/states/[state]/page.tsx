@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PlaceLink } from '@/components/PlaceLink';
+import { PlaceViewTracker } from '@/components/PlaceViewTracker';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
@@ -41,6 +42,7 @@ export default async function StatePage({ params }: Props) {
   const noun = products.length === 0 && workshops.length > 0 ? 'Workshops' : workshops.length === 0 && products.length > 0 ? (allHandmade ? 'Handmade products' : 'Products') : `${allHandmade ? 'Handmade products' : 'Products'} & workshops`;
   return (
     <>
+      <PlaceViewTracker type="state" slug={s.slug} name={s.name} />
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
       <JsonLd data={placeJsonLd(`${noun} in ${s.name}`, `/states/${s.slug}`, { workshops, products })} />
       <Breadcrumbs items={crumbs} />
@@ -49,7 +51,7 @@ export default async function StatePage({ params }: Props) {
         <h1>{noun} in {s.name}</h1>
       </div>
       <nav className="link-row" aria-label={`Cities in ${s.name}`}>
-        {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} />)}
+        {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} type="city" stateSlug={s.slug} source="state_page" />)}
       </nav>
       {products.length > 0 && (
         <section className="section" aria-labelledby="s-shop">

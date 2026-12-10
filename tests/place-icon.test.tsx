@@ -56,14 +56,14 @@ describe('PlaceIcon', () => {
 
 describe('PlaceLink', () => {
   it('is the picture, then the full label; the lead has its own span so phones can show only "In Mumbai"', () => {
-    const h = renderToStaticMarkup(<PlaceLink href="/cities/mumbai" lead="Finds & workshops" name="Mumbai" slug="mumbai" />);
+    const h = renderToStaticMarkup(<PlaceLink href="/cities/mumbai" lead="Finds & workshops" name="Mumbai" slug="mumbai" type="city" source="home" />);
     expect(h).toContain('href="/cities/mumbai"');
     expect(h).toMatch(/^<a [^>]*><svg [^>]*data-kind="gateway"/);
     expect(h).toContain('<span class="lr-lead">Finds &amp; workshops </span><span class="lr-in">in</span> Mumbai');
     expect(h.replace(/<[^>]+>/g, '')).toBe('Finds &amp; workshops in Mumbai'); // the whole phrase is in the text for screen readers and search engines
   });
   it('as a group heading only the name shows, with "<lead> in" clipped in front of it', () => {
-    const h = renderToStaticMarkup(<PlaceLink href="/states/maharashtra" lead="Finds & workshops" name="Maharashtra" slug="maharashtra" bare />);
+    const h = renderToStaticMarkup(<PlaceLink href="/states/maharashtra" lead="Finds & workshops" name="Maharashtra" slug="maharashtra" type="state" source="home" bare />);
     expect(h).toContain('<span class="lr-lead">Finds &amp; workshops in </span>Maharashtra');
     expect(h).not.toContain('lr-in');
     expect(h).toMatch(/data-kind="warli"/);

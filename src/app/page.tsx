@@ -72,7 +72,7 @@ async function HomeSections() {
   const cityLabel = cityLabeller(cities);
   const { groups, loose } = groupCitiesByState(cities);
   const lead = `${capitalize(wording.finds)} & workshops`;
-  const pills = (list: typeof cities) => list.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={lead} name={cityLabel(c)} slug={c.slug} />);
+  const pills = (list: typeof cities, stateSlug?: string) => list.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={lead} name={cityLabel(c)} slug={c.slug} type="city" stateSlug={stateSlug} source="home" />);
   return (
     <DataVersionProvider version={version}>
       <Suspense fallback={null}><ShopByCategory /></Suspense>
@@ -119,8 +119,8 @@ async function HomeSections() {
         <nav className="place-groups" aria-label="Explore by state and city">
           {groups.map(g => (
             <div className="place-group" key={g.slug}>
-              <h3 className="place-group-title"><PlaceLink href={`/states/${g.slug}`} lead={lead} name={g.name} slug={g.slug} bare /></h3>
-              <div className="link-row">{pills(g.cities)}</div>
+              <h3 className="place-group-title"><PlaceLink href={`/states/${g.slug}`} lead={lead} name={g.name} slug={g.slug} type="state" source="home" bare /></h3>
+              <div className="link-row">{pills(g.cities, g.slug)}</div>
             </div>
           ))}
           {loose.length > 0 && <div className="place-group"><div className="link-row">{pills(loose)}</div></div>}
