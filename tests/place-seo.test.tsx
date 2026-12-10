@@ -16,7 +16,7 @@ import StatePage, { generateMetadata as stateMeta } from '@/app/states/[state]/p
 import sitemap from '@/app/sitemap';
 import { getDb } from '@/db/client';
 import { workshops } from '@/db/schema';
-import { upsertCity } from '@/lib/cities';
+import { groupCitiesByState, statesOf, upsertCity } from '@/lib/cities';
 import { placeMeta } from '@/lib/place-seo';
 import { resetTestDb } from './helpers/testdb';
 
@@ -124,5 +124,34 @@ describe('the sitemap', () => {
     const m = await mumbai();
     await workshop(m.id, 'Old', '2020-01-01T10:00:00+05:30');
     expect((await sitemap()).map(e => e.url)).not.toContain('https://craftofy.test/states/maharashtra');
+  });
+});
+
+describe('statesOf (the home page state links)', () => {
+  const c = (name: string, state?: string) => ({ id: 1, name, slug: name.toLowerCase(), ...(state ? { state } : {}) });
+  it('one entry per state, by name; a city with no state adds none', () => {
+    expect(statesOf([c('Pune', 'Maharashtra'), c('Mumbai', 'Maharashtra'), c('Jaipur', 'Rajasthan'), c('Kochi')])).toEqual([{ name: 'Maharashtra', slug: 'maharashtra' }, { name: 'Rajasthan', slug: 'rajasthan' }]);
+  });
+  it('leaves out a state named like one of the cities: its page would repeat the city page', () => {
+    expect(statesOf([c('Delhi', 'Delhi'), c('Jaipur', 'Rajasthan')])).toEqual([{ name: 'Rajasthan', slug: 'rajasthan' }]);
+  });
+});
+
+describe('groupCitiesByState (the home page groups)', () => {
+  const c = (name: string, state?: string) => ({ id: 1, name, slug: name.toLowerCase().replace(/ /g, '-'), ...(state ? { state } : {}) });
+  it('states in name order, each with its cities in the order given; Mumbai under Maharashtra and Udaipur under Rajasthan', () => {
+    const { groups, loose } = groupCitiesByState([c('Jaipur', 'Rajasthan'), c('Mumbai', 'Maharashtra'), c('Pune', 'Maharashtra'), c('Udaipur', 'Rajasthan')]);
+    expect(groups.map(g => [g.name, g.cities.map(x => x.name)])).toEqual([['Maharashtra', ['Mumbai', 'Pune']], ['Rajasthan', ['Jaipur', 'Udaipur']]]);
+    expect(loose).toEqual([]);
+  });
+  it('a city with no state, or in a state named like a city, is kept apart: it has no state page to sit under', () => {
+    const { groups, loose } = groupCitiesByState([c('Chandigarh', 'Chandigarh'), c('Kochi'), c('Jaipur', 'Rajasthan')]);
+    expect(groups.map(g => g.name)).toEqual(['Rajasthan']);
+    expect(loose.map(x => x.name)).toEqual(['Chandigarh', 'Kochi']);
+  });
+  it('every city is in exactly one place', () => {
+    const list = [c('A', 'X'), c('B', 'X'), c('C', 'Y'), c('D'), c('Z', 'Z')];
+    const { groups, loose } = groupCitiesByState(list);
+    expect([...groups.flatMap(g => g.cities), ...loose].map(x => x.name).sort()).toEqual(['A', 'B', 'C', 'D', 'Z']);
   });
 });

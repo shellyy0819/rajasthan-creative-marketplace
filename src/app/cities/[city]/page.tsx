@@ -11,6 +11,7 @@ import { isHandmade } from '@/lib/handmade';
 import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
 import { placeMeta } from '@/lib/place-seo';
+import { PlaceViewTracker } from '@/components/PlaceViewTracker';
 import { isCurrent } from '@/lib/workshop-listing';
 
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,7 @@ export default async function CityPage({ params }: Props) {
   const noun = products.length === 0 && workshops.length > 0 ? 'Workshops' : workshops.length === 0 && products.length > 0 ? (allHandmade ? 'Handmade products' : 'Products') : `${allHandmade ? 'Handmade products' : 'Products'} & workshops`;
   return (
     <>
+      <PlaceViewTracker type="city" slug={c.slug} name={city} stateSlug={c.state ? stateSlug(c.state) : undefined} />
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
       <JsonLd data={placeJsonLd(`${noun} in ${city}`, `/cities/${c.slug}`, { workshops: workshops.filter(w => isCurrent(w)), products })} />
       <Breadcrumbs items={crumbs} />

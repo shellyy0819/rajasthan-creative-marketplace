@@ -224,8 +224,7 @@ describe('city listings come from active cities', () => {
     render(await Footer());
     expect(links().map(l => l[0])).toEqual(['Jodhpur', 'Udaipur']);
   });
-  it('the home page "Explore by city" row lists active cities only', async () => {
-    await archiveJaipur();
+  const renderHome = async () => {
     const Home = (await import('@/app/page')).default;
     // The page tree holds the async TrendingSection, HomeShelf and HomeWorkshops (streamed behind skeletons); jsdom cannot render async components.
     const drop = (node: any): any => Array.isArray(node) ? node.map(drop)
@@ -239,8 +238,30 @@ describe('city listings come from active cities', () => {
     const sections = find(await Home(), 'HomeSections');
     expect(sections, 'HomeSections in the home page tree').toBeTruthy();
     render(<QueryClientProvider client={new QueryClient()}>{drop(await (sections.type as (p: unknown) => Promise<unknown>)(sections.props))}</QueryClientProvider>);
-    const row = screen.getByRole('navigation', { name: 'Explore by city' });
-    expect(Array.from(row.querySelectorAll('a')).map(a => a.getAttribute('href'))).toEqual(['/cities/jodhpur', '/cities/udaipur']);
+  };
+  const groupsOf = () => Array.from(screen.getByRole('navigation', { name: 'Explore by state and city' }).querySelectorAll('.place-group')).map(g => ({
+    title: g.querySelector('.place-group-title a')?.getAttribute('href') ?? null,
+    pills: Array.from(g.querySelectorAll('.link-row a')).map(a => a.getAttribute('href')),
+  }));
+  it('the home page lists active cities only, each under its state', async () => {
+    await archiveJaipur();
+    await renderHome();
+    expect(groupsOf()).toEqual([{ title: '/states/rajasthan', pills: ['/cities/jodhpur', '/cities/udaipur'] }]); // Jodhpur and Udaipur are both in Rajasthan; archived Jaipur is gone
+  });
+  it('a state is a heading that links its page and reads just its name; each city is a pill that reads "In <city>", with the whole phrase clipped in the text', async () => {
+    await archiveJaipur();
+    await renderHome();
+    const group = screen.getByRole('navigation', { name: 'Explore by state and city' }).querySelector('.place-group')!;
+    const title = group.querySelector('.place-group-title a')!;
+    expect(title.textContent).toMatch(/finds & workshops in Rajasthan$/i); // "Handmade finds" or plain "Finds", by what the catalogue holds
+    expect(title.querySelector('.lr-lead')!.textContent).toMatch(/finds & workshops in $/i);
+    expect(group.querySelector('.place-group-title')!.tagName).toBe('H3');
+    const pill = group.querySelector('.link-row a')!;
+    expect(pill.textContent).toMatch(/finds & workshops in Jodhpur$/i);
+    expect(pill.querySelector('.lr-lead')!.textContent).toMatch(/finds & workshops $/i);
+    expect(pill.querySelector('.lr-in')!.textContent).toBe('in');
+    expect(pill.querySelector('svg.place-ic')).toBeTruthy(); // the city's own picture
+    expect(title.querySelector('svg.place-ic')).toBeTruthy(); // and the state's
   });
   it('shop and workshops pages pass the active cities to the filter and no longer name the three launch cities', async () => {
     const Shop = await import('@/app/shop/page');
