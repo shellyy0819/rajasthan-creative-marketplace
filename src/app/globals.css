@@ -1667,7 +1667,6 @@ a.maker-head:hover .maker-name {
   gap: 10px;
   padding: 0 8.5% 60px;
 }
-.link-row.link-row-tight { padding-bottom: 14px; } /* a second row of links (the states) follows */
 .link-row a {
   /* inline-flex also beats the header rule that hides a nav's direct links on phones: a link row is a <nav>, and that rule used to hide every pill in it */
   display: inline-flex;
@@ -1684,17 +1683,41 @@ a.maker-head:hover .maker-name {
   border-color: var(--orange);
   color: var(--orange);
 }
-@media (max-width: 700px) {
-  /* On phones a pill reads "In Mumbai" so two fit on a line. The rest stays in the page (clipped, not display: none) for screen readers and search engines. */
-  .link-row .lr-lead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+/* A pill reads "In Mumbai". The rest of the phrase stays in the page (clipped, not display: none) for screen readers and search engines. */
+.lr-lead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.lr-in { text-transform: capitalize; }
+/* The home page's places: each state is a heading with its cities as pills under it */
+.place-groups {
+  display: grid;
+  gap: 22px;
+  padding: 0 8.5% 60px;
+}
+.place-group .link-row { padding: 0; }
+.place-group-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.place-group-title a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.place-group-title a:hover { color: var(--orange); }
+@media (max-width: 900px) {
+  .place-groups {
+    padding-left: 5%;
+    padding-right: 5%;
   }
-  .link-row .lr-in { text-transform: capitalize; }
 }
 .product-card {
   position: relative;

@@ -239,20 +239,29 @@ describe('city listings come from active cities', () => {
     expect(sections, 'HomeSections in the home page tree').toBeTruthy();
     render(<QueryClientProvider client={new QueryClient()}>{drop(await (sections.type as (p: unknown) => Promise<unknown>)(sections.props))}</QueryClientProvider>);
   };
-  const hrefs = (name: string) => Array.from(screen.getByRole('navigation', { name }).querySelectorAll('a')).map(a => a.getAttribute('href'));
-  it('the home page "Explore by city" row lists active cities only', async () => {
+  const groupsOf = () => Array.from(screen.getByRole('navigation', { name: 'Explore by state and city' }).querySelectorAll('.place-group')).map(g => ({
+    title: g.querySelector('.place-group-title a')?.getAttribute('href') ?? null,
+    pills: Array.from(g.querySelectorAll('.link-row a')).map(a => a.getAttribute('href')),
+  }));
+  it('the home page lists active cities only, each under its state', async () => {
     await archiveJaipur();
     await renderHome();
-    expect(hrefs('Explore by city')).toEqual(['/cities/jodhpur', '/cities/udaipur']);
+    expect(groupsOf()).toEqual([{ title: '/states/rajasthan', pills: ['/cities/jodhpur', '/cities/udaipur'] }]); // Jodhpur and Udaipur are both in Rajasthan; archived Jaipur is gone
   });
-  it('the home page "Explore by state" row links each state that has an active city, once, in its own row below the cities', async () => {
+  it('a state is a heading that links its page and reads just its name; each city is a pill that reads "In <city>", with the whole phrase clipped in the text', async () => {
     await archiveJaipur();
     await renderHome();
-    expect(hrefs('Explore by state')).toEqual(['/states/rajasthan']); // Jodhpur and Udaipur are both in Rajasthan
-    expect(screen.getByRole('navigation', { name: 'Explore by state' }).textContent).toMatch(/workshops in Rajasthan/);
-    const city = screen.getByRole('navigation', { name: 'Explore by city' });
-    expect(city.className).toContain('link-row-tight');
-    expect(city.compareDocumentPosition(screen.getByRole('navigation', { name: 'Explore by state' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const group = screen.getByRole('navigation', { name: 'Explore by state and city' }).querySelector('.place-group')!;
+    const title = group.querySelector('.place-group-title a')!;
+    expect(title.textContent).toMatch(/finds & workshops in Rajasthan$/i); // "Handmade finds" or plain "Finds", by what the catalogue holds
+    expect(title.querySelector('.lr-lead')!.textContent).toMatch(/finds & workshops in $/i);
+    expect(group.querySelector('.place-group-title')!.tagName).toBe('H3');
+    const pill = group.querySelector('.link-row a')!;
+    expect(pill.textContent).toMatch(/finds & workshops in Jodhpur$/i);
+    expect(pill.querySelector('.lr-lead')!.textContent).toMatch(/finds & workshops $/i);
+    expect(pill.querySelector('.lr-in')!.textContent).toBe('in');
+    expect(pill.querySelector('svg.place-ic')).toBeTruthy(); // the city's own picture
+    expect(title.querySelector('svg.place-ic')).toBeTruthy(); // and the state's
   });
   it('shop and workshops pages pass the active cities to the filter and no longer name the three launch cities', async () => {
     const Shop = await import('@/app/shop/page');

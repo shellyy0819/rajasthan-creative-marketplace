@@ -62,20 +62,32 @@ describe('PlaceLink', () => {
     expect(h).toContain('<span class="lr-lead">Finds &amp; workshops </span><span class="lr-in">in</span> Mumbai');
     expect(h.replace(/<[^>]+>/g, '')).toBe('Finds &amp; workshops in Mumbai'); // the whole phrase is in the text for screen readers and search engines
   });
+  it('as a group heading only the name shows, with "<lead> in" clipped in front of it', () => {
+    const h = renderToStaticMarkup(<PlaceLink href="/states/maharashtra" lead="Finds & workshops" name="Maharashtra" slug="maharashtra" bare />);
+    expect(h).toContain('<span class="lr-lead">Finds &amp; workshops in </span>Maharashtra');
+    expect(h).not.toContain('lr-in');
+    expect(h).toMatch(/data-kind="warli"/);
+  });
 });
 
-describe('the phone label (source contract)', () => {
+describe('the pill label (source contract)', () => {
   const css = fs.readFileSync('src/app/globals.css', 'utf8').replace(/\s+/g, ' ');
-  it('at 700px and below the lead is clipped, never display: none, and "in" is capitalised', () => {
-    const phone = /@media \(max-width: 700px\) \{ \/\*[^*]*\*\/ \.link-row \.lr-lead \{([^}]*)\} \.link-row \.lr-in \{([^}]*)\}/.exec(css);
-    expect(phone, 'the phone rule for .lr-lead').toBeTruthy();
-    expect(phone![1]).toContain('clip: rect(0 0 0 0)');
-    expect(phone![1]).not.toContain('display: none');
-    expect(phone![2]).toContain('text-transform: capitalize');
+  it('the lead is clipped at every width, never display: none, and "in" is capitalised so a pill reads "In Mumbai"', () => {
+    const lead = /\.lr-lead \{([^}]*)\}/.exec(css);
+    expect(lead, 'the .lr-lead rule').toBeTruthy();
+    expect(lead![1]).toContain('clip: rect(0 0 0 0)');
+    expect(lead![1]).not.toContain('display: none');
+    expect(/\.lr-in \{([^}]*)\}/.exec(css)![1]).toContain('text-transform: capitalize');
   });
   it('the pill keeps a gap between the picture and the label, and is positioned for the clipped lead', () => {
     const rule = /\.link-row a \{([^}]*)\}/.exec(css)![1];
     expect(rule).toContain('gap: 8px');
     expect(rule).toContain('position: relative');
+    expect(/\.place-group-title a \{([^}]*)\}/.exec(css)![1]).toContain('position: relative');
+  });
+  it('the state heading uses sizes from the type scale (12px, bold)', () => {
+    const rule = /\.place-group-title \{([^}]*)\}/.exec(css)![1];
+    expect(rule).toContain('font-size: 12px');
+    expect(rule).toContain('font-weight: 700');
   });
 });

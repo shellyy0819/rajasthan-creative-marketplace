@@ -13,7 +13,7 @@ import { ShopByCategory } from '@/components/ShopByCategory';
 import { SignedOutToast } from '@/components/SignedOutToast';
 import { WhyChoose } from '@/components/WhyChoose';
 import { capitalize, getCatalogWording, siteCopy } from '@/lib/catalog-wording';
-import { listActiveCitiesCached, statesOf } from '@/lib/cities';
+import { groupCitiesByState, listActiveCitiesCached } from '@/lib/cities';
 import { getDataVersion } from '@/lib/data-version';
 import { cityLabeller } from '@/lib/city-label';
 import { PlaceLink } from '@/components/PlaceLink';
@@ -70,7 +70,9 @@ export default function Home() {
 async function HomeSections() {
   const [cities, version, wording] = await Promise.all([listActiveCitiesCached(), getDataVersion(), getCatalogWording()]);
   const cityLabel = cityLabeller(cities);
-  const states = statesOf(cities);
+  const { groups, loose } = groupCitiesByState(cities);
+  const lead = `${capitalize(wording.finds)} & workshops`;
+  const pills = (list: typeof cities) => list.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={lead} name={cityLabel(c)} slug={c.slug} />);
   return (
     <DataVersionProvider version={version}>
       <Suspense fallback={null}><ShopByCategory /></Suspense>
@@ -114,13 +116,14 @@ async function HomeSections() {
         </div>
       </section>
       {cities.length > 0 && (
-        <nav className={`link-row${states.length ? ' link-row-tight' : ''}`} aria-label="Explore by city">
-          {cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={`${capitalize(wording.finds)} & workshops`} name={cityLabel(c)} slug={c.slug} />)}
-        </nav>
-      )}
-      {states.length > 0 && (
-        <nav className="link-row" aria-label="Explore by state">
-          {states.map(s => <PlaceLink key={s.slug} href={`/states/${s.slug}`} lead={`${capitalize(wording.finds)} & workshops`} name={s.name} slug={s.slug} />)}
+        <nav className="place-groups" aria-label="Explore by state and city">
+          {groups.map(g => (
+            <div className="place-group" key={g.slug}>
+              <h3 className="place-group-title"><PlaceLink href={`/states/${g.slug}`} lead={lead} name={g.name} slug={g.slug} bare /></h3>
+              <div className="link-row">{pills(g.cities)}</div>
+            </div>
+          ))}
+          {loose.length > 0 && <div className="place-group"><div className="link-row">{pills(loose)}</div></div>}
         </nav>
       )}
     </DataVersionProvider>
