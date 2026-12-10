@@ -100,3 +100,16 @@ describe('the taped workshop page behaviour on small screens and for reduced mot
     expect(css).toMatch(/@media \(max-width: 900px\) \{[^@]*\.ct-stack \{[^}]*height: clamp\(220px, 42vw, 340px\)/);
   });
 });
+
+describe('the taped workshop page order on tablets and phones', () => {
+  const tablet = /@media \(max-width: 900px\) \{(.*?)\} @media/.exec(css)?.[1] ?? '';
+  it('the title block steps aside so the photos sit between the title and the where/when list', () => {
+    expect(tablet).toMatch(/\.ct-hero-text \{ display: contents; \}/);
+    expect(tablet).toMatch(/\.ct-hero \{ flex-direction: column;/);
+  });
+  it('photos come first, then where and when, then the description', () => {
+    const order = (sel: string) => Number(new RegExp(`${sel.replace('.', '\\.')} \\{[^}]*?order: (\\d)`).exec(tablet)?.[1]);
+    expect(order('.ct-media')).toBeLessThan(order('.ct-glance'));
+    expect(order('.ct-glance')).toBeLessThan(order('.ct-lead'));
+  });
+});
