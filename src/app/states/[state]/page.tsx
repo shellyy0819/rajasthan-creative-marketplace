@@ -3,10 +3,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PlaceLink } from '@/components/PlaceLink';
+import { StateListings } from '@/components/StateListings';
 import { PlaceViewTracker } from '@/components/PlaceViewTracker';
 import { JsonLd } from '@/components/JsonLd';
-import { ProductGrid } from '@/components/ProductGrid';
-import { WorkshopList } from '@/components/WorkshopList';
 import { listProducts, listWorkshops } from '@/lib/catalog';
 import { getStateWithCities } from '@/lib/cities';
 import { isHandmade } from '@/lib/handmade';
@@ -21,7 +20,7 @@ type Props = { params: Promise<{ state: string }> };
 const loadState = cache(async (slug: string) => {
   const found = await getStateWithCities(slug);
   if (!found) return undefined;
-  const per = await Promise.all(found.cities.map(async c => ({ products: await listProducts({ city: c.slug }), workshops: await listWorkshops({ city: c.slug }) })));
+  const per = await Promise.all(found.cities.map(async c => { const [products, workshops] = await Promise.all([listProducts({ city: c.slug }), listWorkshops({ city: c.slug })]); return { products, workshops }; }));
   const products = per.flatMap(p => p.products);
   const workshops = per.flatMap(p => p.workshops).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   return { ...found, products, workshops };
@@ -50,21 +49,10 @@ export default async function StatePage({ params }: Props) {
         <span className="eyebrow">{`${s.name}, India`.toUpperCase()}</span>
         <h1>{noun} in {s.name}</h1>
       </div>
-      <nav className="link-row" aria-label={`Cities in ${s.name}`}>
+      <StateListings stateName={s.name} cities={s.cities.map(c => ({ slug: c.slug, name: c.name }))} products={products} workshops={workshops} handmade={allHandmade} />
+      <nav className="link-row state-city-links" aria-label={`City pages in ${s.name}`}>
         {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} type="city" stateSlug={s.slug} source="state_page" />)}
       </nav>
-      {products.length > 0 && (
-        <section className="section" aria-labelledby="s-shop">
-          <div className="section-heading"><h2 id="s-shop">{allHandmade ? 'Handmade' : 'Products'}</h2><span className="muted">{products.length} {products.length === 1 ? 'find' : 'finds'}</span></div>
-          <ProductGrid products={products} emptyMessage="No products here yet." />
-        </section>
-      )}
-      {workshops.length > 0 && (
-        <section className="workshop-band stacked" aria-labelledby="s-ws">
-          <div className="section-heading"><h2 id="s-ws">Workshops</h2><span className="muted">{workshops.length} {workshops.length === 1 ? 'workshop' : 'workshops'}</span></div>
-          <WorkshopList workshops={workshops} emptyMessage="No workshops here yet." />
-        </section>
-      )}
     </>
   );
 }

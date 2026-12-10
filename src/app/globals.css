@@ -1743,7 +1743,15 @@ a.maker-head:hover .maker-name {
     linear-gradient(45deg, var(--band) 25%, transparent 25%) 0 0 / 14px 14px;
 }
 .place-group-title { margin: 0 0 16px; font-size: 18px; }
-.place-group-title a { gap: 12px; }
+.place-group-title a, .place-group-label { gap: 12px; }
+/* The whole card opens the state: the state link stretches over it, and the city pills sit above and keep their own clicks. */
+.place-group { position: relative; transition: border-color 0.15s; }
+.place-group-title a { position: static; }
+.place-group-title a::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+.place-group .link-row a { z-index: 1; }
+.place-group:has(.place-group-title a):hover { border-color: var(--tone); }
+.place-group:has(.place-group-title a:focus-visible) { outline: 2px solid var(--tone); outline-offset: 2px; }
+.place-group-label { display: inline-flex; align-items: center; }
 .place-group-title .place-ic {
   box-sizing: border-box;
   width: 44px;
@@ -5265,6 +5273,8 @@ button.fair-opt:hover { background: var(--cream); }
 /* Home-page section placeholders (see HomeSkeletons.tsx) */
 .skeleton { display: block; background: linear-gradient(90deg, var(--cream) 0%, var(--line) 50%, var(--cream) 100%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; border-radius: 6px; }
 .skeleton-card { aspect-ratio: 3 / 4; border-radius: 6px; }
+.skeleton-line { width: 160px; height: 14px; margin-bottom: 12px; }
+.skeleton-title { width: min(420px, 80%); height: 36px; }
 .skeleton-row { height: 84px; }
 .skeleton-filters { height: 44px; margin-bottom: 24px; }
 .skeleton-button { width: 170px; height: 44px; border-radius: 3px; }
@@ -5623,4 +5633,29 @@ button.fair-opt:hover { background: var(--cream); }
   .product-card:has(.pc-viewing)::before {
     display: none;
   }
+}
+
+/* A state page's city chips: every city is chosen when the page opens; a chip toggles that city's listings. */
+.city-chips { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 8.5% 40px; }
+.city-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  border-radius: 30px;
+  background: transparent;
+  color: inherit;
+  font: 600 11px var(--font-sans);
+  cursor: pointer;
+}
+.city-chip[aria-pressed="true"] { border-color: var(--orange); background: color-mix(in srgb, var(--orange) 12%, transparent); }
+.city-chip[aria-pressed="false"] { opacity: 0.6; }
+.city-chip[aria-pressed="false"] .place-ic { filter: grayscale(1); }
+.city-chip:hover { border-color: var(--orange); }
+.city-chip:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.city-chips-empty { padding: 0 8.5% 40px; }
+.state-city-links { padding-top: 20px; }
+@media (max-width: 900px) {
+  .city-chips, .city-chips-empty { padding-left: 5%; padding-right: 5%; }
 }

@@ -16,6 +16,7 @@ import { capitalize, getCatalogWording, siteCopy } from '@/lib/catalog-wording';
 import { groupCitiesByState, listActiveCitiesCached } from '@/lib/cities';
 import { getDataVersion } from '@/lib/data-version';
 import { cityLabeller } from '@/lib/city-label';
+import { PlaceIcon } from '@/components/PlaceIcon';
 import { PlaceLink } from '@/components/PlaceLink';
 import { pageMetadata } from '@/lib/meta';
 import { SITE } from '@/lib/site';
@@ -123,7 +124,12 @@ async function HomeSections() {
               <div className="link-row">{pills(g.cities, g.slug)}</div>
             </div>
           ))}
-          {loose.length > 0 && <div className="place-group"><div className="link-row">{pills(loose)}</div></div>}
+          {loose.length > 0 && (
+            <div className="place-group">
+              <h3 className="place-group-title"><span className="place-group-label"><PlaceIcon slug="other" />{loose.every(c => c.state) ? 'Union territories' : 'Other places'}</span></h3>
+              <div className="link-row">{pills(loose)}</div>
+            </div>
+          )}
         </nav>
       )}
     </DataVersionProvider>
