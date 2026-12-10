@@ -2,15 +2,12 @@ import crypto from 'node:crypto';
 import { getDb } from '../db/client';
 import { leads } from '../db/schema';
 
-import { LEAD_TRIGGER_KEY, isLeadPath } from './lead-config';
+import { KEY_OK, MAX_KEY_LEN } from './lead-config';
 
-export { LEAD_TRIGGER_KEY, isLeadPath };
 
 export const MAX_KEYS = 30;
-const MAX_KEY_LEN = 60;
 const MAX_VALUE_LEN = 500;
 const MAX_VALUES_PER_KEY = 5;
-const KEY_OK = /^[A-Za-z0-9_.\-\[\]]+$/;
 
 export type LeadParams = Record<string, string | string[]>;
 
@@ -33,7 +30,16 @@ export function cleanLeadParams(input: unknown): LeadParams {
   return { ...out };
 }
 
-export const isLead = (params: LeadParams) => Object.prototype.hasOwnProperty.call(params, LEAD_TRIGGER_KEY);
+
+/** Only the keys the admin tracks, from what a visitor's link carried. Empty means the visit is not a lead. */
+export function pickLeadParams(input: unknown, keys: readonly string[]): LeadParams {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const raw = input as Record<string, unknown>;
+  const listed: Record<string, unknown> = {};
+  // Pick first, then clean: a link stuffed with other keys cannot push a tracked one out of the key-count limit.
+  for (const k of keys) if (Object.prototype.hasOwnProperty.call(raw, k)) listed[k] = raw[k];
+  return cleanLeadParams(listed);
+}
 
 /** Same keys and values in any order give the same text, so ?a=1&b=2 and ?b=2&a=1 count once. */
 const canonical = (params: LeadParams) =>

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { POST as leadsPost } from '@/app/api/leads/route';
 import { resetLimitersForTests } from '@/lib/engagement-limits';
-import { cleanLeadParams } from '@/lib/leads';
+import { cleanLeadParams, pickLeadParams } from '@/lib/leads';
+import { clearLeadKeysCache, saveLeadSettings } from '@/lib/lead-settings';
 import { getTestDb, resetTestDb } from './helpers/testdb';
 import { leads } from '@/db/schema';
 
@@ -11,7 +12,7 @@ const send = (body: unknown, headers: Record<string, string> = H) =>
   leadsPost(new Request('http://x/api/leads', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }));
 const rows = async () => (await getTestDb()).select().from(leads);
 
-beforeEach(async () => { resetLimitersForTests(); await resetTestDb(); });
+beforeEach(async () => { resetLimitersForTests(); clearLeadKeysCache(); await resetTestDb(); });
 
 describe('POST /api/leads', () => {
   it('stores every key of a marketing link, on the home page', async () => {
@@ -27,15 +28,28 @@ describe('POST /api/leads', () => {
     for (const path of paths) expect((await send({ path, params: { marketing_source: 'insta', type: 'friend' } })).status, path).toBe(204);
     expect((await rows()).map(r => r.path).sort()).toEqual([...paths].sort());
   });
-  it('stores keys it has never seen, so adding or removing a key needs no code change', async () => {
-    await send({ path: '/workshops', params: { marketing_source: 'insta' } });
-    await send({ path: '/workshops', params: { marketing_source: 'insta', campaign: 'diwali', ref: 'asha', utm_medium: 'story' } });
-    const all = await rows();
-    expect(all.map(r => Object.keys(r.params).sort())).toEqual(expect.arrayContaining([['marketing_source'], ['campaign', 'marketing_source', 'ref', 'utm_medium']]));
+  it('with the default keys, stores marketing_source and type and drops every other key', async () => {
+    await send({ path: '/workshops', params: { marketing_source: 'insta', type: 'friend', campaign: 'diwali', fbclid: 'abc', city: 'jaipur' } });
+    expect((await rows())[0].params).toEqual({ marketing_source: 'insta', type: 'friend' });
+  });
+  it('a visit with only some of the tracked keys is still a lead, with those keys', async () => {
+    await send({ path: '/', params: { type: 'friend', city: 'jaipur' } });
+    expect((await rows())[0].params).toEqual({ type: 'friend' });
+  });
+  it('follows the keys an admin saves: a new key is tracked, a removed key is not', async () => {
+    await saveLeadSettings({ keys: ['campaign', 'ref'] }, 'root@x.co');
+    await send({ path: '/', params: { marketing_source: 'insta', type: 'friend' } });          // old keys: not a lead any more
+    expect(await rows()).toHaveLength(0);
+    await send({ path: '/', params: { marketing_source: 'insta', campaign: 'diwali', ref: 'asha' } });
+    expect((await rows())[0].params).toEqual({ campaign: 'diwali', ref: 'asha' });
+  });
+  it('a key is matched exactly, capitals included', async () => {
+    await send({ path: '/', params: { Marketing_Source: 'insta', TYPE: 'friend' } });
+    expect(await rows()).toHaveLength(0);
   });
   it('keeps values as they come: quotes, spaces, unicode', async () => {
-    await send({ path: '/', params: { marketing_source: '"insta"', type: 'best friend', city: 'जयपुर' } });
-    expect((await rows())[0].params).toEqual({ marketing_source: '"insta"', type: 'best friend', city: 'जयपुर' });
+    await send({ path: '/', params: { marketing_source: '"insta"', type: 'जयपुर friend' } });
+    expect((await rows())[0].params).toEqual({ marketing_source: '"insta"', type: 'जयपुर friend' });
   });
   it('the same link twice from one visitor is one lead, in any key order', async () => {
     await send({ path: '/', params: { marketing_source: 'insta', type: 'friend' } });
@@ -50,10 +64,10 @@ describe('POST /api/leads', () => {
     expect(await rows()).toHaveLength(4);
   });
   it('repeated keys are kept as a list', async () => {
-    await send({ path: '/', params: { marketing_source: 'insta', tag: ['a', 'b'] } });
-    expect((await rows())[0].params).toEqual({ marketing_source: 'insta', tag: ['a', 'b'] });
+    await send({ path: '/', params: { marketing_source: 'insta', type: ['a', 'b'] } });
+    expect((await rows())[0].params).toEqual({ marketing_source: 'insta', type: ['a', 'b'] });
   });
-  it('a visit without marketing_source is not a lead (workshop filters, ?host=1, ?day=)', async () => {
+  it('a visit with none of the tracked keys is not a lead (workshop filters, ?host=1, ?day=)', async () => {
     expect((await send({ path: '/workshops', params: { city: 'jaipur', host: '1' } })).status).toBe(204);
     expect(await rows()).toHaveLength(0);
   });
@@ -116,11 +130,11 @@ describe('POST /api/leads', () => {
     });
   });
   it('cannot be used to store junk: oversized values are cut, odd keys and nested values are dropped, an empty value is kept', async () => {
-    await send({ path: '/', params: { marketing_source: 'x'.repeat(5000), 'bad key!': 'v', nested: { a: 1 }, ref: '' } });
+    await send({ path: '/', params: { marketing_source: 'x'.repeat(5000), 'bad key!': 'v', nested: { a: 1 }, type: '' } });
     const p = (await rows())[0].params as Record<string, string>;
     expect(p.marketing_source).toHaveLength(500);
-    expect(Object.keys(p).sort()).toEqual(['marketing_source', 'ref']); // a key with no value is still a tracked key
-    expect(p.ref).toBe('');
+    expect(Object.keys(p).sort()).toEqual(['marketing_source', 'type']); // a key with no value is still a tracked key
+    expect(p.type).toBe('');
   });
 });
 
@@ -131,5 +145,16 @@ describe('cleanLeadParams', () => {
   });
   it('turns anything that is not an object into no params', () => {
     for (const v of [null, undefined, 'x', 5, ['a']]) expect(cleanLeadParams(v)).toEqual({});
+  });
+});
+
+describe('pickLeadParams', () => {
+  it('keeps only the listed keys, picked before the size limit so a stuffed link cannot push a tracked key out', () => {
+    const stuffed = { ...Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`junk${i}`, 'v'])), marketing_source: 'insta' };
+    expect(pickLeadParams(stuffed, ['marketing_source', 'type'])).toEqual({ marketing_source: 'insta' });
+  });
+  it('never reads inherited keys, and non-objects give nothing', () => {
+    expect(pickLeadParams({}, ['toString', '__proto__', 'constructor'])).toEqual({});
+    for (const v of [null, undefined, 'x', 5, ['a']]) expect(pickLeadParams(v, ['a'])).toEqual({});
   });
 });
