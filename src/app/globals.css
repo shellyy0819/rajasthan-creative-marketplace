@@ -1713,6 +1713,51 @@ a.maker-head:hover .maker-name {
   gap: 8px;
 }
 .place-group-title a:hover { color: var(--orange); }
+/* Option A: each state is a card with a block-print band on top, its own colour and a round picture tile; the cities are pills inside. */
+.place-groups {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.place-group {
+  --tone: var(--orange);
+  overflow: hidden;
+  padding: 0 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+}
+.place-group:nth-child(4n + 2) { --tone: var(--sage-d); }
+.place-group:nth-child(4n + 3) { --tone: var(--stall-mustard); }
+.place-group:nth-child(4n) { --tone: var(--clay); }
+.place-group::before {
+  content: "";
+  display: block;
+  height: 14px;
+  margin: 0 -20px 18px;
+  --band: color-mix(in srgb, var(--tone) 50%, transparent);
+  background:
+    linear-gradient(135deg, var(--band) 25%, transparent 25%) -7px 0 / 14px 14px,
+    linear-gradient(225deg, var(--band) 25%, transparent 25%) -7px 0 / 14px 14px,
+    linear-gradient(315deg, var(--band) 25%, transparent 25%) 0 0 / 14px 14px,
+    linear-gradient(45deg, var(--band) 25%, transparent 25%) 0 0 / 14px 14px;
+}
+.place-group-title { margin: 0 0 16px; font-size: 18px; }
+.place-group-title a { gap: 12px; }
+.place-group-title .place-ic {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 16%, transparent);
+}
+@media (max-width: 1000px) {
+  .place-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .place-groups { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 900px) {
   .place-groups {
     padding-left: 5%;
