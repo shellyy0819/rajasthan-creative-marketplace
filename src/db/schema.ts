@@ -349,6 +349,25 @@ export const workshopEvents = pgTable('workshop_events', {
 ]);
 
 /**
+ * A visit that arrived with marketing query params on / or /workshops (?marketing_source=insta&type=friend). params holds EVERY key the link carried,
+ * so adding or dropping a key needs no migration. One row per visitor, page and distinct params per day (dedupe_key), so a refresh is not a second lead.
+ * actor is the salted daily visitor hash (never the ip or user agent).
+ */
+export const leads = pgTable('leads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  path: text('path').notNull(),
+  params: jsonb('params').$type<Record<string, string | string[]>>().notNull(),
+  actor: text('actor').notNull(),
+  dedupeKey: text('dedupe_key').notNull(),
+}, t => [
+  check('leads_path_valid', sql`${t.path} in ('/', '/workshops')`),
+  uniqueIndex('leads_dedupe_idx').on(t.dedupeKey),
+  index('leads_created_idx').on(t.createdAt),
+]);
+export type LeadRow = typeof leads.$inferSelect;
+
+/**
  * One market-trends research run, kept as a draft until an admin publishes it. status 'ok' (items found), 'empty' (nothing usable) or 'failed' (error holds why).
  * Only one row may have published_at set: publishing replaces the previous digest. createdBy and publishedBy are admin ids kept as text, so a removed admin never blocks history.
  */

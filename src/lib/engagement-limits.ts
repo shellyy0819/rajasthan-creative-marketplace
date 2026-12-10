@@ -3,6 +3,8 @@ export let likeLimiter = createLimiter(30, 60_000);
 /** Per network address, across all visitor ids: a client that drops the cookie cannot mint unlimited actors. */
 export let ipLikeLimiter = createLimiter(120, 60_000);
 export let eventLimiter = createLimiter(120, 60_000);
+/** Marketing-link beacon: 30 per minute per network address. */
+export let leadLimiter = createLimiter(30, 60_000);
 /** Public listing-request form: 5 per hour per network address. */
 export let listingLimiter = createLimiter(5, 3_600_000);
 /** Public host-a-workshop form: 5 per hour per network address. */
@@ -32,4 +34,4 @@ export let repeatRequestLimiter = createLimiter(5, 3_600_000);
 export let repeatAnonLimiter = createLimiter(100, 3_600_000);
 export let repeatVerifyLimiter = createLimiter(30, 3_600_000);
 export const resetListingLimiterForTests = () => { listingLimiter = createLimiter(5, 3_600_000); };
-export const resetLimitersForTests = () => { emailChangeLimiter = createLimiter(20, 3_600_000); logoLimiter = createLimiter(20, 3_600_000); onboardingLimiter = createLimiter(10, 3_600_000); ipOnboardingLimiter = createLimiter(30, 3_600_000); uploadLimiter = createLimiter(60, 3_600_000); listingLimiter = createLimiter(5, 3_600_000); workshopRequestLimiter = createLimiter(5, 3_600_000); requestUploadLimiter = createLimiter(12, 3_600_000); workshopVerifyLimiter = createLimiter(30, 3_600_000); likeLimiter = createLimiter(30, 60_000); ipLikeLimiter = createLimiter(120, 60_000); eventLimiter = createLimiter(120, 60_000); enquiryLimiter = createLimiter(5, 3_600_000); enquiryPairLimiter = createLimiter(2, 86_400_000); enquiryProductLimiter = createLimiter(10, 86_400_000); enquiryAnonLimiter = createLimiter(100, 3_600_000); repeatRequestLimiter = createLimiter(5, 3_600_000); repeatAnonLimiter = createLimiter(100, 3_600_000); repeatVerifyLimiter = createLimiter(30, 3_600_000); };
+export const resetLimitersForTests = () => { emailChangeLimiter = createLimiter(20, 3_600_000); logoLimiter = createLimiter(20, 3_600_000); onboardingLimiter = createLimiter(10, 3_600_000); ipOnboardingLimiter = createLimiter(30, 3_600_000); uploadLimiter = createLimiter(60, 3_600_000); listingLimiter = createLimiter(5, 3_600_000); workshopRequestLimiter = createLimiter(5, 3_600_000); requestUploadLimiter = createLimiter(12, 3_600_000); workshopVerifyLimiter = createLimiter(30, 3_600_000); likeLimiter = createLimiter(30, 60_000); ipLikeLimiter = createLimiter(120, 60_000); eventLimiter = createLimiter(120, 60_000); leadLimiter = createLimiter(30, 60_000); enquiryLimiter = createLimiter(5, 3_600_000); enquiryPairLimiter = createLimiter(2, 86_400_000); enquiryProductLimiter = createLimiter(10, 86_400_000); enquiryAnonLimiter = createLimiter(100, 3_600_000); repeatRequestLimiter = createLimiter(5, 3_600_000); repeatAnonLimiter = createLimiter(100, 3_600_000); repeatVerifyLimiter = createLimiter(30, 3_600_000); };

@@ -1,0 +1,88 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { POST as leadsPost } from '@/app/api/leads/route';
+import { resetLimitersForTests } from '@/lib/engagement-limits';
+import { cleanLeadParams } from '@/lib/leads';
+import { getTestDb, resetTestDb } from './helpers/testdb';
+import { leads } from '@/db/schema';
+
+const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15';
+const H = { 'content-type': 'application/json', 'user-agent': BROWSER, 'x-forwarded-for': '1.2.3.4' };
+const send = (body: unknown, headers: Record<string, string> = H) =>
+  leadsPost(new Request('http://x/api/leads', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }));
+const rows = async () => (await getTestDb()).select().from(leads);
+
+beforeEach(async () => { resetLimitersForTests(); await resetTestDb(); });
+
+describe('POST /api/leads', () => {
+  it('stores every key of a marketing link, on the home page', async () => {
+    const r = await send({ path: '/', params: { marketing_source: 'insta', type: 'friend' } });
+    expect(r.status).toBe(204);
+    const [row] = await rows();
+    expect(row.path).toBe('/');
+    expect(row.params).toEqual({ marketing_source: 'insta', type: 'friend' });
+    expect(row.actor).toMatch(/^h:[0-9a-f]{32}$/);
+  });
+  it('stores keys it has never seen, so adding or removing a key needs no code change', async () => {
+    await send({ path: '/workshops', params: { marketing_source: 'insta' } });
+    await send({ path: '/workshops', params: { marketing_source: 'insta', campaign: 'diwali', ref: 'asha', utm_medium: 'story' } });
+    const all = await rows();
+    expect(all.map(r => Object.keys(r.params).sort())).toEqual(expect.arrayContaining([['marketing_source'], ['campaign', 'marketing_source', 'ref', 'utm_medium']]));
+  });
+  it('keeps values as they come: quotes, spaces, unicode', async () => {
+    await send({ path: '/', params: { marketing_source: '"insta"', type: 'best friend', city: 'जयपुर' } });
+    expect((await rows())[0].params).toEqual({ marketing_source: '"insta"', type: 'best friend', city: 'जयपुर' });
+  });
+  it('the same link twice from one visitor is one lead, in any key order', async () => {
+    await send({ path: '/', params: { marketing_source: 'insta', type: 'friend' } });
+    await send({ path: '/', params: { type: 'friend', marketing_source: 'insta' } });
+    expect(await rows()).toHaveLength(1);
+  });
+  it('a different value, page or visitor is a new lead', async () => {
+    await send({ path: '/', params: { marketing_source: 'insta' } });
+    await send({ path: '/', params: { marketing_source: 'facebook' } });
+    await send({ path: '/workshops', params: { marketing_source: 'insta' } });
+    await send({ path: '/', params: { marketing_source: 'insta' } }, { ...H, 'x-forwarded-for': '9.9.9.9' });
+    expect(await rows()).toHaveLength(4);
+  });
+  it('repeated keys are kept as a list', async () => {
+    await send({ path: '/', params: { marketing_source: 'insta', tag: ['a', 'b'] } });
+    expect((await rows())[0].params).toEqual({ marketing_source: 'insta', tag: ['a', 'b'] });
+  });
+  it('a visit without marketing_source is not a lead (workshop filters, ?host=1, ?day=)', async () => {
+    expect((await send({ path: '/workshops', params: { city: 'jaipur', host: '1' } })).status).toBe(204);
+    expect(await rows()).toHaveLength(0);
+  });
+  it('bots and requests with no user agent are dropped without an error', async () => {
+    expect((await send({ path: '/', params: { marketing_source: 'insta' } }, { ...H, 'user-agent': 'Googlebot/2.1' })).status).toBe(204);
+    expect((await send({ path: '/', params: { marketing_source: 'insta' } }, { 'content-type': 'application/json' })).status).toBe(204);
+    expect(await rows()).toHaveLength(0);
+  });
+  it('rejects pages that are not tracked, bad JSON and the wrong content type', async () => {
+    expect((await send({ path: '/products', params: { marketing_source: 'insta' } })).status).toBe(400);
+    expect((await send({ params: { marketing_source: 'insta' } })).status).toBe(400);
+    expect((await send('{nope')).status).toBe(400);
+    expect((await send('{}', { ...H, 'content-type': 'text/plain' })).status).toBe(415);
+    expect(await rows()).toHaveLength(0);
+  });
+  it('rate limits one address at 30 a minute', async () => {
+    for (let i = 0; i < 30; i++) expect((await send({ path: '/', params: { marketing_source: `s${i}` } })).status).toBe(204);
+    expect((await send({ path: '/', params: { marketing_source: 'one-too-many' } })).status).toBe(429);
+  });
+  it('cannot be used to store junk: oversized values are cut, odd keys and nested values are dropped, an empty value is kept', async () => {
+    await send({ path: '/', params: { marketing_source: 'x'.repeat(5000), 'bad key!': 'v', nested: { a: 1 }, ref: '' } });
+    const p = (await rows())[0].params as Record<string, string>;
+    expect(p.marketing_source).toHaveLength(500);
+    expect(Object.keys(p).sort()).toEqual(['marketing_source', 'ref']); // a key with no value is still a tracked key
+    expect(p.ref).toBe('');
+  });
+});
+
+describe('cleanLeadParams', () => {
+  it('keeps at most 30 keys', () => {
+    const many = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`k${i}`, 'v']));
+    expect(Object.keys(cleanLeadParams(many))).toHaveLength(30);
+  });
+  it('turns anything that is not an object into no params', () => {
+    for (const v of [null, undefined, 'x', 5, ['a']]) expect(cleanLeadParams(v)).toEqual({});
+  });
+});

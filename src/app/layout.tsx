@@ -12,6 +12,7 @@ import { StoreProvider } from '@/components/StoreProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import { QueryProvider } from '@/components/QueryProvider';
 import { Analytics } from '@/components/Analytics';
+import { LeadTracker } from '@/components/LeadTracker';
 import { EngagementPopup } from '@/components/EngagementPopup';
 import { getPopupWorkshops } from '@/lib/popup-workshops';
 import { hostConfig } from '@/lib/hosts';
@@ -66,6 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </AuthProvider>
         <Footer />
         {theme.previewing && <ThemePreviewBar />}
+        <Suspense fallback={null}><LeadTracker dashboardHost={hostConfig().dashboardHost} /></Suspense>
         <Suspense fallback={null}><Analytics measurementId={process.env.GA_MEASUREMENT_ID} dashboardHost={hostConfig().dashboardHost} /></Suspense>
       </body>
     </html>
