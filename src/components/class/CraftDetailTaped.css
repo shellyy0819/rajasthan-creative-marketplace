@@ -192,8 +192,13 @@
 
 /* Tablets and phones: one column, photos shown whole and height-capped so the title and the booking card stay in view. */
 @media (max-width: 900px) {
-  .ct-hero { gap: 32px; }
-  .ct-media { flex-basis: 100%; }
+  /* One column in this order: eyebrow and title, photos, where and when, then the description. The text block steps aside (display: contents)
+     so its title, glance list and lead can sit on either side of the photos. */
+  .ct-hero { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 18px; }
+  .ct-hero-text { display: contents; }
+  .ct-media { flex: none; margin-block: 14px; order: 1; }
+  .ct-glance { order: 2; margin-top: 0; }
+  .ct-lead { order: 3; }
   .ct-stack { width: auto; max-width: 100%; height: clamp(220px, 42vw, 340px); }
   .ct-photo img { object-fit: contain; }
 }
