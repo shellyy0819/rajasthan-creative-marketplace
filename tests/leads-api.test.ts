@@ -68,6 +68,17 @@ describe('POST /api/leads', () => {
     for (let i = 0; i < 30; i++) expect((await send({ path: '/', params: { marketing_source: `s${i}` } })).status).toBe(204);
     expect((await send({ path: '/', params: { marketing_source: 'one-too-many' } })).status).toBe(429);
   });
+  it('a faked first X-Forwarded-For entry does not make a new visitor or dodge the limit (the proxy-seen last entry counts)', async () => {
+    for (let i = 0; i < 30; i++) expect((await send({ path: '/', params: { marketing_source: 'same' } }, { ...H, 'x-forwarded-for': `10.0.0.${i}, 5.5.5.5` })).status).toBe(204);
+    expect(await rows()).toHaveLength(1);                      // one real visitor, one lead
+    expect((await send({ path: '/', params: { marketing_source: 'same' } }, { ...H, 'x-forwarded-for': '10.9.9.9, 5.5.5.5' })).status).toBe(429);
+  });
+  it('stops storing at 1000 leads an hour site-wide, whatever addresses the client claims', async () => {
+    const { leadSiteLimiter } = await import('@/lib/engagement-limits');
+    for (let i = 0; i < 1000; i++) leadSiteLimiter.hit('site');
+    expect((await send({ path: '/', params: { marketing_source: 'late' } })).status).toBe(429);
+    expect(await rows()).toHaveLength(0);
+  });
   it('cannot be used to store junk: oversized values are cut, odd keys and nested values are dropped, an empty value is kept', async () => {
     await send({ path: '/', params: { marketing_source: 'x'.repeat(5000), 'bad key!': 'v', nested: { a: 1 }, ref: '' } });
     const p = (await rows())[0].params as Record<string, string>;
