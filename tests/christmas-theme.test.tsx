@@ -73,4 +73,15 @@ describe('christmas.css', () => {
     expect(unscoped).toEqual([]);
   });
   it('has no animation for visitors who asked for less motion', () => expect(rules).toMatch(/prefers-reduced-motion[\s\S]*\.xmas-snow[\s\S]*display:\s*none/));
+  it('hangs a pearl garland with bows under the header, in a strip of the page that scrolls away, and a lighter one in dark', () => {
+    expect(rules).toMatch(/#main::before[^}]*top:\s*calc\(-1 \* var\(--xm-gap\)\)/);
+    expect(rules).toMatch(/--xm-garland:[^;]*bow/);
+    expect(rules).toMatch(/\[data-theme="dark"\]\s*\{\s*--xm-garland/);
+  });
+  it('gives each of nine category cards its own ornament', () => {
+    expect(rules.match(/\.cat-list li:nth-child\(9n \+ \d\)/g)).toHaveLength(9);
+  });
+  it('colours the maker page awning red and cream', () => {
+    expect(rules).toMatch(/\.ah-awning \.st-f-mustard \{ fill: var\(--xm-cream\)/);
+  });
 });
