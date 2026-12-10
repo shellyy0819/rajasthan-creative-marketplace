@@ -224,8 +224,7 @@ describe('city listings come from active cities', () => {
     render(await Footer());
     expect(links().map(l => l[0])).toEqual(['Jodhpur', 'Udaipur']);
   });
-  it('the home page "Explore by city" row lists active cities only', async () => {
-    await archiveJaipur();
+  const renderHome = async () => {
     const Home = (await import('@/app/page')).default;
     // The page tree holds the async TrendingSection, HomeShelf and HomeWorkshops (streamed behind skeletons); jsdom cannot render async components.
     const drop = (node: any): any => Array.isArray(node) ? node.map(drop)
@@ -239,8 +238,21 @@ describe('city listings come from active cities', () => {
     const sections = find(await Home(), 'HomeSections');
     expect(sections, 'HomeSections in the home page tree').toBeTruthy();
     render(<QueryClientProvider client={new QueryClient()}>{drop(await (sections.type as (p: unknown) => Promise<unknown>)(sections.props))}</QueryClientProvider>);
-    const row = screen.getByRole('navigation', { name: 'Explore by city' });
-    expect(Array.from(row.querySelectorAll('a')).map(a => a.getAttribute('href'))).toEqual(['/cities/jodhpur', '/cities/udaipur']);
+  };
+  const hrefs = (name: string) => Array.from(screen.getByRole('navigation', { name }).querySelectorAll('a')).map(a => a.getAttribute('href'));
+  it('the home page "Explore by city" row lists active cities only', async () => {
+    await archiveJaipur();
+    await renderHome();
+    expect(hrefs('Explore by city')).toEqual(['/cities/jodhpur', '/cities/udaipur']);
+  });
+  it('the home page "Explore by state" row links each state that has an active city, once, in its own row below the cities', async () => {
+    await archiveJaipur();
+    await renderHome();
+    expect(hrefs('Explore by state')).toEqual(['/states/rajasthan']); // Jodhpur and Udaipur are both in Rajasthan
+    expect(screen.getByRole('navigation', { name: 'Explore by state' }).textContent).toMatch(/workshops in Rajasthan/);
+    const city = screen.getByRole('navigation', { name: 'Explore by city' });
+    expect(city.className).toContain('link-row-tight');
+    expect(city.compareDocumentPosition(screen.getByRole('navigation', { name: 'Explore by state' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('shop and workshops pages pass the active cities to the filter and no longer name the three launch cities', async () => {
     const Shop = await import('@/app/shop/page');

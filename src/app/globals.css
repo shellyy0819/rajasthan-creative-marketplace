@@ -1667,6 +1667,7 @@ a.maker-head:hover .maker-name {
   gap: 10px;
   padding: 0 8.5% 60px;
 }
+.link-row.link-row-tight { padding-bottom: 14px; } /* a second row of links (the states) follows */
 .link-row a {
   border: 1px solid var(--line);
   padding: 8px 14px;

@@ -185,11 +185,17 @@ export async function getStateWithCities(slug: string): Promise<{ name: string; 
   return inState.length ? { name: inState[0].state!, slug, cities: inState } : undefined;
 }
 
+/** The states that have a page among these active cities, by name. A state named like one of the cities (Delhi in Delhi) is left out: its page would repeat the city's. */
+export function statesOf(list: readonly City[]): { name: string; slug: string }[] {
+  const cityNames = new Set(list.map(c => c.name.toLowerCase()));
+  const seen = new Map<string, string>();
+  for (const c of list) if (c.state && !cityNames.has(c.state.toLowerCase()) && !seen.has(stateSlug(c.state))) seen.set(stateSlug(c.state), c.state);
+  return [...seen].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Every state that has a page, by name. */
 export async function listActiveStates(): Promise<{ name: string; slug: string }[]> {
-  const seen = new Map<string, string>();
-  for (const c of await listActiveCities()) if (c.state && !seen.has(stateSlug(c.state))) seen.set(stateSlug(c.state), c.state);
-  return [...seen].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name));
+  return statesOf(await listActiveCities());
 }
 
 const ACTIVE_TTL_MS = 60_000;

@@ -13,7 +13,7 @@ import { ShopByCategory } from '@/components/ShopByCategory';
 import { SignedOutToast } from '@/components/SignedOutToast';
 import { WhyChoose } from '@/components/WhyChoose';
 import { capitalize, getCatalogWording, siteCopy } from '@/lib/catalog-wording';
-import { listActiveCitiesCached } from '@/lib/cities';
+import { listActiveCitiesCached, statesOf } from '@/lib/cities';
 import { getDataVersion } from '@/lib/data-version';
 import { cityLabeller } from '@/lib/city-label';
 import { pageMetadata } from '@/lib/meta';
@@ -69,6 +69,7 @@ export default function Home() {
 async function HomeSections() {
   const [cities, version, wording] = await Promise.all([listActiveCitiesCached(), getDataVersion(), getCatalogWording()]);
   const cityLabel = cityLabeller(cities);
+  const states = statesOf(cities);
   return (
     <DataVersionProvider version={version}>
       <Suspense fallback={null}><ShopByCategory /></Suspense>
@@ -112,8 +113,13 @@ async function HomeSections() {
         </div>
       </section>
       {cities.length > 0 && (
-        <nav className="link-row" aria-label="Explore by city">
+        <nav className={`link-row${states.length ? ' link-row-tight' : ''}`} aria-label="Explore by city">
           {cities.map(c => <Link key={c.slug} href={`/cities/${c.slug}`}>{capitalize(wording.finds)} &amp; workshops in {cityLabel(c)}</Link>)}
+        </nav>
+      )}
+      {states.length > 0 && (
+        <nav className="link-row" aria-label="Explore by state">
+          {states.map(s => <Link key={s.slug} href={`/states/${s.slug}`}>{capitalize(wording.finds)} &amp; workshops in {s.name}</Link>)}
         </nav>
       )}
     </DataVersionProvider>

@@ -16,7 +16,7 @@ import StatePage, { generateMetadata as stateMeta } from '@/app/states/[state]/p
 import sitemap from '@/app/sitemap';
 import { getDb } from '@/db/client';
 import { workshops } from '@/db/schema';
-import { upsertCity } from '@/lib/cities';
+import { statesOf, upsertCity } from '@/lib/cities';
 import { placeMeta } from '@/lib/place-seo';
 import { resetTestDb } from './helpers/testdb';
 
@@ -124,5 +124,15 @@ describe('the sitemap', () => {
     const m = await mumbai();
     await workshop(m.id, 'Old', '2020-01-01T10:00:00+05:30');
     expect((await sitemap()).map(e => e.url)).not.toContain('https://craftofy.test/states/maharashtra');
+  });
+});
+
+describe('statesOf (the home page state links)', () => {
+  const c = (name: string, state?: string) => ({ id: 1, name, slug: name.toLowerCase(), ...(state ? { state } : {}) });
+  it('one entry per state, by name; a city with no state adds none', () => {
+    expect(statesOf([c('Pune', 'Maharashtra'), c('Mumbai', 'Maharashtra'), c('Jaipur', 'Rajasthan'), c('Kochi')])).toEqual([{ name: 'Maharashtra', slug: 'maharashtra' }, { name: 'Rajasthan', slug: 'rajasthan' }]);
+  });
+  it('leaves out a state named like one of the cities: its page would repeat the city page', () => {
+    expect(statesOf([c('Delhi', 'Delhi'), c('Jaipur', 'Rajasthan')])).toEqual([{ name: 'Rajasthan', slug: 'rajasthan' }]);
   });
 });
