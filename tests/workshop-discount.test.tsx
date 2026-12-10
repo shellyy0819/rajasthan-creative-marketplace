@@ -188,6 +188,7 @@ describe('what visitors see', () => {
     expect(card).toContain('Bring one more person &lt;b&gt;now&lt;/b&gt;');
     const page = renderToStaticMarkup(<WorkshopOffer w={w as never} />);
     expect(page).toContain('Bring one more person &lt;b&gt;now&lt;/b&gt;');
+    expect(page).toContain('per person'); // the special price is per person, like the normal one
     expect(renderToStaticMarkup(<WorkshopCard w={{ ...(w as object), discountUntil: past } as never} />)).not.toContain('ws-offer-condition'); // ended: gone with the discount
   });
   it('a price with no end shows no end', () => {

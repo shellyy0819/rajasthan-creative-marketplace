@@ -11,9 +11,9 @@ export function WorkshopOffer({ w }: { w: Pick<Workshop, 'type' | 'pricePaise' |
   if (!d) return null;
   return (
     <p className="ws-offer" data-testid="workshop-offer">
-      <strong>Special price {money(d.paise)}</strong> <s>{money(w.pricePaise)}</s>
+      <strong>Special price {money(d.paise)}</strong> <s>{money(w.pricePaise)}</s> <span className="ws-offer-per">per person</span>
       {d.until && <span className="ws-offer-until"> · till {discountUntilLabel(d.until)}</span>}
-      {d.condition && <span className="ws-offer-condition"><br />{d.condition}</span>}
+      {d.condition && <span className="ws-offer-condition">{d.condition}</span>}
     </p>
   );
 }

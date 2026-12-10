@@ -72,6 +72,8 @@
   article.workshop-card .ws-price-main { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; column-gap: 10px; row-gap: 1px; }
   article.workshop-card .workshop-price b { margin: 0; font-size: 16px; }
   article.workshop-card .ws-price-trial { display: inline-flex; padding: 2px 8px; border-radius: 12px; background: var(--orange); color: #fffdf9; font: 700 9px/1.25 var(--font-sans); }
+  article.workshop-card .ws-offer-until, article.workshop-card .ws-offer-condition { grid-column: 1 / -1; }
+  article.workshop-card .ws-offer-condition { max-width: none; width: auto; margin-left: 0; }
   article.workshop-card .ws-seats { display: block; grid-column: 1 / -1; font-size: 11px; line-height: 1.4; color: var(--muted-2); }
   article.workshop-card .workshop-price button { height: var(--control-h); padding: 0 14px; border-radius: 3px; background: var(--green); color: var(--on-green); font: 600 12px var(--font-sans); }
   article.workshop-card .workshop-price button:disabled { opacity: .6; cursor: not-allowed; }
@@ -171,5 +173,6 @@
 .ws-offer { margin: 6px 0 0; font-size: 13px; line-height: 1.4; }
 .ws-offer strong { color: var(--orange); }
 .ws-offer s { opacity: .6; }
-.ws-offer-condition { display: block; font-size: 12px; font-weight: 500; line-height: 1.35; max-width: 240px; text-align: right; opacity: .85; }
-.ws-offer .ws-offer-condition { font-size: 13px; text-align: left; max-width: none; }
+.ws-offer-condition { display: block; margin-top: 4px; padding: 3px 8px; border-left: 3px solid var(--orange); border-radius: 4px; background: color-mix(in srgb, var(--orange) 12%, transparent); font-size: 12px; font-weight: 600; line-height: 1.35; max-width: 240px; width: fit-content; margin-left: auto; white-space: normal; text-align: left; }
+.ws-offer .ws-offer-per { font-weight: 500; opacity: .75; }
+.ws-offer .ws-offer-condition { margin: 8px 0 0; padding: 8px 12px; font-size: 14px; max-width: 520px; }
