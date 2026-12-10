@@ -96,6 +96,18 @@ export const categoryJsonLd = (name: string, path: string, products: Product[]) 
   },
 });
 
+/** A city or state page: a collection of the workshops still on and the products on this page (name and address only; each carries its own full markup). */
+export const placeJsonLd = (name: string, path: string, o: { workshops: Workshop[]; products: Product[] }) => ({
+  '@context': CTX, '@type': 'CollectionPage', name, url: abs(path),
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: [
+      ...o.workshops.map(w => ({ name: w.title, url: abs(`/workshops/${workshopSlug(w)}`) })),
+      ...o.products.map(p => ({ name: p.name, url: abs(`/products/${productSlug(p)}`) })),
+    ].map((it, i) => ({ '@type': 'ListItem', position: i + 1, ...it })),
+  },
+});
+
 /** The exhibition page (/fair): a walk-around of makers' stalls. */
 export const fairJsonLd = (description: string, about: string = 'Products and creative workshops from independent makers in India') => ({
   '@context': CTX, '@type': 'WebPage',

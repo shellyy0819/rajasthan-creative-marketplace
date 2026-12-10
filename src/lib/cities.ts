@@ -176,6 +176,22 @@ export async function getCityWithListings(slug: string): Promise<{ city: City; a
   return { city: toCity(row), active: (await listActiveCities()).some(c => c.id === row.id) };
 }
 
+/** A state's page address: the state's name as a slug (maharashtra, tamil-nadu). */
+export const stateSlug = (state: string): string => slugify(state);
+
+/** A state that has a page: at least one active city in it (a city with a product or an upcoming workshop). Any other slug has none. */
+export async function getStateWithCities(slug: string): Promise<{ name: string; slug: string; cities: City[] } | undefined> {
+  const inState = (await listActiveCities()).filter(c => c.state && stateSlug(c.state) === slug);
+  return inState.length ? { name: inState[0].state!, slug, cities: inState } : undefined;
+}
+
+/** Every state that has a page, by name. */
+export async function listActiveStates(): Promise<{ name: string; slug: string }[]> {
+  const seen = new Map<string, string>();
+  for (const c of await listActiveCities()) if (c.state && !seen.has(stateSlug(c.state))) seen.set(stateSlug(c.state), c.state);
+  return [...seen].map(([slug, name]) => ({ slug, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 const ACTIVE_TTL_MS = 60_000;
 let activeCache: { at: number; rows: City[] } | null = null;
 /** The home page's city list, kept in memory for a minute so the page does not wait on this query every visit. Everything else uses the live list. */
