@@ -31,9 +31,9 @@
 [data-festival="christmas"] .hero-copy > h1,
 [data-festival="christmas"] .hero-copy > p,
 [data-festival="christmas"] .hero-proof { display: none; }
-/* They sit just above the presents under the tree, which stand at about 64% of the way down the still. The still is a 16/9 picture shown with `cover`, centred, so its height is
-   the larger of the hero's height and a 16/9 picture as wide as the screen; the live scene is framed the same way, so the buttons stay above the presents at every size. */
-[data-festival="christmas"] .hero-copy { position: absolute; left: 0; right: 0; bottom: calc(var(--hero-h) / 2 - 0.14 * max(var(--hero-h), 56.25vw)); z-index: 2; display: flex; justify-content: center; pointer-events: none; }
+/* They sit at the foot of the picture, under the presents, on the front edge of the rug (95% of the way down the still). The still is a 16/9 picture shown with `cover`, centred, so its height is
+   the larger of the hero's height and a 16/9 picture as wide as the screen; the live scene is framed the same way, so the buttons stay at the foot of the picture at every size (never lower than the hero's own edge). */
+[data-festival="christmas"] .hero-copy { position: absolute; left: 0; right: 0; bottom: max(16px, calc(var(--hero-h) / 2 - 0.45 * max(var(--hero-h), 56.25vw))); z-index: 2; display: flex; justify-content: center; pointer-events: none; }
 [data-festival="christmas"] .hero-copy a,
 [data-festival="christmas"] .hero-copy button { pointer-events: auto; }
 [data-festival="christmas"] .hero-actions { margin: 0; justify-content: center; }
@@ -58,9 +58,9 @@
 @media (max-width: 900px) {
   [data-festival="christmas"] .hero { grid-template-columns: 1fr; padding: 0; min-height: 0; --room-h: min(140vw, 680px); }
   /* The room comes first on a phone or tablet, so the tree is the first thing seen. The room is framed like a cover image, so a taller box also makes the tree larger (about 1.6x what it was at 86vw).
-     The side margins make it run edge to edge. The tree is in the middle of the still, so cropping both sides equally keeps it there. The buttons sit on the room, just above the presents. */
+     The side margins make it run edge to edge. The tree is in the middle of the still, so cropping both sides equally keeps it there. The buttons sit on the room, at its foot under the presents. */
   [data-festival="christmas"] .hero-art { order: -1; position: relative; inset: auto; height: var(--room-h); margin: 0 calc(50% - 50vw) 28px; }
-  [data-festival="christmas"] .hero-copy { top: calc(0.64 * var(--room-h)); bottom: auto; transform: translateY(-100%); padding: 0 6%; pointer-events: none; }
+  [data-festival="christmas"] .hero-copy { top: calc(0.95 * var(--room-h)); bottom: auto; transform: translateY(-100%); padding: 0 6%; pointer-events: none; }
   .xmas-room-hint { right: 14px; top: 12px; }
 }
 

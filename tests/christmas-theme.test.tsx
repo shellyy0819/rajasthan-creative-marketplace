@@ -123,7 +123,7 @@ describe('christmas.css', () => {
     expect(art).toMatch(/height:\s*var\(--room-h\)/);
     expect(art).toMatch(/margin:\s*0 calc\(50% - 50vw\) 28px/);
     expect(phone).not.toMatch(/\.hero-copy\s*\{[^}]*order/);  // the copy keeps its place in the markup, after the art
-    expect(phone.match(/\.hero-copy \{([^}]*)\}/)![1]).toMatch(/top:\s*calc\(0\.64 \* var\(--room-h\)\)[^}]*translateY\(-100%\)/);   // on the room, just above the presents
+    expect(phone.match(/\.hero-copy \{([^}]*)\}/)![1]).toMatch(/top:\s*calc\(0\.95 \* var\(--room-h\)\)[^}]*translateY\(-100%\)/);   // on the room, at its foot under the presents
     const hero = fs.readFileSync('src/components/Hero.tsx', 'utf8');
     expect(hero).toContain('THE CREATIVE SIDE OF INDIA');         // the heading is as it was
     expect(hero.indexOf('hero-copy')).toBeLessThan(hero.indexOf('hero-art')); // markup order (and so desktop and screen readers) is unchanged
@@ -134,10 +134,10 @@ describe('christmas.css', () => {
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
     expect(room).toMatch(/const COVER = \{ aspect: 16 \/ 9, x: 0\.5 \};/);   // no sideways shift: the room was photographed as it is, the tree in the middle
   });
-  it('shows no words over the room, only the two buttons, in the middle under the tree', () => {
+  it('shows no words over the room, only the two buttons, in the middle at the foot of the room', () => {
     for (const hidden of ['.hero-copy > .eyebrow', '.hero-copy > h1', '.hero-copy > p', '.hero-proof']) expect(rules).toContain(`[data-festival="christmas"] ${hidden}`);
     expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-proof \{ display: none; \}/);
-    expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom: calc\(var\(--hero-h\) \/ 2 - 0\.14 \* max\(var\(--hero-h\), 56\.25vw\)\);[^}]*justify-content: center;/);
+    expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom: max\(16px, calc\(var\(--hero-h\) \/ 2 - 0\.45 \* max\(var\(--hero-h\), 56\.25vw\)\)\);[^}]*justify-content: center;/);
     expect(rules).not.toMatch(/\.hero::before/);   // no dark wash for the words any more
   });
   it('keeps the space above and below the home star the same in every block and at every width', () => {
