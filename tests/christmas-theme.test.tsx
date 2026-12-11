@@ -121,7 +121,7 @@ describe('christmas.css', () => {
     expect(art).toMatch(/order:\s*-1/);
     expect(phone.match(/\.hero \{([^}]*)\}/)![1]).toMatch(/--room-h:\s*min\(140vw,\s*680px\)/);   // was min(86vw, 480px); on the hero, so the buttons can use it too
     expect(art).toMatch(/height:\s*var\(--room-h\)/);
-    expect(art).toMatch(/margin:\s*0 calc\(50% - 50vw\) 28px/);
+    expect(art).toMatch(/margin:\s*0 calc\(50% - 50vw\);/);   // edge to edge, and no gap under it
     expect(phone).not.toMatch(/\.hero-copy\s*\{[^}]*order/);  // the copy keeps its place in the markup, after the art
     expect(phone.match(/\.hero-copy \{([^}]*)\}/)![1]).toMatch(/top:\s*calc\(0\.95 \* var\(--room-h\)\)[^}]*translateY\(-100%\)/);   // on the room, at its foot under the presents
     const hero = fs.readFileSync('src/components/Hero.tsx', 'utf8');

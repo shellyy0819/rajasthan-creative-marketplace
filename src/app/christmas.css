@@ -58,8 +58,8 @@
 @media (max-width: 900px) {
   [data-festival="christmas"] .hero { grid-template-columns: 1fr; padding: 0; min-height: 0; --room-h: min(140vw, 680px); }
   /* The room comes first on a phone or tablet, so the tree is the first thing seen. The room is framed like a cover image, so a taller box also makes the tree larger (about 1.6x what it was at 86vw).
-     The side margins make it run edge to edge. The tree is in the middle of the still, so cropping both sides equally keeps it there. The buttons sit on the room, at its foot under the presents. */
-  [data-festival="christmas"] .hero-art { order: -1; position: relative; inset: auto; height: var(--room-h); margin: 0 calc(50% - 50vw) 28px; }
+     The side margins make it run edge to edge, and it ends where the next section starts, with no gap. The tree is in the middle of the still, so cropping both sides equally keeps it there. The buttons sit on the room, at its foot under the presents. */
+  [data-festival="christmas"] .hero-art { order: -1; position: relative; inset: auto; height: var(--room-h); margin: 0 calc(50% - 50vw); }
   [data-festival="christmas"] .hero-copy { top: calc(0.95 * var(--room-h)); bottom: auto; transform: translateY(-100%); padding: 0 6%; pointer-events: none; }
   .xmas-room-hint { right: 14px; top: 12px; }
 }
