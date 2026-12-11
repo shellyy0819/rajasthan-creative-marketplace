@@ -69,7 +69,7 @@
      (63.4% of a picture 16/9 times as wide as the box is tall), never past either edge. The live scene does the same (cropAt in ChristmasRoom.tsx). */
   [data-festival="christmas"] .hero-art { --room-h: min(140vw, 680px); order: -1; position: relative; inset: auto; height: var(--room-h); margin: 0 calc(50% - 50vw) 28px; }
   .xmas-room-poster { object-position: clamp(calc(100vw - 1.7778 * var(--room-h)), calc(50vw - 1.127 * var(--room-h)), 0px) center; }
-  .xmas-room-hint { display: none; }
+  .xmas-room-hint { right: 14px; top: 12px; }
 }
 
 /* ---- Snow over the whole site ---- */

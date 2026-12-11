@@ -86,10 +86,10 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
     <div ref={rootRef} className={`xmas-room${live ? ' is-live' : ''}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="xmas-room-poster" src={POSTER} alt="" width={1280} height={720} decoding="async" />
-      <canvas ref={canvasRef} className="xmas-room-canvas" role="img" aria-label="A living room with a Christmas tree hung with paintings. Drag to look around, scroll or pinch to zoom." />
+      <canvas ref={canvasRef} className="xmas-room-canvas" role="img" aria-label="A living room with a Christmas tree hung with paintings. Drag to look around, tap a product to view details." />
       <div className="xmas-room-cap" data-t3cap hidden />
       {shop.map((p, i) => <Link key={i} ref={el => { pills.current[i] = el; }} className="xmas-shop" href={p.href} aria-label={`Shop ${p.name}`} onPointerDown={() => remember(i)} onClick={() => remember(i)}>Click To Shop</Link>)}
-      <p className="xmas-room-hint" aria-hidden="true">Drag to look around<br />Pinch or Ctrl + scroll to zoom<br />Tap a painting for its name</p>
+      <p className="xmas-room-hint" aria-hidden="true">Drag to look around<br />Tap a product to view details</p>
     </div>
   );
 }
