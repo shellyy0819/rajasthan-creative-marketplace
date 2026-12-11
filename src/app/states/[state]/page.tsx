@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PlaceLink } from '@/components/PlaceLink';
 import { PlaceViewTracker } from '@/components/PlaceViewTracker';
+import { PlaceCounts, SectionTitle } from '@/components/PlaceCounts';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
@@ -40,6 +41,7 @@ export default async function StatePage({ params }: Props) {
   const allHandmade = products.length > 0 && products.every(isHandmade);
   const crumbs = [{ name: 'Home', path: '/' }, { name: s.name, path: `/states/${s.slug}` }];
   const noun = products.length === 0 && workshops.length > 0 ? 'Workshops' : workshops.length === 0 && products.length > 0 ? (allHandmade ? 'Handmade products' : 'Products') : `${allHandmade ? 'Handmade products' : 'Products'} & workshops`;
+  const both = products.length > 0 && workshops.length > 0;
   return (
     <>
       <PlaceViewTracker type="state" slug={s.slug} name={s.name} />
@@ -47,21 +49,21 @@ export default async function StatePage({ params }: Props) {
       <JsonLd data={placeJsonLd(`${noun} in ${s.name}`, `/states/${s.slug}`, { workshops, products })} />
       <Breadcrumbs items={crumbs} />
       <div className="page-head">
-        <span className="eyebrow">{`${s.name}, India`.toUpperCase()}</span>
         <h1>{noun} in {s.name}</h1>
+        <PlaceCounts finds={products.length} workshops={workshops.length} shopId="s-shop" workshopsId="s-ws" />
       </div>
       <nav className="link-row" aria-label={`Cities in ${s.name}`}>
         {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} type="city" stateSlug={s.slug} source="state_page" />)}
       </nav>
       {products.length > 0 && (
         <section className="section" aria-labelledby="s-shop">
-          <div className="section-heading"><h2 id="s-shop">{allHandmade ? 'Handmade' : 'Products'}</h2><span className="muted">{products.length} {products.length === 1 ? 'find' : 'finds'}</span></div>
+          <SectionTitle id="s-shop" both={both}>{allHandmade ? 'Handmade' : 'Products'}</SectionTitle>
           <ProductGrid products={products} emptyMessage="No products here yet." />
         </section>
       )}
       {workshops.length > 0 && (
         <section className="workshop-band stacked" aria-labelledby="s-ws">
-          <div className="section-heading"><h2 id="s-ws">Workshops</h2><span className="muted">{workshops.length} {workshops.length === 1 ? 'workshop' : 'workshops'}</span></div>
+          <SectionTitle id="s-ws" both={both}>Workshops</SectionTitle>
           <WorkshopList workshops={workshops} emptyMessage="No workshops here yet." />
         </section>
       )}

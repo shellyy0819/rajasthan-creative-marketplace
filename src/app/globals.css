@@ -1440,6 +1440,25 @@ form label select {
   letter-spacing: -1.2px;
   margin: 12px 0;
 }
+.page-head .page-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* A city or state page whose list follows its count line: the section's own 64px (32px on a phone) of top padding would leave a gap there. */
+.page-head + .section {
+  padding-top: 24px;
+}
+.page-head .page-count a {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
 .page-head p {
   max-width: 560px;
   color: var(--muted);
