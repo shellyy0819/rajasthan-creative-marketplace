@@ -120,6 +120,19 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
 }
 
 /* ---- Home sections: a gold star on a hairline opens each block ---- */
+/* The space above the star equals the space below it, in every block and at every width. The block above ends 32px of padding short of its content (.why and .section
+   are set to 32px at the bottom here, whatever their own size), so the star block's top padding is the gap minus 32px, and the star keeps the gap below. */
+[data-festival="christmas"] { --star-gap: 48px; }
+[data-festival="christmas"] .why,
+[data-festival="christmas"] #shop,
+[data-festival="christmas"] #trending,
+[data-festival="christmas"] #trending-workshops {
+  padding-top: calc(var(--star-gap) - 32px);
+  padding-bottom: 32px;
+}
+@media (max-width: 600px) {
+  [data-festival="christmas"] { --star-gap: 40px; }
+}
 [data-festival="christmas"] .why::before,
 [data-festival="christmas"] #shop::before,
 [data-festival="christmas"] #trending::before,
@@ -127,7 +140,7 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   content: "";
   display: block;
   height: 22px;
-  margin-bottom: 34px;
+  margin-bottom: var(--star-gap);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'%3E%3Cpolygon points='12,2 14.6,8.6 21.5,9.2 16.2,13.8 17.9,20.6 12,17 6.1,20.6 7.8,13.8 2.5,9.2 9.4,8.6' fill='%23b8924a'/%3E%3C/svg%3E") center / 22px 22px no-repeat,
     linear-gradient(var(--line), var(--line)) left center / calc(50% - 22px) 1px no-repeat,

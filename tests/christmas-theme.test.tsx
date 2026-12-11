@@ -136,6 +136,24 @@ describe('christmas.css', () => {
     // 0.634 * 16/9 = 1.127: the same number as in the CSS
     expect(0.634 * 16 / 9).toBeCloseTo(1.127, 3);
   });
+  it('keeps the space above and below the home star the same in every block and at every width', () => {
+    // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
+    expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 40px; \}/);
+    const block = rules.match(/\.why,\s*\[data-festival="christmas"\] #shop,[^{]*\{([^}]*)\}/)![1];
+    expect(block).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - 32px\)/);
+    expect(block).toMatch(/padding-bottom:\s*32px/);
+    expect(rules).toMatch(/height: 22px;\s*margin-bottom: var\(--star-gap\);/);
+  });
+  it('keeps the space above and below the home star the same in every block and at every width', () => {
+    // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
+    expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 40px; \}/);
+    const block = rules.match(/\.why,\s*\[data-festival="christmas"\] #shop,[^{]*\{([^}]*)\}/)![1];
+    expect(block).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - 32px\)/);
+    expect(block).toMatch(/padding-bottom:\s*32px/);
+    expect(rules).toMatch(/height: 22px;\s*margin-bottom: var\(--star-gap\);/);
+  });
   it('hides each pill until the scene places it, and keeps it a small pill from the type scale', () => {
     const pill = rules.match(/\.xmas-shop \{([^}]*)\}/)![1];
     expect(pill).toMatch(/visibility:\s*hidden/);
