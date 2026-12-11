@@ -154,6 +154,10 @@ describe('christmas.css', () => {
     expect(block).toMatch(/padding-bottom:\s*32px/);
     expect(rules).toMatch(/height: 22px;\s*margin-bottom: var\(--star-gap\);/);
   });
+  it('makes every state card as tall as the tallest on laptop and tablet, and lets them keep their own height on a phone', () => {
+    expect(rules).toMatch(/\.place-groups \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 18px; align-items: stretch; grid-auto-rows: 1fr; \}/);
+    expect(rules).toMatch(/@media \(max-width: 560px\) \{\s*\[data-festival="christmas"\] \.place-groups \{ grid-template-columns: 1fr; grid-auto-rows: auto; \}/);
+  });
   it('hides each pill until the scene places it, and keeps it a small pill from the type scale', () => {
     const pill = rules.match(/\.xmas-shop \{([^}]*)\}/)![1];
     expect(pill).toMatch(/visibility:\s*hidden/);
