@@ -12,7 +12,7 @@ import { listPaintingPhotos, PAINTING_COUNT } from '@/lib/christmas-paintings';
 import { ChristmasRoom } from '@/components/christmas/ChristmasRoom';
 import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
 
-const product = (name: string, extra: Record<string, unknown> = {}) => ({ name, imageUrl: `https://img.test/${name}.jpg`, images: [], ...extra });
+const product = (name: string, extra: Record<string, unknown> = {}) => ({ id: `p-${name}`, name, seller: `Maker of ${name}`, imageUrl: `https://img.test/${name}.jpg`, images: [], ...extra });
 
 describe('listPaintingPhotos', () => {
   beforeEach(() => { mocks.getCategoryEntry.mockReset(); mocks.listProducts.mockReset(); });
@@ -20,7 +20,10 @@ describe('listPaintingPhotos', () => {
   it('uses the first photo of each product in the Paintings category', async () => {
     mocks.getCategoryEntry.mockResolvedValueOnce({ name: 'Painting' });
     mocks.listProducts.mockResolvedValueOnce([product('A', { images: ['https://img.test/a1.jpg', 'https://img.test/a2.jpg'] }), product('B')]);
-    expect(await listPaintingPhotos()).toEqual([{ name: 'A', src: 'https://img.test/a1.jpg' }, { name: 'B', src: 'https://img.test/B.jpg' }]);
+    expect(await listPaintingPhotos()).toEqual([
+      { name: 'A', src: 'https://img.test/a1.jpg', href: '/products/a-p-A', seller: 'Maker of A' },   // the product's own page, the same address its shop card links to
+      { name: 'B', src: 'https://img.test/B.jpg', href: '/products/b-p-B', seller: 'Maker of B' },
+    ]);
     expect(mocks.listProducts).toHaveBeenCalledWith(expect.objectContaining({ category: 'Painting' }));
   });
 
@@ -40,6 +43,15 @@ describe('listPaintingPhotos', () => {
     expect(out.map(p => p.name)).not.toContain('None');
   });
 
+  it('carries the seller name, and the seller logo only when the product has a public one', async () => {
+    mocks.getCategoryEntry.mockResolvedValueOnce({ name: 'Painting' });
+    mocks.listProducts.mockResolvedValueOnce([product('A', { sellerLogo: 'https://img.test/logo-a.png' }), product('B')]);
+    const out = await listPaintingPhotos();
+    expect(out[0]).toMatchObject({ seller: 'Maker of A', sellerLogo: 'https://img.test/logo-a.png' });
+    expect(out[1]).toMatchObject({ seller: 'Maker of B' });
+    expect('sellerLogo' in out[1]).toBe(false);
+  });
+
   it('gives an empty list, never an error, when there is no category or the database fails', async () => {
     mocks.getCategoryEntry.mockResolvedValue(null);
     expect(await listPaintingPhotos()).toEqual([]);
@@ -54,6 +66,18 @@ describe('Christmas hero art', () => {
     expect(html).toContain('/christmas/hero-room-v2.jpg');
     expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-label="A living room/);
     expect(html).not.toContain('is-live');
+  });
+  it('puts a Click To Shop pill, linked to its product page, over each of the nine cards (cycling the photos when there are fewer products)', () => {
+    const two = renderToStaticMarkup(<ChristmasRoom paintings={[{ name: 'Blue Vase', src: 'https://img.test/a.jpg', href: '/products/blue-vase-p1', seller: 'Asha Pottery' }, { name: 'Lac Bangle', src: 'https://img.test/b.jpg', href: '/products/lac-bangle-p2', seller: 'Meera Lac', sellerLogo: 'https://img.test/logo.png' }]} />);
+    const pills = [...two.matchAll(/<a [^>]*class="xmas-shop"[^>]*>([^<]*)<\/a>/g)];
+    expect(pills).toHaveLength(9);
+    expect(pills.every(m => m[1] === 'Click To Shop')).toBe(true);
+    const hrefs = [...two.matchAll(/<a [^>]*class="xmas-shop"[^>]*href="([^"]+)"/g)].map(m => m[1]);
+    expect(hrefs.slice(0, 4)).toEqual(['/products/blue-vase-p1', '/products/lac-bangle-p2', '/products/blue-vase-p1', '/products/lac-bangle-p2']);
+    expect(two).toContain('aria-label="Shop Blue Vase"');
+  });
+  it('shows no pills when there are no products to shop', () => {
+    expect(renderToStaticMarkup(<ChristmasRoom paintings={[]} />)).not.toContain('xmas-shop');
   });
   it('ships the still image', () => expect(fs.existsSync('public/christmas/hero-room-v2.jpg')).toBe(true));
   it('draws a fixed set of snowflakes that the pointer and screen readers ignore', () => {
@@ -83,6 +107,41 @@ describe('christmas.css', () => {
   });
   it('colours the maker page awning red and cream', () => {
     expect(rules).toMatch(/\.ah-awning \.st-f-mustard \{ fill: var\(--xm-cream\)/);
+  });
+  it('on a phone or tablet puts the room first and makes it taller (so the tree is larger), and leaves the words alone', () => {
+    const phone = rules.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)![1];
+    const art = phone.match(/\.hero-art \{([^}]*)\}/)![1];
+    expect(art).toMatch(/order:\s*-1/);
+    expect(art).toMatch(/height:\s*min\(125vw,\s*620px\)/);   // was min(86vw, 480px)
+    expect(art).toMatch(/margin:\s*0 calc\(50% - 50vw\) 28px/);
+    expect(phone).not.toMatch(/\.hero-copy\s*\{[^}]*order/);  // the copy keeps its place in the markup, after the art
+    const hero = fs.readFileSync('src/components/Hero.tsx', 'utf8');
+    expect(hero).toContain('THE CREATIVE SIDE OF INDIA');         // the heading is as it was
+    expect(hero.indexOf('hero-copy')).toBeLessThan(hero.indexOf('hero-art')); // markup order (and so desktop and screen readers) is unchanged
+  });
+  it('hides each pill until the scene places it, and keeps it a small pill from the type scale', () => {
+    const pill = rules.match(/\.xmas-shop \{([^}]*)\}/)![1];
+    expect(pill).toMatch(/visibility:\s*hidden/);
+    expect(pill).toMatch(/font:\s*700 11px/);
+    expect(pill).toMatch(/border-radius:\s*30px/);
+  });
+  it('has the scene report every card each frame and the room move the pills straight onto the elements', () => {
+    const scene = fs.readFileSync('src/components/christmas/scene.ts', 'utf8');
+    expect(scene).toMatch(/opts\.onLabels\(paint\.project\(/);
+    expect(scene).toMatch(/nv\.dot\(cv3\) > 0\.35/);            // a card facing away from the visitor gets no pill
+    const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
+    expect(room).toMatch(/el\.style\.transform/);
+    expect(room).toMatch(/el\.style\.visibility = c\.on \? 'visible' : 'hidden'/);
+  });
+  it('draws the seller logo (their first letter until it loads) and name on each card, and opens the product on a tap', () => {
+    const scene = fs.readFileSync('src/components/christmas/scene.ts', 'utf8');
+    expect(scene).toMatch(/const footer = \(\) =>/);
+    expect(scene).toMatch(/logo\.crossOrigin = 'anonymous'/);     // a logo from a host that does not allow it must not spoil the card's texture
+    expect(scene).toMatch(/charAt\(0\)\.toUpperCase\(\)/);
+    expect(scene).toMatch(/if \(onOpen\) \{ if \(k >= 0\) onOpen\(k\); return; \}/);
+    const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
+    expect(room).toMatch(/seller: p\.seller,\s*logo: p\.sellerLogo/);
+    expect(room).toMatch(/pills\.current\[i\]\?\.click\(\)/);
   });
   it('keeps the still in the browser for a year and names it by version', () => {
     expect(fs.readFileSync('next.config.ts', 'utf8')).toMatch(/\/christmas\/:path\*[^}]*max-age=31536000, immutable/);

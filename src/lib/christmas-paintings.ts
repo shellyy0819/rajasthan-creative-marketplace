@@ -1,10 +1,12 @@
 import { getCategoryEntry } from './category-pages';
 import { listProducts } from './catalog';
+import { productSlug } from './catalog-shared';
 
 /** How many paintings hang on the Christmas tree and the room's walls. */
 export const PAINTING_COUNT = 9;
 
-export type PaintingPhoto = { name: string; src: string };
+/** `href` is the product's own page: the Click To Shop pill over its card, and a tap on the card, open it. `seller` and `sellerLogo` are drawn on the card. */
+export type PaintingPhoto = { name: string; src: string; href: string; seller: string; sellerLogo?: string };
 
 /** The Paintings category has been both "Painting" and "Paintings"; its page address says which one this database has. */
 const CATEGORY_SLUGS = ['painting', 'paintings'];
@@ -25,7 +27,7 @@ export async function listPaintingPhotos(limit = PAINTING_COUNT): Promise<Painti
       const src = p.images?.[0] ?? p.imageUrl;
       if (!src || seen.has(src)) continue;
       seen.add(src);
-      out.push({ name: p.name, src });
+      out.push({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
       if (out.length === limit) break;
     }
     return out;

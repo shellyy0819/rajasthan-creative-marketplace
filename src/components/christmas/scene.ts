@@ -11,7 +11,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 
 // ---------- paintings (shared) ----------
-let ART = [] as { n: string; u: string }[];
+/** The page's font stack, for the lettering drawn on the cards. */
+let FONT = 'system-ui, sans-serif';
+let ART = [] as { n: string; u: string; s: string; l: string }[];
 const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = 9 * FADE_GAP_MS + 200;
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
@@ -24,10 +26,10 @@ function fadeInSlot(run: (done: () => void) => void) {
   setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
 }
 /** Nine frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
-function setArt(paintings: { name: string; url: string }[]) {
-  ART = Array.from({ length: 9 }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url } : { n: 'Painting', u: '' }; });
+function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[]) {
+  ART = Array.from({ length: 9 }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
 }
-function addPaintings(THREE, tree, envR, domEl, camera, capEl){
+function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen){
   const W = 0.62, H = 0.78, DROP = 0.2, items = [], halos = [];
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b160, metalness: 1, roughness: 0.3 });
   const paper = new THREE.MeshBasicMaterial({ color: 0x8a857a });
@@ -42,19 +44,40 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl){
       g.fillStyle = '#fffdf9'; g.fillRect(0, 0, 208, 264);
       g.strokeStyle = '#e5ddd1'; g.lineWidth = 2; g.strokeRect(22, 22, 164, 164);
       g.fillStyle = '#efe6d6'; g.fillRect(24, 24, 160, 160);
-      g.lineCap = 'round'; g.strokeStyle = '#d9ceba'; g.lineWidth = 6; g.beginPath(); g.moveTo(48, 224); g.lineTo(160, 224); g.stroke();
-      g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke();
+      if (a.s) footer();
+      else { g.lineCap = 'round'; g.strokeStyle = '#d9ceba'; g.lineWidth = 6; g.beginPath(); g.moveTo(48, 224); g.lineTo(160, 224); g.stroke();
+        g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke(); }
     };
+    // The strip under the photo: the seller's logo (their first letter on green until it loads, or if it never does) and their name.
+    const logo = new Image(); let logoOk = false;
+    const footer = () => {
+      const cx = 42, cy = 224, r = 17;
+      g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+      if (logoOk) { const k = Math.max(2 * r / logo.width, 2 * r / logo.height); g.fillStyle = '#fffdf9'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); g.drawImage(logo, cx - logo.width * k / 2, cy - logo.height * k / 2, logo.width * k, logo.height * k); }
+      else { g.fillStyle = '#405746'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); g.fillStyle = '#fffdf9'; g.font = `700 18px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.s.trim().charAt(0).toUpperCase(), cx, cy + 1); }
+      g.restore();
+      g.strokeStyle = '#e5ddd1'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#252a24'; g.font = `700 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      let name = a.s.trim(); const room = 208 - 70 - 14;
+      while (name.length > 1 && g.measureText(name).width > room) name = name.slice(0, -1);
+      g.fillText(name === a.s.trim() ? name : name.trimEnd() + '…', 70, cy + 1);
+    };
+    if (a.s && a.l) { logo.crossOrigin = 'anonymous'; logo.onload = () => { logoOk = true; redraw(); }; logo.src = a.l; } // a host that does not allow it just fails to load: the letter stays
     drawMat();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const img = new Image();
     // Every card starts as an empty mat, the same as the still image the page shows first. A photo is drawn in once the scene is on screen,
     // one card after another, each fading up over half a second, so nothing pops.
-    const paintPhoto = (alpha) => {
-      drawMat(); g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
-      const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
+    let alpha = 0, shown = false;
+    const redraw = () => {
+      drawMat();
+      if (shown) {
+        g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
+        const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
+      }
       tex.needsUpdate = true;
     };
+    const paintPhoto = (a) => { alpha = a; shown = true; redraw(); };
     img.onload = () => whenReadyP.then(() => fadeInSlot(done => {
       const t0 = performance.now();
       const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); paintPhoto(reducedMotion ? 1 : k); if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
@@ -85,13 +108,28 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl){
   domEl.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   domEl.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; }
-    down = null; const k = pick(e); sel = k === sel ? -1 : k;
+    down = null; const k = pick(e);
+    if (onOpen) { if (k >= 0) onOpen(k); return; }   // a tap on a card opens its product page
+    sel = k === sel ? -1 : k;
     items.forEach((o, j) => { o.grp.userData.tgt = j === sel ? 1.22 : 1; });
     if (capEl) { capEl.textContent = sel >= 0 ? ART[sel].n : ''; capEl.style.display = sel >= 0 ? 'block' : 'none'; }
   });
   let lastMove = 0;
   domEl.addEventListener('pointermove', e => { const n = performance.now(); if (n - lastMove < 80 || e.buttons) return; lastMove = n; domEl.style.cursor = pick(e) >= 0 ? 'pointer' : 'grab'; });
-  return { update(t, still){
+  // Where each hanging card is on screen (pixels from the top left of the box), and whether its picture faces the visitor, so a label can sit over it.
+  const wp = new THREE.Vector3(), nv = new THREE.Vector3(), cv3 = new THREE.Vector3();
+  function project(w, h){
+    camera.updateMatrixWorld();
+    return items.map(o => {
+      o.card.getWorldPosition(wp);
+      nv.set(0, 0, 1).transformDirection(o.card.matrixWorld);          // the painted face is the card's +z side
+      cv3.copy(camera.position).sub(wp).normalize();
+      wp.project(camera);
+      const on = nv.dot(cv3) > 0.35 && wp.z < 1 && Math.abs(wp.x) < 1.05 && Math.abs(wp.y) < 1.05;
+      return { x: (wp.x + 1) / 2 * w, y: (1 - wp.y) / 2 * h, on };
+    });
+  }
+  return { project, update(t, still){
     halos.forEach((h, k) => { h.material.opacity = still ? .5 : .45 + Math.sin(t * 1.6 + k * 1.9) * .1; });
     items.forEach(o => { const u = o.grp.userData; u.s += (u.tgt - u.s) * 0.18; o.grp.scale.setScalar(u.s); o.grp.rotation.z = still ? 0 : Math.sin(t * 0.8 + u.ph) * 0.04; });
   } };
@@ -309,6 +347,7 @@ export function createChristmasRoom(canvas: HTMLCanvasElement, root: HTMLElement
   slotAt = 0; whenReadyP = new Promise<void>(res => { markReady = res; });
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+FONT = getComputedStyle(document.body).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif'; // the site's one font (DM Sans), by its token
 const W0 = root.clientWidth || 480, H0 = root.clientHeight || 528;
 const small = W0 < 420;
 
@@ -606,7 +645,7 @@ function setBaubles(k){
   });
 }
 
-const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'));
+const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen);
 // ---------- presents ----------
 const presents = new THREE.Group(); scene.add(presents);
 const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9ae55, metalness: 0.7, roughness: 0.3 });
@@ -703,6 +742,7 @@ function frame(){
     }
     snowGeo.attributes.position.needsUpdate = true;
   }
+  if (opts.onLabels) opts.onLabels(paint.project(root.clientWidth || W0, root.clientHeight || H0));
   composer.render();
   if (++framesDrawn === 3) { markReady(); opts.onReady?.(); }
 }
@@ -725,7 +765,7 @@ return api;
 
 export type RoomOptions = {
   /** Photos for the nine hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
-  paintings: { name: string; url: string }[];
+  paintings: { name: string; url: string; seller?: string; logo?: string }[];
   lights?: 'warm' | 'multi' | 'cool';
   baubles?: 'red' | 'gold' | 'silver' | 'blue' | 'mixed';
   /** Slides the 3D scene sideways by this fraction of the width, leaving room for text on the left. */
@@ -735,5 +775,9 @@ export type RoomOptions = {
   cover?: { aspect: number; x: number; shift?: number };
   /** Called once, after the first frames are drawn: the moment to fade the still image out. */
   onReady?: () => void;
+  /** Every frame: where each of the nine hanging cards is in the box, and whether its picture faces the visitor (for the Click To Shop labels). */
+  /** A tap on a hanging card (its number, 0 to 8): the room opens that product. */
+  onOpen?: (card: number) => void;
+  onLabels?: (cards: { x: number; y: number; on: boolean }[]) => void;
 };
 export type RoomApi = { setLights(v: string): void; setBaubles(v: string): void; setSnow(on: boolean): void; setSpin(on: boolean): void; resize(): void; dispose(): void };
