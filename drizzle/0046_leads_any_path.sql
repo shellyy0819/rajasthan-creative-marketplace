@@ -1,0 +1,2 @@
+ALTER TABLE "leads" DROP CONSTRAINT "leads_path_valid";--> statement-breakpoint
+ALTER TABLE "leads" ADD CONSTRAINT "leads_path_valid" CHECK ("leads"."path" like '/%' and length("leads"."path") <= 200);
