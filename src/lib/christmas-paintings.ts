@@ -5,8 +5,8 @@ import { productSlug } from './catalog-shared';
 /** How many paintings hang on the Christmas tree and the room's walls. */
 export const PAINTING_COUNT = 9;
 
-/** `href` is the product's own page: the Click To Shop pill over its card, and a tap on the card, open it. `seller` and `sellerLogo` are drawn on the card. */
-export type PaintingPhoto = { name: string; src: string; href: string; seller: string; sellerLogo?: string };
+/** `href` is the product's own page: the Click To Shop pill over its card, and a tap on the card, open it. `seller` and `sellerLogo` are drawn on the card; `category`, `pricePaise` and `city` let the product page open with its real title and photo at once (see product-preview). */
+export type PaintingPhoto = { name: string; src: string; href: string; seller: string; sellerLogo?: string; category: string; pricePaise: number | null; city: string };
 
 /** The Paintings category has been both "Painting" and "Paintings"; its page address says which one this database has. */
 const CATEGORY_SLUGS = ['painting', 'paintings'];
@@ -27,7 +27,7 @@ export async function listPaintingPhotos(limit = PAINTING_COUNT): Promise<Painti
       const src = p.images?.[0] ?? p.imageUrl;
       if (!src || seen.has(src)) continue;
       seen.add(src);
-      out.push({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
+      out.push({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, category: p.category, pricePaise: p.pricePaise ?? null, city: p.city, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
       if (out.length === limit) break;
     }
     return out;

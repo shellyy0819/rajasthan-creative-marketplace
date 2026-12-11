@@ -1,7 +1,9 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { preload } from 'react-dom';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { rememberPreview } from '@/lib/product-preview';
 import { canResize, resizedUrl } from '@/lib/photo-sizes';
 import type { PaintingPhoto } from '@/lib/christmas-paintings';
 
@@ -23,14 +25,18 @@ const saveData = () => (navigator as Navigator & { connection?: { saveData?: boo
 
 /**
  * The Christmas hero's art: a living room with a tree hung with paintings from the shop. It starts when it is about to scroll into view,
- * and never starts for visitors who asked for less data; they keep the still image. Drag turns the room, a tap on a painting shows its name.
+ * and never starts for visitors who asked for less data; they keep the still image. Drag turns the room; hovering a painting shows its Click To Shop pill, and a click or tap opens the product.
  */
 export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
   preload(POSTER, { as: 'image', fetchPriority: 'high' });
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
+  const router = useRouter();
   const pills = useRef<(HTMLAnchorElement | null)[]>([]);
+  const warmed = useRef(new Set<number>());
+  // What the product page needs to open with its real title and photo at once, as a shop card hands it over (see ProductLink).
+  const remember = useCallback((i: number) => { const p = paintings[i % paintings.length]; if (p) rememberPreview(p.href, { name: p.name, category: p.category, pricePaise: p.pricePaise, imageUrl: p.src, seller: p.seller, city: p.city, variant: i }); }, [paintings]);
   // The nine cards in turn take the photos given (as the scene does), so card i is painting i modulo how many there are; with none, there is nothing to shop.
   const shop = paintings.length ? Array.from({ length: CARDS }, (_, i) => paintings[i % paintings.length]) : [];
 
@@ -38,6 +44,14 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
     const root = rootRef.current, canvas = canvasRef.current;
     if (!root || !canvas || saveData()) return;
     let api: { dispose(): void } | null = null;
+    // Only the card under the pointer shows its pill. The first time, the page is fetched ahead and its preview kept, so a click opens at once.
+    const onHover = (hovered: number) => {
+      pills.current.forEach((el, i) => el?.classList.toggle('is-hover', i === hovered));
+      if (hovered < 0 || warmed.current.has(hovered)) return;
+      warmed.current.add(hovered);
+      remember(hovered);
+      router.prefetch(paintings[hovered % paintings.length].href);
+    };
     // A tap on a card: click its link, so the visit opens the product the same way the pill does (client navigation, prefetched).
     const onOpen = (i: number) => pills.current[i]?.click();
     // Called every frame by the scene: move each pill onto its card and hide it while the card faces away. Straight onto the elements, so React does not re-render 60 times a second.
@@ -53,12 +67,12 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
       io.disconnect();
       void import('./scene').then(({ createChristmasRoom }) => {
         if (cancelled) return;
-        api = createChristmasRoom(canvas, root, { paintings: paintings.map(p => ({ name: p.name, url: textureUrl(p.src), seller: p.seller, logo: p.sellerLogo ? textureUrl(p.sellerLogo) : undefined })), cover: COVER, onLabels, onOpen, onReady: () => { if (!cancelled) setLive(true); } });
+        api = createChristmasRoom(canvas, root, { paintings: paintings.map(p => ({ name: p.name, url: textureUrl(p.src), seller: p.seller, logo: p.sellerLogo ? textureUrl(p.sellerLogo) : undefined })), cover: COVER, onLabels, onOpen, onHover, onReady: () => { if (!cancelled) setLive(true); } });
       }).catch(() => { /* the still image stays */ });
     }, { rootMargin: '200px' });
     io.observe(root);
     return () => { cancelled = true; io.disconnect(); api?.dispose(); };
-  }, [paintings]);
+  }, [paintings, router, remember]);
 
   return (
     <div ref={rootRef} className={`xmas-room${live ? ' is-live' : ''}`}>
@@ -66,7 +80,7 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
       <img className="xmas-room-poster" src={POSTER} alt="" width={1280} height={720} decoding="async" />
       <canvas ref={canvasRef} className="xmas-room-canvas" role="img" aria-label="A living room with a Christmas tree hung with paintings. Drag to look around, scroll or pinch to zoom." />
       <div className="xmas-room-cap" data-t3cap hidden />
-      {shop.map((p, i) => <Link key={i} ref={el => { pills.current[i] = el; }} className="xmas-shop" href={p.href} aria-label={`Shop ${p.name}`}>Click To Shop</Link>)}
+      {shop.map((p, i) => <Link key={i} ref={el => { pills.current[i] = el; }} className="xmas-shop" href={p.href} aria-label={`Shop ${p.name}`} onPointerDown={() => remember(i)} onClick={() => remember(i)}>Click To Shop</Link>)}
       <p className="xmas-room-hint" aria-hidden="true">Drag to look around<br />Pinch or Ctrl + scroll to zoom<br />Tap a painting for its name</p>
     </div>
   );

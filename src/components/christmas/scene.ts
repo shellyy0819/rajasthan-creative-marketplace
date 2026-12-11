@@ -29,7 +29,7 @@ function fadeInSlot(run: (done: () => void) => void) {
 function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[]) {
   ART = Array.from({ length: 9 }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
 }
-function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen){
+function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover){
   const W = 0.62, H = 0.78, DROP = 0.2, items = [], halos = [];
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b160, metalness: 1, roughness: 0.3 });
   const paper = new THREE.MeshBasicMaterial({ color: 0x8a857a });
@@ -114,8 +114,17 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen){
     items.forEach((o, j) => { o.grp.userData.tgt = j === sel ? 1.22 : 1; });
     if (capEl) { capEl.textContent = sel >= 0 ? ART[sel].n : ''; capEl.style.display = sel >= 0 ? 'block' : 'none'; }
   });
-  let lastMove = 0;
-  domEl.addEventListener('pointermove', e => { const n = performance.now(); if (n - lastMove < 80 || e.buttons) return; lastMove = n; domEl.style.cursor = pick(e) >= 0 ? 'pointer' : 'grab'; });
+  // Which card the pointer is over (a mouse or pen; a finger has no hover, it taps). Dragging the room clears it. It is cleared only when the pointer leaves the whole
+  // box, not the canvas, so moving onto the Click To Shop pill (a sibling of the canvas) keeps it.
+  let lastMove = 0, hov = -1;
+  const setHover = k => { if (k !== hov) { hov = k; onHover && onHover(k); } };
+  domEl.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    if (e.buttons) { setHover(-1); return; }
+    const n = performance.now(); if (n - lastMove < 40) return; lastMove = n;
+    const k = pick(e); domEl.style.cursor = k >= 0 ? 'pointer' : 'grab'; setHover(k);
+  });
+  (domEl.parentElement || domEl).addEventListener('pointerleave', () => setHover(-1));
   // Where each hanging card is on screen (pixels from the top left of the box), and whether its picture faces the visitor, so a label can sit over it.
   const wp = new THREE.Vector3(), nv = new THREE.Vector3(), cv3 = new THREE.Vector3();
   function project(w, h){
@@ -645,7 +654,7 @@ function setBaubles(k){
   });
 }
 
-const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen);
+const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen, k => { controls.autoRotate = k < 0 && !reduce && opts.spin !== false; opts.onHover && opts.onHover(k); }); // the room holds still while a card is hovered, so its pill stays under the pointer
 // ---------- presents ----------
 const presents = new THREE.Group(); scene.add(presents);
 const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9ae55, metalness: 0.7, roughness: 0.3 });
@@ -778,6 +787,8 @@ export type RoomOptions = {
   /** Every frame: where each of the nine hanging cards is in the box, and whether its picture faces the visitor (for the Click To Shop labels). */
   /** A tap on a hanging card (its number, 0 to 8): the room opens that product. */
   onOpen?: (card: number) => void;
+  /** The card under the pointer (0 to 8), or -1 when there is none. The room stops turning while there is one. */
+  onHover?: (card: number) => void;
   onLabels?: (cards: { x: number; y: number; on: boolean }[]) => void;
 };
 export type RoomApi = { setLights(v: string): void; setBaubles(v: string): void; setSnow(on: boolean): void; setSpin(on: boolean): void; resize(): void; dispose(): void };

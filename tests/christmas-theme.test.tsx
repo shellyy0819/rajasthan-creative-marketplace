@@ -7,12 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const mocks = vi.hoisted(() => ({ getCategoryEntry: vi.fn(), listProducts: vi.fn() }));
 vi.mock('@/lib/category-pages', () => ({ getCategoryEntry: mocks.getCategoryEntry }));
 vi.mock('@/lib/catalog', () => ({ listProducts: mocks.listProducts }));
+const prefetch = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch, push: vi.fn(), refresh: vi.fn() }) }));
 
 import { listPaintingPhotos, PAINTING_COUNT } from '@/lib/christmas-paintings';
 import { ChristmasRoom } from '@/components/christmas/ChristmasRoom';
 import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
 
-const product = (name: string, extra: Record<string, unknown> = {}) => ({ id: `p-${name}`, name, seller: `Maker of ${name}`, imageUrl: `https://img.test/${name}.jpg`, images: [], ...extra });
+const product = (name: string, extra: Record<string, unknown> = {}) => ({ id: `p-${name}`, name, seller: `Maker of ${name}`, category: 'Painting', pricePaise: 250000, city: 'Jaipur', imageUrl: `https://img.test/${name}.jpg`, images: [], ...extra });
 
 describe('listPaintingPhotos', () => {
   beforeEach(() => { mocks.getCategoryEntry.mockReset(); mocks.listProducts.mockReset(); });
@@ -21,8 +23,8 @@ describe('listPaintingPhotos', () => {
     mocks.getCategoryEntry.mockResolvedValueOnce({ name: 'Painting' });
     mocks.listProducts.mockResolvedValueOnce([product('A', { images: ['https://img.test/a1.jpg', 'https://img.test/a2.jpg'] }), product('B')]);
     expect(await listPaintingPhotos()).toEqual([
-      { name: 'A', src: 'https://img.test/a1.jpg', href: '/products/a-p-A', seller: 'Maker of A' },   // the product's own page, the same address its shop card links to
-      { name: 'B', src: 'https://img.test/B.jpg', href: '/products/b-p-B', seller: 'Maker of B' },
+      { name: 'A', src: 'https://img.test/a1.jpg', href: '/products/a-p-A', seller: 'Maker of A', category: 'Painting', pricePaise: 250000, city: 'Jaipur' },   // the product's own page, the same address its shop card links to
+      { name: 'B', src: 'https://img.test/B.jpg', href: '/products/b-p-B', seller: 'Maker of B', category: 'Painting', pricePaise: 250000, city: 'Jaipur' },
     ]);
     expect(mocks.listProducts).toHaveBeenCalledWith(expect.objectContaining({ category: 'Painting' }));
   });
@@ -68,7 +70,7 @@ describe('Christmas hero art', () => {
     expect(html).not.toContain('is-live');
   });
   it('puts a Click To Shop pill, linked to its product page, over each of the nine cards (cycling the photos when there are fewer products)', () => {
-    const two = renderToStaticMarkup(<ChristmasRoom paintings={[{ name: 'Blue Vase', src: 'https://img.test/a.jpg', href: '/products/blue-vase-p1', seller: 'Asha Pottery' }, { name: 'Lac Bangle', src: 'https://img.test/b.jpg', href: '/products/lac-bangle-p2', seller: 'Meera Lac', sellerLogo: 'https://img.test/logo.png' }]} />);
+    const two = renderToStaticMarkup(<ChristmasRoom paintings={[{ name: 'Blue Vase', src: 'https://img.test/a.jpg', href: '/products/blue-vase-p1', seller: 'Asha Pottery', category: 'Painting', pricePaise: null, city: 'Jaipur' }, { name: 'Lac Bangle', src: 'https://img.test/b.jpg', href: '/products/lac-bangle-p2', seller: 'Meera Lac', sellerLogo: 'https://img.test/logo.png', category: 'Painting', pricePaise: 90000, city: 'Udaipur' }]} />);
     const pills = [...two.matchAll(/<a [^>]*class="xmas-shop"[^>]*>([^<]*)<\/a>/g)];
     expect(pills).toHaveLength(9);
     expect(pills.every(m => m[1] === 'Click To Shop')).toBe(true);
@@ -122,6 +124,9 @@ describe('christmas.css', () => {
   it('hides each pill until the scene places it, and keeps it a small pill from the type scale', () => {
     const pill = rules.match(/\.xmas-shop \{([^}]*)\}/)![1];
     expect(pill).toMatch(/visibility:\s*hidden/);
+    expect(pill).toMatch(/opacity:\s*0/);                 // shown only on hover (or keyboard focus)...
+    expect(pill).toMatch(/pointer-events:\s*none/);       // ...and never in the way of turning the room while hidden
+    expect(rules).toMatch(/\.xmas-shop\.is-hover,\s*\.xmas-shop:focus-visible\s*\{[^}]*opacity:\s*1[^}]*pointer-events:\s*auto/);
     expect(pill).toMatch(/font:\s*700 11px/);
     expect(pill).toMatch(/border-radius:\s*30px/);
   });
@@ -142,6 +147,17 @@ describe('christmas.css', () => {
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
     expect(room).toMatch(/seller: p\.seller,\s*logo: p\.sellerLogo/);
     expect(room).toMatch(/pills\.current\[i\]\?\.click\(\)/);
+  });
+  it('shows a pill only for the card under the pointer, holds the room still meanwhile, and warms the product page for a quick open', () => {
+    const scene = fs.readFileSync('src/components/christmas/scene.ts', 'utf8');
+    expect(scene).toMatch(/e\.pointerType === 'touch'\) return/);                      // a finger has no hover: it taps
+    expect(scene).toMatch(/\(domEl\.parentElement \|\| domEl\)\.addEventListener\('pointerleave'/);  // cleared on leaving the box, not the canvas, so the pill itself keeps the hover
+    expect(scene).toMatch(/controls\.autoRotate = k < 0 && !reduce/);
+    const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
+    expect(room).toMatch(/classList\.toggle\('is-hover', i === hovered\)/);
+    expect(room).toMatch(/router\.prefetch\(paintings\[hovered % paintings\.length\]\.href\)/);
+    expect(room).toMatch(/rememberPreview\(p\.href,/);
+    expect(room).toMatch(/onPointerDown=\{\(\) => remember\(i\)\}/);
   });
   it('keeps the still in the browser for a year and names it by version', () => {
     expect(fs.readFileSync('next.config.ts', 'utf8')).toMatch(/\/christmas\/:path\*[^}]*max-age=31536000, immutable/);
