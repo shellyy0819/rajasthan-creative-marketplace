@@ -14,15 +14,7 @@
   background: #140e0c;
   color: #f6efe3;
   isolation: isolate;
-  grid-template-columns: minmax(0, 560px) 1fr;
-}
-[data-festival="christmas"] .hero::before {
-  content: "";
-  position: absolute;
-  inset: 0 40% 0 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgba(20, 12, 10, 0.84) 0%, rgba(20, 12, 10, 0.58) 60%, rgba(20, 12, 10, 0) 100%);
+  grid-template-columns: 1fr;
 }
 [data-festival="christmas"] .hero-art {
   position: absolute;
@@ -30,23 +22,24 @@
   z-index: 0;
   height: auto;
   display: block;
-  background: #140e0c url("/christmas/hero-room-v2.jpg") 70% center / cover no-repeat;
+  background: #140e0c url("/christmas/hero-room-v3.jpg") center / cover no-repeat;
 }
 [data-festival="christmas"] .hero-art > .hero-stall { display: none; }
-[data-festival="christmas"] .hero-copy { z-index: 2; pointer-events: none; }
+/* The room is the whole hero: no words over it, just the two buttons, in the middle under the tree. */
+[data-festival="christmas"] .hero-copy > .eyebrow,
+[data-festival="christmas"] .hero-copy > h1,
+[data-festival="christmas"] .hero-copy > p,
+[data-festival="christmas"] .hero-proof { display: none; }
+[data-festival="christmas"] .hero-copy { position: absolute; left: 0; right: 0; bottom: clamp(18px, 3.5vh, 36px); z-index: 2; display: flex; justify-content: center; pointer-events: none; }
 [data-festival="christmas"] .hero-copy a,
 [data-festival="christmas"] .hero-copy button { pointer-events: auto; }
-[data-festival="christmas"] .hero h1 { color: #f6efe3; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
-[data-festival="christmas"] .hero h1 em,
-[data-festival="christmas"] .hero .eyebrow { color: var(--xm-gold); }
-[data-festival="christmas"] .hero-copy > p,
-[data-festival="christmas"] .hero-proof { color: #e3dac9; }
+[data-festival="christmas"] .hero-actions { margin: 0; justify-content: center; }
 [data-festival="christmas"] .hero .button.primary { background: var(--orange); color: #fffdf9; }
-[data-festival="christmas"] .hero .button.outline { color: #f6efe3; border-color: rgba(255, 236, 200, 0.35); background: rgba(255, 255, 255, 0.06); }
+[data-festival="christmas"] .hero .button.outline { color: #f6efe3; border-color: rgba(255, 236, 200, 0.5); background: rgba(20, 12, 10, 0.62); backdrop-filter: blur(3px); }
 [data-festival="christmas"] .hero .button.outline:hover { border-color: var(--xm-gold); color: var(--xm-gold); }
 
 .xmas-room { position: absolute; inset: 0; overflow: hidden; }
-.xmas-room-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% center; transition: opacity 0.9s ease; }
+.xmas-room-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: opacity 0.9s ease; }
 .xmas-room.is-live .xmas-room-poster { opacity: 0; }
 .xmas-room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 .xmas-room-canvas:active { cursor: grabbing; }
@@ -61,14 +54,11 @@
 
 @media (max-width: 900px) {
   [data-festival="christmas"] .hero { grid-template-columns: 1fr; padding-bottom: 0; }
-  [data-festival="christmas"] .hero::before { display: none; }
   [data-festival="christmas"] .hero-copy { pointer-events: auto; }
-  /* The room comes first on a phone or tablet, so the tree is the first thing seen; the words and buttons follow, unchanged. The room is framed like a cover image,
-     so a taller box also makes the tree larger (about 1.6x what it was at 86vw). The side margins make it run edge to edge. A taller box would slide the tree
-     left under the desktop crop (70%), so the still is shifted to keep the tree in the middle: its left edge sits at 50vw minus the tree's place in the image
-     (63.4% of a picture 16/9 times as wide as the box is tall), never past either edge. The live scene does the same (cropAt in ChristmasRoom.tsx). */
+  /* The room comes first on a phone or tablet, so the tree is the first thing seen; the buttons follow. The room is framed like a cover image, so a taller box also makes
+     the tree larger (about 1.6x what it was at 86vw). The side margins make it run edge to edge. The tree is in the middle of the still, so cropping both sides equally keeps it there. */
   [data-festival="christmas"] .hero-art { --room-h: min(140vw, 680px); order: -1; position: relative; inset: auto; height: var(--room-h); margin: 0 calc(50% - 50vw) 28px; }
-  .xmas-room-poster { object-position: clamp(calc(100vw - 1.7778 * var(--room-h)), calc(50vw - 1.127 * var(--room-h)), 0px) center; }
+  [data-festival="christmas"] .hero-copy { position: static; inset: auto; }
   .xmas-room-hint { right: 14px; top: 12px; }
 }
 

@@ -65,7 +65,7 @@ describe('listPaintingPhotos', () => {
 describe('Christmas hero art', () => {
   const html = renderToStaticMarkup(<ChristmasRoom paintings={[]} />);
   it('server-renders the still image and a labelled canvas, so there is no flash before the 3D scene', () => {
-    expect(html).toContain('/christmas/hero-room-v2.jpg');
+    expect(html).toContain('/christmas/hero-room-v3.jpg');
     expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-label="A living room/);
     expect(html).not.toContain('is-live');
   });
@@ -86,7 +86,7 @@ describe('Christmas hero art', () => {
   it('shows no pills when there are no products to shop', () => {
     expect(renderToStaticMarkup(<ChristmasRoom paintings={[]} />)).not.toContain('xmas-shop');
   });
-  it('ships the still image', () => expect(fs.existsSync('public/christmas/hero-room-v2.jpg')).toBe(true));
+  it('ships the still image', () => expect(fs.existsSync('public/christmas/hero-room-v3.jpg')).toBe(true));
   it('draws a fixed set of snowflakes that the pointer and screen readers ignore', () => {
     const snow = renderToStaticMarkup(<ChristmasSnow />);
     expect(snow).toContain('aria-hidden="true"');
@@ -127,14 +127,17 @@ describe('christmas.css', () => {
     expect(hero).toContain('THE CREATIVE SIDE OF INDIA');         // the heading is as it was
     expect(hero.indexOf('hero-copy')).toBeLessThan(hero.indexOf('hero-art')); // markup order (and so desktop and screen readers) is unchanged
   });
-  it('keeps the tree in the middle of the taller room: the still and the live scene crop around the same spot', () => {
-    const phone = rules.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)![1];
-    expect(phone).toMatch(/\.xmas-room-poster \{ object-position: clamp\(calc\(100vw - 1\.7778 \* var\(--room-h\)\), calc\(50vw - 1\.127 \* var\(--room-h\)\), 0px\) center/);
+  it('keeps the tree in the middle at every size: it is in the middle of the still, which is cropped equally from both sides, and the live scene frames itself the same way', () => {
+    expect(rules).toMatch(/\.xmas-room-poster \{[^}]*object-position: center;/);
+    expect(rules).toMatch(/hero-room-v3\.jpg"\) center \/ cover/);
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
-    expect(room).toMatch(/TREE_AT = 0\.634/);
-    expect(room).toMatch(/x: cropAt/);
-    // 0.634 * 16/9 = 1.127: the same number as in the CSS
-    expect(0.634 * 16 / 9).toBeCloseTo(1.127, 3);
+    expect(room).toMatch(/const COVER = \{ aspect: 16 \/ 9, x: 0\.5 \};/);   // no sideways shift: the room was photographed as it is, the tree in the middle
+  });
+  it('shows no words over the room, only the two buttons, in the middle under the tree', () => {
+    for (const hidden of ['.hero-copy > .eyebrow', '.hero-copy > h1', '.hero-copy > p', '.hero-proof']) expect(rules).toContain(`[data-festival="christmas"] ${hidden}`);
+    expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-proof \{ display: none; \}/);
+    expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom:[^}]*justify-content: center;/);
+    expect(rules).not.toMatch(/\.hero::before/);   // no dark wash for the words any more
   });
   it('keeps the space above and below the home star the same in every block and at every width', () => {
     // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
@@ -199,7 +202,7 @@ describe('christmas.css', () => {
   });
   it('keeps the still in the browser for a year and names it by version', () => {
     expect(fs.readFileSync('next.config.ts', 'utf8')).toMatch(/\/christmas\/:path\*[^}]*max-age=31536000, immutable/);
-    expect(rules).toContain('/christmas/hero-room-v2.jpg');
+    expect(rules).toContain('/christmas/hero-room-v3.jpg');
   });
   it('shows the live scene only after it has drawn, and frames it like the still', () => {
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');

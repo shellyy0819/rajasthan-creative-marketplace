@@ -11,17 +11,9 @@ import type { PaintingPhoto } from '@/lib/christmas-paintings';
  * A still of the room, drawn by the same scene (empty frames, the first moment of the live scene), shows at once; the live 3D scene fades in over it when it
  * has drawn its first frames, and the paintings then appear one by one as their photos arrive. The name carries a version: the file is cached for a year.
  */
-const POSTER = '/christmas/hero-room-v2.jpg';
-/** How the still is framed (it is 16:9, cropped by `cover` around 70% of its width, the room slid right by 14%): the live scene frames itself the same way. */
-/** Where the tree stands in the still, as a fraction of its width (the star and the trunk are at about 63% of it). */
-const TREE_AT = 0.634;
-/** On a phone or tablet (900px and narrower) the box is tall, so a fixed 70% crop would slide the tree off to the left: crop so the tree stays in the middle instead (same as the poster's object-position in christmas.css). */
-const cropAt = (w: number, h: number) => {
-  const full = Math.max(w, h * (16 / 9));
-  if (w > 900 || full <= w) return 0.7;
-  return Math.min(1, Math.max(0, (TREE_AT * full - w / 2) / (full - w)));
-};
-const COVER = { aspect: 16 / 9, x: cropAt, shift: 0.14 };
+const POSTER = '/christmas/hero-room-v3.jpg';
+/** How the still is framed: it is 16:9 with the tree in the middle, and `cover` crops equally from both sides, so the tree stays in the middle at any size of box. The live scene frames itself the same way. */
+const COVER = { aspect: 16 / 9, x: 0.5 };
 
 /** The photo as WebGL may read it: our own uploads through the same-site resizer, anything else as given (it only draws if that host allows it). */
 const textureUrl = (src: string) => (canResize(src) ? resizedUrl(src, 480) : src);
