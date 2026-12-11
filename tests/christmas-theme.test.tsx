@@ -69,10 +69,15 @@ describe('Christmas hero art', () => {
     expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-label="A living room/);
     expect(html).not.toContain('is-live');
   });
-  it('puts a Click To Shop pill, linked to its product page, over each of the nine cards (cycling the photos when there are fewer products)', () => {
+  it('hangs twelve cards on the tree: the scene, the pills and the products fetched all agree', () => {
+    expect(PAINTING_COUNT).toBe(12);
+    expect(fs.readFileSync('src/components/christmas/scene.ts', 'utf8')).toMatch(/const CARD_COUNT = 12;/);
+    expect(fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8')).toMatch(/const CARDS = 12;/);
+  });
+  it('puts a Click To Shop pill, linked to its product page, over each of the twelve cards (cycling the photos when there are fewer products)', () => {
     const two = renderToStaticMarkup(<ChristmasRoom paintings={[{ name: 'Blue Vase', src: 'https://img.test/a.jpg', href: '/products/blue-vase-p1', seller: 'Asha Pottery', category: 'Painting', pricePaise: null, city: 'Jaipur' }, { name: 'Lac Bangle', src: 'https://img.test/b.jpg', href: '/products/lac-bangle-p2', seller: 'Meera Lac', sellerLogo: 'https://img.test/logo.png', category: 'Painting', pricePaise: 90000, city: 'Udaipur' }]} />);
     const pills = [...two.matchAll(/<a [^>]*class="xmas-shop"[^>]*>([^<]*)<\/a>/g)];
-    expect(pills).toHaveLength(9);
+    expect(pills).toHaveLength(12);
     expect(pills.every(m => m[1] === 'Click To Shop')).toBe(true);
     const hrefs = [...two.matchAll(/<a [^>]*class="xmas-shop"[^>]*href="([^"]+)"/g)].map(m => m[1]);
     expect(hrefs.slice(0, 4)).toEqual(['/products/blue-vase-p1', '/products/lac-bangle-p2', '/products/blue-vase-p1', '/products/lac-bangle-p2']);
@@ -153,7 +158,8 @@ describe('christmas.css', () => {
     expect(scene).toMatch(/const footer = \(\) =>/);
     expect(scene).toMatch(/logo\.crossOrigin = 'anonymous'/);     // a logo from a host that does not allow it must not spoil the card's texture
     expect(scene).toMatch(/charAt\(0\)\.toUpperCase\(\)/);
-    expect(scene).toMatch(/if \(onOpen\) \{ if \(k >= 0\) onOpen\(k\); return; \}/);
+    expect(scene).toMatch(/if \(onOpen\) \{ if \(k === GIFT\) onGift\(\); else if \(k >= 0\) onOpen\(k\); return; \}/);
+    expect(scene).toMatch(/if \(o\.isMesh\) giftMeshes\.push\(o\)/);   // every part of a gift box can be tapped
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
     expect(room).toMatch(/seller: p\.seller,\s*logo: p\.sellerLogo/);
     expect(room).toMatch(/pills\.current\[i\]\?\.click\(\)/);

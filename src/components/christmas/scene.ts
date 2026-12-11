@@ -14,7 +14,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 /** The page's font stack, for the lettering drawn on the cards. */
 let FONT = 'system-ui, sans-serif';
 let ART = [] as { n: string; u: string; s: string; l: string }[];
-const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = 9 * FADE_GAP_MS + 200;
+/** How many cards hang on the tree (the room shows the same number of Click To Shop pills, see CARDS in ChristmasRoom.tsx). */
+const CARD_COUNT = 12;
+const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = CARD_COUNT * FADE_GAP_MS + 200;
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
 let slotAt = 0;
@@ -25,11 +27,13 @@ function fadeInSlot(run: (done: () => void) => void) {
   slotAt = Math.max(slotAt, now) + FADE_GAP_MS;
   setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
 }
-/** Nine frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
+/** Twelve frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
 function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[]) {
-  ART = Array.from({ length: 9 }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
+  ART = Array.from({ length: CARD_COUNT }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
 }
-function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover){
+/** What pick() answers for a gift box (cards are 0 to 11). */
+const GIFT = 100;
+function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, onGift, giftMeshes){
   const W = 0.62, H = 0.78, DROP = 0.2, items = [], halos = [];
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b160, metalness: 1, roughness: 0.3 });
   const paper = new THREE.MeshBasicMaterial({ color: 0x8a857a });
@@ -103,13 +107,14 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover){
   const meshes = items.map(o => o.card);
   function pick(e){
     const r = domEl.getBoundingClientRect(); v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(v, camera); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.object.userData.p.userData.i : -1;
+    ray.setFromCamera(v, camera); const h = ray.intersectObjects(onGift ? meshes.concat(giftMeshes) : meshes, false)[0];   // the nearest thing hit: a card in front of a gift hides it
+    return h ? (h.object.userData.p ? h.object.userData.p.userData.i : GIFT) : -1;
   }
   domEl.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   domEl.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; }
     down = null; const k = pick(e);
-    if (onOpen) { if (k >= 0) onOpen(k); return; }   // a tap on a card opens its product page
+    if (onOpen) { if (k === GIFT) onGift(); else if (k >= 0) onOpen(k); return; }   // a tap on a card opens its product page; a tap on a gift box opens a random product
     sel = k === sel ? -1 : k;
     items.forEach((o, j) => { o.grp.userData.tgt = j === sel ? 1.22 : 1; });
     if (capEl) { capEl.textContent = sel >= 0 ? ART[sel].n : ''; capEl.style.display = sel >= 0 ? 'block' : 'none'; }
@@ -122,7 +127,7 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover){
     if (e.pointerType === 'touch') return;
     if (e.buttons) { setHover(-1); return; }
     const n = performance.now(); if (n - lastMove < 40) return; lastMove = n;
-    const k = pick(e); domEl.style.cursor = k >= 0 ? 'pointer' : 'grab'; setHover(k);
+    const k = pick(e); domEl.style.cursor = k >= 0 ? 'pointer' : 'grab'; setHover(k === GIFT ? -1 : k);   // a gift has no pill
   });
   (domEl.parentElement || domEl).addEventListener('pointerleave', () => setHover(-1));
   // Where each hanging card is on screen (pixels from the top left of the box), and whether its picture faces the visitor, so a label can sit over it.
@@ -654,7 +659,8 @@ function setBaubles(k){
   });
 }
 
-const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen, k => { controls.autoRotate = k < 0 && !reduce && opts.spin !== false; opts.onHover && opts.onHover(k); }); // the room holds still while a card is hovered, so its pill stays under the pointer
+const giftMeshes = [];   // every part of every gift box, filled below, so a tap on one can be told from a tap on the room
+const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen, k => { controls.autoRotate = k < 0 && !reduce && opts.spin !== false; opts.onHover && opts.onHover(k); }, opts.onGift, giftMeshes); // the room holds still while a card is hovered, so its pill stays under the pointer
 // ---------- presents ----------
 const presents = new THREE.Group(); scene.add(presents);
 const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9ae55, metalness: 0.7, roughness: 0.3 });
@@ -682,6 +688,7 @@ gifts.forEach(g => {
   }
   const knot = new THREE.Mesh(new THREE.SphereGeometry(Math.min(g.w, g.d) * 0.07, 12, 10), rm); knot.position.y = g.h + Math.min(g.w, g.d) * 0.06; grp.add(knot);
   grp.position.set(g.x, 0.008, g.z); grp.rotation.y = g.ry; presents.add(grp);
+  grp.traverse(o => { if (o.isMesh) giftMeshes.push(o); });
 });
 
 // ---------- snow ----------
@@ -774,7 +781,7 @@ return api;
 
 
 export type RoomOptions = {
-  /** Photos for the nine hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
+  /** Photos for the twelve hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
   paintings: { name: string; url: string; seller?: string; logo?: string }[];
   lights?: 'warm' | 'multi' | 'cool';
   baubles?: 'red' | 'gold' | 'silver' | 'blue' | 'mixed';
@@ -785,11 +792,13 @@ export type RoomOptions = {
   cover?: { aspect: number; x: number | ((w: number, h: number) => number); shift?: number };
   /** Called once, after the first frames are drawn: the moment to fade the still image out. */
   onReady?: () => void;
-  /** Every frame: where each of the nine hanging cards is in the box, and whether its picture faces the visitor (for the Click To Shop labels). */
+  /** Every frame: where each of the twelve hanging cards is in the box, and whether its picture faces the visitor (for the Click To Shop labels). */
   /** A tap on a hanging card (its number, 0 to 8): the room opens that product. */
   onOpen?: (card: number) => void;
-  /** The card under the pointer (0 to 8), or -1 when there is none. The room stops turning while there is one. */
+  /** The card under the pointer (0 to 11), or -1 when there is none. The room stops turning while there is one. */
   onHover?: (card: number) => void;
+  /** A tap on a gift box under the tree: the room opens a random product. */
+  onGift?: () => void;
   onLabels?: (cards: { x: number; y: number; on: boolean }[]) => void;
 };
 export type RoomApi = { setLights(v: string): void; setBaubles(v: string): void; setSnow(on: boolean): void; setSpin(on: boolean): void; resize(): void; dispose(): void };

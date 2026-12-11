@@ -27,7 +27,7 @@ const COVER = { aspect: 16 / 9, x: cropAt, shift: 0.14 };
 const textureUrl = (src: string) => (canResize(src) ? resizedUrl(src, 480) : src);
 
 /** How many cards hang on the tree (see scene.ts). */
-const CARDS = 9;
+const CARDS = 12;
 
 const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
@@ -35,7 +35,7 @@ const saveData = () => (navigator as Navigator & { connection?: { saveData?: boo
  * The Christmas hero's art: a living room with a tree hung with paintings from the shop. It starts when it is about to scroll into view,
  * and never starts for visitors who asked for less data; they keep the still image. Drag turns the room; hovering a painting shows its Click To Shop pill, and a click or tap opens the product.
  */
-export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
+export function ChristmasRoom({ paintings, gifts = [] }: { paintings: PaintingPhoto[]; gifts?: PaintingPhoto[] }) {
   preload(POSTER, { as: 'image', fetchPriority: 'high' });
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -45,7 +45,7 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
   const warmed = useRef(new Set<number>());
   // What the product page needs to open with its real title and photo at once, as a shop card hands it over (see ProductLink).
   const remember = useCallback((i: number) => { const p = paintings[i % paintings.length]; if (p) rememberPreview(p.href, { name: p.name, category: p.category, pricePaise: p.pricePaise, imageUrl: p.src, seller: p.seller, city: p.city, variant: i }); }, [paintings]);
-  // The nine cards in turn take the photos given (as the scene does), so card i is painting i modulo how many there are; with none, there is nothing to shop.
+  // The twelve cards in turn take the photos given (as the scene does), so card i is painting i modulo how many there are; with none, there is nothing to shop.
   const shop = paintings.length ? Array.from({ length: CARDS }, (_, i) => paintings[i % paintings.length]) : [];
 
   useEffect(() => {
@@ -62,6 +62,14 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
     };
     // A tap on a card: click its link, so the visit opens the product the same way the pill does (client navigation, prefetched).
     const onOpen = (i: number) => pills.current[i]?.click();
+    // A tap on a gift box opens a random trending product (the tree's own products when none is trending), the same way a card does.
+    const onGift = () => {
+      const pool = gifts.length ? gifts : paintings;
+      const p = pool[Math.floor(Math.random() * pool.length)];
+      if (!p) return;
+      rememberPreview(p.href, { name: p.name, category: p.category, pricePaise: p.pricePaise, imageUrl: p.src, seller: p.seller, city: p.city, variant: 0 });
+      router.push(p.href);
+    };
     // Called every frame by the scene: move each pill onto its card and hide it while the card faces away. Straight onto the elements, so React does not re-render 60 times a second.
     const onLabels = (cards: { x: number; y: number; on: boolean }[]) => cards.forEach((c, i) => {
       const el = pills.current[i];
@@ -75,12 +83,12 @@ export function ChristmasRoom({ paintings }: { paintings: PaintingPhoto[] }) {
       io.disconnect();
       void import('./scene').then(({ createChristmasRoom }) => {
         if (cancelled) return;
-        api = createChristmasRoom(canvas, root, { paintings: paintings.map(p => ({ name: p.name, url: textureUrl(p.src), seller: p.seller, logo: p.sellerLogo ? textureUrl(p.sellerLogo) : undefined })), cover: COVER, onLabels, onOpen, onHover, onReady: () => { if (!cancelled) setLive(true); } });
+        api = createChristmasRoom(canvas, root, { paintings: paintings.map(p => ({ name: p.name, url: textureUrl(p.src), seller: p.seller, logo: p.sellerLogo ? textureUrl(p.sellerLogo) : undefined })), cover: COVER, onLabels, onOpen, onHover, onGift, onReady: () => { if (!cancelled) setLive(true); } });
       }).catch(() => { /* the still image stays */ });
     }, { rootMargin: '200px' });
     io.observe(root);
     return () => { cancelled = true; io.disconnect(); api?.dispose(); };
-  }, [paintings, router, remember]);
+  }, [paintings, gifts, router, remember]);
 
   return (
     <div ref={rootRef} className={`xmas-room${live ? ' is-live' : ''}`}>
