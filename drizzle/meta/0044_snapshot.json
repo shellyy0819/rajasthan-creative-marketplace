@@ -1,6 +1,6 @@
 {
-  "id": "40f88580-bf46-46f7-ada7-5f81b31a6048",
-  "prevId": "07857d92-c7ae-4ea6-939e-672765ea11b1",
+  "id": "f8a3d042-7c49-474f-8984-ea8c864fb017",
+  "prevId": "3347f79a-cb69-43b3-ab46-d93911921501",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1063,93 +1063,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.leads": {
-      "name": "leads",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "params": {
-          "name": "params",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "actor": {
-          "name": "actor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dedupe_key": {
-          "name": "dedupe_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "leads_dedupe_idx": {
-          "name": "leads_dedupe_idx",
-          "columns": [
-            {
-              "expression": "dedupe_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "leads_created_idx": {
-          "name": "leads_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "leads_path_valid": {
-          "name": "leads_path_valid",
-          "value": "\"leads\".\"path\" like '/%' and length(\"leads\".\"path\") <= 200"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.listing_requests": {
       "name": "listing_requests",
       "schema": "",
@@ -1464,6 +1377,112 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.product_dwell": {
+      "name": "product_dwell",
+      "schema": "",
+      "columns": {
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "page": {
+          "name": "page",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seconds": {
+          "name": "seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visits": {
+          "name": "visits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_dwell_day_idx": {
+          "name": "product_dwell_day_idx",
+          "columns": [
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_dwell_product_id_products_id_fk": {
+          "name": "product_dwell_product_id_products_id_fk",
+          "tableFrom": "product_dwell",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "product_dwell_product_id_page_actor_day_pk": {
+          "name": "product_dwell_product_id_page_actor_day_pk",
+          "columns": [
+            "product_id",
+            "page",
+            "actor",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_dwell_page_valid": {
+          "name": "product_dwell_page_valid",
+          "value": "\"product_dwell\".\"page\" in ('product')"
+        },
+        "product_dwell_seconds_positive": {
+          "name": "product_dwell_seconds_positive",
+          "value": "\"product_dwell\".\"seconds\" > 0 and \"product_dwell\".\"visits\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.product_events": {
       "name": "product_events",
       "schema": "",
@@ -1728,6 +1747,59 @@
       "compositePrimaryKeys": {
         "product_likes_product_id_actor_pk": {
           "name": "product_likes_product_id_actor_pk",
+          "columns": [
+            "product_id",
+            "actor"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.product_viewers": {
+      "name": "product_viewers",
+      "schema": "",
+      "columns": {
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "product_viewers_product_id_products_id_fk": {
+          "name": "product_viewers_product_id_products_id_fk",
+          "tableFrom": "product_viewers",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "product_viewers_product_id_actor_pk": {
+          "name": "product_viewers_product_id_actor_pk",
           "columns": [
             "product_id",
             "actor"

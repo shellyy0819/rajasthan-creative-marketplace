@@ -8,6 +8,8 @@ import { MakerCard } from "@/components/MakerCard";
 import { LikeButton } from "@/components/LikeButton";
 import { Share } from "@/components/Share";
 import { TrackOnMount } from "@/components/TrackOnMount";
+import { DwellTracker } from "@/components/DwellTracker";
+import { ViewingHeartbeat } from "@/components/ViewingHeartbeat";
 import { ProductGallery } from "@/components/ProductGallery";
 import { visualIndex } from "@/components/ProductCard";
 import { ProductPlaceholder } from "@/components/ProductPlaceholder";
@@ -80,6 +82,8 @@ export default async function ProductPage({ params }: Props) {
             </p>
           )}
           <TrackOnMount productId={p.id} type="view" />
+          <DwellTracker productId={p.id} />
+          <ViewingHeartbeat productId={p.id} />
           <p className="detail-price">
             <span className="price">{money(p.pricePaise)}</span>
             <small>Price set by the maker</small>

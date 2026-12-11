@@ -960,3 +960,20 @@ describe('PostsAdmin stock dropdown', () => {
     });
   });
 });
+
+describe('PostsAdmin time on the product page', () => {
+  const time = { visitors: 2, visits: 3, totalSeconds: 120, avgSeconds: 60 };
+  it('shows an admin the time on each published product, and "no visits yet" when nobody has been', () => {
+    db = db.map(p => (p.id === 'p1' ? { ...p, timeOnPage: time } : p));
+    mount('admin');
+    expect(within(rowFor('Lily Bouquet')).getByTestId('time-on-page').textContent).toBe('Time on page: 1m 00s avg · 2 visitors · 3 visits · 2m 00s total');
+    expect(within(rowFor('Boat Charm')).getByTestId('time-on-page').textContent).toBe('Time on page: no visits yet');
+    expect(within(rowFor('Draft Dish')).queryByTestId('time-on-page')).toBeNull(); // a draft has no public page
+  });
+  it('shows a seller nothing, even if the data were somehow in the list', () => {
+    db = db.map(p => ({ ...p, timeOnPage: time }));
+    mount('seller');
+    expect(screen.queryByTestId('time-on-page')).toBeNull();
+    expect(document.body.textContent).not.toContain('Time on page');
+  });
+});

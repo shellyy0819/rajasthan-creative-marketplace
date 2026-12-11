@@ -61,6 +61,27 @@ export function gaSelectItem(itemId: string, categorySlug: string): void {
   gaEvent('select_item', { item_id: itemId, item_list_id: categorySlug, item_list_name: categorySlug });
 }
 
+// ---- Cities and states ------------------------------------------------------------------------------------------------------------------
+// Public place data only. `place_slug` is the page address (mumbai, maharashtra), `place_name` the name shown, and a city also carries
+// `place_state`, its state's slug, so a report can add cities up by state.
+
+export type GaPlace = { type: 'city' | 'state'; slug: string; name: string; stateSlug?: string };
+
+const placeParams = (p: GaPlace) => ({ place_type: p.type, place_slug: p.slug, place_name: p.name, ...(p.stateSlug ? { place_state: p.stateSlug } : {}) });
+
+/** GA4: a city or state page was shown (once per page view). Shows how many visits each city and each state gets. */
+export function gaViewPlace(p: GaPlace): void {
+  gaEvent('view_place', placeParams(p));
+}
+
+/** Where a link to a city or state page sat: the `home` page's places, or the cities on a `state_page`. */
+export type GaPlaceSource = 'home' | 'state_page';
+
+/** GA4: a link to a city or state page was clicked. The numerator for `view_place` coming from that link. */
+export function gaPlaceClick(p: GaPlace, source: GaPlaceSource): void {
+  gaEvent('place_click', { ...placeParams(p), source });
+}
+
 // ---- Workshops and online classes -------------------------------------------------------------------------------------------------------
 // Nothing private is ever sent (no host email, phone or meeting link). `workshop_id` is the listing's public id (w12).
 

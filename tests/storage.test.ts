@@ -53,6 +53,14 @@ describe('keys and urls', () => {
     ]) expect(keyFromUrl(cfg, bad), bad).toBeUndefined();
     expect(keyFromUrl(devCfg, `${base}/products/U1/a.jpg`)).toBeUndefined(); // outside the configured prefix
   });
+  it('keyFromUrl takes the logos/ area only when asked, and never lets one area stand in for the other', () => {
+    const base = cfg.publicBase;
+    expect(keyFromUrl(cfg, `${base}/logos/U1/a.jpg`, 'logos')).toBe('logos/U1/a.jpg');
+    expect(keyFromUrl(cfg, `${base}/logos/U1/a.jpg`)).toBeUndefined();               // the default is still products/ only (deleting photos relies on it)
+    expect(keyFromUrl(cfg, `${base}/products/U1/a.jpg`, 'logos')).toBeUndefined();
+    expect(keyFromUrl(cfg, `${base}/logos/../products/a.jpg`, 'logos')).toBeUndefined();
+    expect(keyFromUrl(devCfg, `${base}/dev/logos/U1/a.jpg`, 'logos')).toBe('dev/logos/U1/a.jpg');
+  });
 });
 
 describe('logos area', () => {

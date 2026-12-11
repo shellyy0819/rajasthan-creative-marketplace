@@ -4,6 +4,7 @@ import { productsQuery, sellerNameSql, toAdminProduct } from '../db/mappers';
 import { ROLE_ID } from '../db/people';
 import { products, sellerProfiles, userRoles, users, workshops } from '../db/schema';
 import { artistKey } from './artist';
+import { dwellByProduct } from './dwell';
 import type { Role } from './authz';
 import { ApiError } from './errors';
 import { textSearch } from './search';
@@ -33,13 +34,19 @@ export async function listProductsForAdmin(f: AdminProductQuery = {}, scope: Sco
   where.push(search.where);
   const rows = await productsQuery(getDb()).where(and(...where))
     .orderBy(...(search.rank ? [desc(search.rank)] : []), sql`length(${products.id}) desc`, sql`${products.id} desc`);
-  return rows.map(toAdminProduct);
+  const list = rows.map(toAdminProduct);
+  if (scope.sellerEmail) return list; // time on a product is the admin's: a seller's list never carries it
+  const time = await dwellByProduct();
+  return list.map(p => withTime(p, time.get(p.id)?.product));
 }
+
+const withTime = (p: AdminProduct, t: AdminProduct['timeOnPage']): AdminProduct => (t ? { ...p, timeOnPage: t } : p);
 
 export async function getProductForAdmin(id: string, scope: Scope = {}): Promise<AdminProduct> {
   const [row] = await productsQuery(getDb()).where(and(eq(products.id, id), ...scopeWhere(scope)));
   if (!row) throw new ApiError(404, 'Product not found.');
-  return toAdminProduct(row);
+  const p = toAdminProduct(row);
+  return scope.sellerEmail ? p : withTime(p, (await dwellByProduct()).get(id)?.product);
 }
 
 export async function listArtists(scope: Scope = {}): Promise<AdminArtist[]> {

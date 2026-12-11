@@ -334,6 +334,33 @@ export const productEvents = pgTable('product_events', {
   index('product_events_day_idx').on(t.day),
 ]);
 
+/**
+ * Time on a product, one row per visitor, product, page and day (the visitor id rotates daily, like product_events).
+ * `page` is where the time was spent; only the product page reports today, and a new page needs a new value here.
+ * `seconds` is visible time added up across the day's visits and `visits` counts them. Admin-only analytics: logged-in admins and bots are never recorded.
+ */
+export const productDwell = pgTable('product_dwell', {
+  productId: text('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  page: text('page').notNull(),
+  actor: text('actor').notNull(),
+  day: date('day', { mode: 'string' }).notNull(),
+  seconds: integer('seconds').notNull(),
+  visits: integer('visits').notNull().default(1),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, t => [
+  primaryKey({ columns: [t.productId, t.page, t.actor, t.day] }),
+  check('product_dwell_page_valid', sql`${t.page} in ('product')`),
+  check('product_dwell_seconds_positive', sql`${t.seconds} > 0 and ${t.visits} > 0`),
+  index('product_dwell_day_idx').on(t.day),
+]);
+
+/** Who has a product page open and visible right now: one row per visitor and product, refreshed by a heartbeat. Rows older than the viewing window are not counted and are swept on the next beat. */
+export const productViewers = pgTable('product_viewers', {
+  productId: text('product_id').notNull().references(() => products.id, { onDelete: 'cascade' }),
+  actor: text('actor').notNull(),
+  seenAt: timestamp('seen_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, t => [primaryKey({ columns: [t.productId, t.actor] })]);
+
 /** What visitors do on a workshop page, one row per visitor, type and day (the same shape as product_events). Feeds the Trending workshops row. */
 export const workshopEvents = pgTable('workshop_events', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),

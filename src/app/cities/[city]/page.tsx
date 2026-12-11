@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
@@ -5,10 +6,13 @@ import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
 import { listProducts, listWorkshops } from '@/lib/catalog';
-import { getCityWithListings } from '@/lib/cities';
+import { getCityWithListings, stateSlug } from '@/lib/cities';
 import { isHandmade } from '@/lib/handmade';
-import { breadcrumbJsonLd } from '@/lib/jsonld';
+import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
+import { placeMeta } from '@/lib/place-seo';
+import { PlaceViewTracker } from '@/components/PlaceViewTracker';
+import { isCurrent } from '@/lib/workshop-listing';
 
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ city: string }> };
@@ -16,34 +20,42 @@ type Props = { params: Promise<{ city: string }> };
 /** A city has a page while it has any APPROVED product or workshop (ended ones too, so the link from an ended workshop still works); any other slug is a 404. */
 const findCity = (slug: string) => getCityWithListings(slug);
 
+/** The city and what it lists, read once per request: the title and description are written from the same lists the page shows. */
+const loadCity = cache(async (slug: string) => {
+  const found = await findCity(slug);
+  if (!found) return undefined;
+  // Filter by slug: two cities can share a name (Udaipur, Rajasthan vs Udaipur, Tripura).
+  const [products, workshops] = await Promise.all([listProducts({ city: found.city.slug }), listWorkshops({ city: found.city.slug, includeEnded: true })]);
+  return { ...found, products, workshops };
+});
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = await findCity((await params).city);
+  const found = await loadCity((await params).city);
   if (!found) return { title: 'City not found', robots: { index: false } };
-  const { city: c, active } = found;
-  const city = c.name;
+  const { city: c, active, products, workshops } = found;
   return pageMetadata({
-    title: `Products, Sellers & Workshops in ${city}`,
-    description: `Find products from independent sellers in ${city} and contact them directly to order. Also discover creative workshops and meetups in ${city}, India.`,
+    ...placeMeta({ place: c.name, region: c.state, products, workshops }),
     path: `/cities/${c.slug}`,
     noindex: !active, // only past workshops left here: the page works for people who follow a link, but is not offered to search engines
   });
 }
 
 export default async function CityPage({ params }: Props) {
-  const found = await findCity((await params).city);
+  const found = await loadCity((await params).city);
   if (!found) notFound();
-  const c = found.city;
+  const { city: c, products, workshops } = found;
   const city = c.name;
-  // Filter by slug: two cities can share a name (Udaipur, Rajasthan vs Udaipur, Tripura).
-  const [products, workshops] = await Promise.all([listProducts({ city: c.slug }), listWorkshops({ city: c.slug, includeEnded: true })]);
   // "Handmade" is claimed only when every product shown counts as handmade (same rule as the artist page).
   const allHandmade = products.length > 0 && products.every(isHandmade);
-  const crumbs = [{ name: 'Home', path: '/' }, { name: city, path: `/cities/${c.slug}` }];
+  // The state is a step in the trail only while its page exists (it has an active city), so a crumb never leads to "not found".
+  const crumbs = [{ name: 'Home', path: '/' }, ...(c.state && found.active ? [{ name: c.state, path: `/states/${stateSlug(c.state)}` }] : []), { name: city, path: `/cities/${c.slug}` }];
   // A city with only workshops (or only products) shows just that section and says so in its heading.
   const noun = products.length === 0 && workshops.length > 0 ? 'Workshops' : workshops.length === 0 && products.length > 0 ? (allHandmade ? 'Handmade products' : 'Products') : `${allHandmade ? 'Handmade products' : 'Products'} & workshops`;
   return (
     <>
+      <PlaceViewTracker type="city" slug={c.slug} name={city} stateSlug={c.state ? stateSlug(c.state) : undefined} />
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
+      <JsonLd data={placeJsonLd(`${noun} in ${city}`, `/cities/${c.slug}`, { workshops: workshops.filter(w => isCurrent(w)), products })} />
       <Breadcrumbs items={crumbs} />
       <div className="page-head">
         <span className="eyebrow">{[city, c.state, 'India'].filter(Boolean).join(', ').toUpperCase()}</span>

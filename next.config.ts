@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
         ],
       },
       { source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+      // The Christmas still has the version in its name, so browsers and the CDN may keep it for a year: a repeat visitor sees the room at once.
+      { source: '/christmas/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
     ];
   },
 };

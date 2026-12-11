@@ -15,6 +15,7 @@ import { PostForm, type SellerOption, type WorkshopOption } from "./PostForm";
 import { ProfileDialog } from "./ProfileDialog";
 import { ProfileView } from "./ProfileView";
 import { ProductDetail } from "./ProductDetail";
+import { TimeOnPage } from "./TimeOnPage";
 import { PageLoader } from "./PageLoader";
 import { Toast, type ToastState } from "./Toast";
 
@@ -379,6 +380,7 @@ export function PostsAdmin({
                     {!seller && <>{p.seller}{p.sellerEmail ? ` (${p.sellerEmail})` : ""} · </>}{p.category} · {p.city} · {money(p.pricePaise)}{" "}
                     · {stockLabel(p.stock)}
                   </p>
+                  {!seller && p.status === "APPROVED" && <p className="muted" data-testid="time-on-page"><TimeOnPage t={p.timeOnPage} /></p>}
                   <p className="admin-status-line">
                     <span
                       className={`badge ${p.status === "APPROVED" ? "published" : p.status === "ARCHIVED" ? "archived" : "draft"}`}

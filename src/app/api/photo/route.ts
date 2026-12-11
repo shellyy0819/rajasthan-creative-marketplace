@@ -65,8 +65,8 @@ async function make(src: string, w: number): Promise<Buffer | null> {
 }
 
 /**
- * A smaller copy of one of our own product photos. Phones were downloading the original 1 to 5 MB uploads to fill a 380 px card.
- * Only urls inside this bucket's products/ area are served (this is not an open image proxy); anything else, or any failure, is a plain 404
+ * A smaller copy of one of our own product photos (or seller logos: the Christmas room draws a seller's logo on each card, and WebGL may only read same-site images). Phones were downloading the original 1 to 5 MB uploads to fill a 380 px card.
+ * Only urls inside this bucket's products/ and logos/ areas are served (this is not an open image proxy); anything else, or any failure, is a plain 404
  * and the page falls back to the original photo.
  */
 export async function GET(req: Request) {
@@ -74,7 +74,7 @@ export async function GET(req: Request) {
   const w = Number(q.get('w'));
   const src = q.get('u') ?? '';
   const cfg = storageConfig();
-  if (!cfg || !(PHOTO_WIDTHS as readonly number[]).includes(w) || !keyFromUrl(cfg, src)) return new Response(null, { status: 404 });
+  if (!cfg || !(PHOTO_WIDTHS as readonly number[]).includes(w) || !(keyFromUrl(cfg, src) || keyFromUrl(cfg, src, 'logos'))) return new Response(null, { status: 404 });
   if (!photoIpLimiter.hit(proxyAddress(req.headers))) return new Response(null, { status: 429, headers: { 'retry-after': '60' } });
   const memo = `${w}:${src}`;
   const hit = recall(memo);

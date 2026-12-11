@@ -2,11 +2,13 @@ import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans } from 'next/font/google';
 import './globals.css';
+import './christmas.css';
 import { SITE, siteUrl } from '@/lib/site';
 import { JsonLd } from '@/components/JsonLd';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/jsonld';
 import { isFairOpen } from '@/lib/fair-settings';
 import { Header } from '@/components/Header';
+import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
 import { Footer } from '@/components/Footer';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AuthProvider } from '@/components/AuthProvider';
@@ -54,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en-IN" data-scroll-behavior="smooth" className={sans.variable} data-festival={theme.preset} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /><ThemeHead preset={theme.preset} css={theme.css} /></head>
       <body>
+        {theme.preset === 'christmas' && <ChristmasSnow />}
         <a className="skip-link" href="#main">Skip to content</a>
         <JsonLd data={[organizationJsonLd(siteCopy(wording).description), websiteJsonLd()]} />
         <AuthProvider>

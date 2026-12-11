@@ -30,3 +30,24 @@ export function sendWorkshopEvent(type: WorkshopTrackType, workshopId: string): 
     void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => undefined);
   } catch { /* tracking must never break the page */ }
 }
+
+/**
+ * Fire-and-forget report of how many seconds the visitor kept a product page open and visible since the last report.
+ * Sent as the visitor leaves, so it prefers a beacon; the server clips, sums and drops admins and bots.
+ */
+export function sendDwell(productId: string, seconds: number, page: 'product' = 'product'): void {
+  const body = JSON.stringify({ type: 'dwell', productId, page, seconds: Math.round(seconds) });
+  try {
+    if (typeof navigator !== 'undefined' && navigator.sendBeacon?.('/api/events', new Blob([body], { type: 'application/json' }))) return;
+  } catch { /* fall back to fetch */ }
+  try {
+    void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => undefined);
+  } catch { /* tracking must never break the page */ }
+}
+
+/** Heartbeat: this visitor has the product page open and visible right now. Feeds "N viewing now" on the cards. Never throws. */
+export function sendViewing(productId: string): void {
+  try {
+    void fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'viewing', productId }), keepalive: true }).catch(() => undefined);
+  } catch { /* a heartbeat must never break the page */ }
+}

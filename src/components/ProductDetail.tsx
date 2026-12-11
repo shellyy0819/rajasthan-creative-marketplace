@@ -8,6 +8,7 @@ import { instagramHandle, instagramUrl } from '@/lib/social';
 import { ProductImage } from './ProductImage';
 import { ProductPlaceholder } from './ProductPlaceholder';
 import { PhotoButton } from './PhotoButton';
+import { TimeOnPage } from './TimeOnPage';
 
 const STATUS_LABEL: Record<string, string> = { APPROVED: 'Published', DRAFT: 'Draft', ARCHIVED: 'Archived' };
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : undefined);
@@ -81,6 +82,13 @@ export function ProductDetail({ product: p, role, onEdit, onClose }: { product: 
           <Field label="Instagram">{p.instagram && <a className="text-link" href={instagramUrl(p.instagram)} target="_blank" rel="noreferrer">{instagramHandle(p.instagram)} ↗</a>}</Field>
           <Field label="YouTube">{p.youtube}</Field>
         </dl>
+
+        {role === 'admin' && p.status === 'APPROVED' && (
+          <>
+            <h3 className="pd-h">Visitors</h3>
+            <p className="pd-desc" data-testid="time-on-page"><TimeOnPage t={p.timeOnPage} /></p>
+          </>
+        )}
 
         <h3 className="pd-h">Record</h3>
         <dl className="pd-grid">

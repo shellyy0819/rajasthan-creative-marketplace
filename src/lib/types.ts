@@ -13,6 +13,8 @@ export type Product = {
 export type AdminProduct = Product & {
   sellerId: string; sellerEmail: string; pickupLocation?: string; publishedBy?: string; publishedAt?: string;
   publishedByEmail?: string; workshopTitle?: string; createdAt?: string; updatedAt?: string;
+  /** Admin only, never set for a seller: time visitors other than admins spent on the product page, all time. Absent when nobody has yet. */
+  timeOnPage?: { visitors: number; visits: number; totalSeconds: number; avgSeconds: number };
 };
 export type Workshop = {
   id: string; title: string; type: 'FREE' | 'PAID'; pricePaise: number;

@@ -31,6 +31,15 @@ describe('GET /api/photo', () => {
     expect(meta.width).toBe(960);
     expect(out.length).toBeLessThan(original.length);
   });
+  it('also serves a seller logo from the logos/ area (the Christmas room draws it on a card, and WebGL may only read same-site images)', async () => {
+    const res = await call(`w=480&u=${encodeURIComponent(`${BASE}/logos/user-1/logo-${n}.jpg`)}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/webp');
+  });
+  it('still serves nothing outside products/ and logos/ (not an open image proxy)', async () => {
+    for (const bad of [`${BASE}/workshop-requests/user-1/a.jpg`, `${BASE}/other/a.jpg`, `${BASE}/logos/../secret.jpg`, `${BASE}/logos/`, 'https://evil.example.com/logos/user-1/a.jpg'])
+      expect((await call(`w=480&u=${encodeURIComponent(bad)}`)).status, bad).toBe(404);
+  });
   it('does not fetch or resize the same photo twice in a row', async () => {
     const qs = `w=480&u=${encodeURIComponent(`${BASE}/products/user-1/twice.jpg`)}`;
     expect((await call(qs)).status).toBe(200);
@@ -56,7 +65,7 @@ describe('GET /api/photo', () => {
   it.each([
     ['another host', `w=960&u=${encodeURIComponent('https://evil.example.com/products/x.jpg')}`],
     ['another bucket', `w=960&u=${encodeURIComponent('https://other.s3.ap-south-1.amazonaws.com/products/x.jpg')}`],
-    ['outside products/', `w=960&u=${encodeURIComponent(`${BASE}/logos/u/x.png`)}`],
+    ['outside products/ and logos/', `w=960&u=${encodeURIComponent(`${BASE}/workshop-requests/u/x.png`)}`],
     ['a path trick', `w=960&u=${encodeURIComponent(`${BASE}/products/../secret.jpg`)}`],
     ['an odd width', `w=100000&u=${encodeURIComponent(PHOTO)}`],
     ['no address', 'w=960'],

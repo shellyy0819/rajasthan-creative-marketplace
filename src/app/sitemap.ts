@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { requestOrigin } from '@/lib/request-origin';
 import { listProducts, listWorkshops, productSlug, workshopSlug } from '@/lib/catalog';
-import { listActiveCities } from '@/lib/cities';
+import { listActiveCities, listActiveStates } from '@/lib/cities';
 import { listCategoryIndex, listCategoryLastModified } from '@/lib/category-pages';
 import { latest, listListingModified } from '@/lib/sitemap-dates';
 
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = await requestOrigin();
   const abs = (p: string) => origin + p;
-  const [products, workshops, cities, cats, catChanged, changed] = await Promise.all([listProducts(), listWorkshops(), listActiveCities(), listCategoryIndex(), listCategoryLastModified(), listListingModified()]);
+  const [products, workshops, cities, states, cats, catChanged, changed] = await Promise.all([listProducts(), listWorkshops(), listActiveCities(), listActiveStates(), listCategoryIndex(), listCategoryLastModified(), listListingModified()]);
   const lastmod = (d: Date | undefined) => (d ? { lastModified: d } : {});
   return [
     { url: abs('/'), changeFrequency: 'weekly', priority: 1 },
@@ -21,6 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...cats.map(c => ({ url: abs(`/categories/${c.slug}`), changeFrequency: 'weekly' as const, priority: 0.7, ...(catChanged[c.slug] ? { lastModified: catChanged[c.slug] } : {}) })),
     { url: abs('/trending'), changeFrequency: 'daily', priority: 0.6 },
     ...['/about', '/blogs', '/contact', '/help'].map(path => ({ url: abs(path), changeFrequency: 'monthly' as const, priority: 0.4 })),
+    ...states.map(s => ({ url: abs(`/states/${s.slug}`), changeFrequency: 'weekly' as const, priority: 0.7 })),
     ...cities.map(c => ({ url: abs(`/cities/${c.slug}`), changeFrequency: 'weekly' as const, priority: 0.7 })),
     ...products.map(p => ({ url: abs(`/products/${productSlug(p)}`), changeFrequency: 'weekly' as const, priority: 0.8, ...lastmod(changed.products.get(p.id)) })),
     // One profile per person: makers with products and hosts with a published class or workshop.
