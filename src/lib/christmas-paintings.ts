@@ -1,13 +1,18 @@
 import { getCategoryEntry } from './category-pages';
 import { listProducts } from './catalog';
+import { productSlug } from './catalog-shared';
+import { getHomeTrending } from './home-cache';
 
 /** How many paintings hang on the Christmas tree and the room's walls. */
-export const PAINTING_COUNT = 9;
+export const PAINTING_COUNT = 12;
 
-export type PaintingPhoto = { name: string; src: string };
+/** `href` is the product's own page: the Click To Shop pill over its card, and a tap on the card, open it. `seller` and `sellerLogo` are drawn on the card; `category`, `pricePaise` and `city` let the product page open with its real title and photo at once (see product-preview). */
+export type PaintingPhoto = { name: string; src: string; href: string; seller: string; sellerLogo?: string; category: string; pricePaise: number | null; city: string };
 
 /** The Paintings category has been both "Painting" and "Paintings"; its page address says which one this database has. */
 const CATEGORY_SLUGS = ['painting', 'paintings'];
+
+const toPhoto = (p: Awaited<ReturnType<typeof listProducts>>[number], src: string): PaintingPhoto => ({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, category: p.category, pricePaise: p.pricePaise ?? null, city: p.city, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
 
 /**
  * The first photo of each approved product in the Paintings category, one per product and one per photo, in the shop's own order.
@@ -25,8 +30,25 @@ export async function listPaintingPhotos(limit = PAINTING_COUNT): Promise<Painti
       const src = p.images?.[0] ?? p.imageUrl;
       if (!src || seen.has(src)) continue;
       seen.add(src);
-      out.push({ name: p.name, src });
+      out.push(toPhoto(p, src));
       if (out.length === limit) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The products a tap on a gift box can open: the trending ones (the same list as the home page's Trending row, cached for a few minutes), best first.
+ * Never throws: with none, the room opens one of the products on the tree instead.
+ */
+export async function listGiftProducts(): Promise<PaintingPhoto[]> {
+  try {
+    const out: PaintingPhoto[] = [];
+    for (const p of await getHomeTrending()) {
+      const src = p.images?.[0] ?? p.imageUrl;
+      if (src) out.push(toPhoto(p, src));
     }
     return out;
   } catch {
