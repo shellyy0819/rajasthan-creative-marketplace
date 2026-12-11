@@ -136,6 +136,28 @@ describe('christmas.css', () => {
     // 0.634 * 16/9 = 1.127: the same number as in the CSS
     expect(0.634 * 16 / 9).toBeCloseTo(1.127, 3);
   });
+  it('keeps the space above and below the home star the same in every block and at every width', () => {
+    // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
+    expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 40px; \}/);
+    const block = rules.match(/\.why,\s*\[data-festival="christmas"\] #shop,[^{]*\{([^}]*)\}/)![1];
+    expect(block).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - 32px\)/);
+    expect(block).toMatch(/padding-bottom:\s*32px/);
+    expect(rules).toMatch(/height: 22px;\s*margin-bottom: var\(--star-gap\);/);
+  });
+  it('keeps the space above and below the home star the same in every block and at every width', () => {
+    // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
+    expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 40px; \}/);
+    const block = rules.match(/\.why,\s*\[data-festival="christmas"\] #shop,[^{]*\{([^}]*)\}/)![1];
+    expect(block).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - 32px\)/);
+    expect(block).toMatch(/padding-bottom:\s*32px/);
+    expect(rules).toMatch(/height: 22px;\s*margin-bottom: var\(--star-gap\);/);
+  });
+  it('makes every state card as tall as the tallest on laptop and tablet, and lets them keep their own height on a phone', () => {
+    expect(rules).toMatch(/\.place-groups \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 18px; align-items: stretch; grid-auto-rows: 1fr; \}/);
+    expect(rules).toMatch(/@media \(max-width: 560px\) \{\s*\[data-festival="christmas"\] \.place-groups \{ grid-template-columns: 1fr; grid-auto-rows: auto; \}/);
+  });
   it('hides each pill until the scene places it, and keeps it a small pill from the type scale', () => {
     const pill = rules.match(/\.xmas-shop \{([^}]*)\}/)![1];
     expect(pill).toMatch(/visibility:\s*hidden/);
