@@ -140,17 +140,24 @@ describe('christmas.css', () => {
     expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom: max\(16px, calc\(var\(--hero-h\) \/ 2 - 0\.45 \* max\(var\(--hero-h\), 56\.25vw\)\)\);[^}]*justify-content: center;/);
     expect(rules).not.toMatch(/\.hero::before/);   // no dark wash for the words any more
   });
-  it('keeps the space above the intro under the room equal to the space below it, on a tablet and on a phone', () => {
-    // intro padding + the 7px of leading above its first line, against intro padding + the next block's own top padding (64px, 32px on a phone)
-    const pad = (query: string) => rules.match(new RegExp(`@media \\(max-width: ${query}px\\) \\{\\s*\\[data-festival="christmas"\\] \\.intro \\{ padding-top: (\\d+)px; padding-bottom: (\\d+)px; \\}`))!.slice(1).map(Number);
-    const [tabletTop, tabletBottom] = pad('900'), [phoneTop, phoneBottom] = pad('600');
-    expect(tabletTop + 7).toBe(tabletBottom + 64);
-    expect(phoneTop + 7).toBe(phoneBottom + 32);
+  it('keeps the space above the intro under the room equal to the space below it on a tablet, and moves it to the foot of the page on a phone', () => {
+    // tablet: intro padding + the 7px of leading above its first line, against intro padding + the next block's own top padding (64px)
+    const [top, bottom] = rules.match(/@media \(min-width: 601px\) and \(max-width: 900px\) \{\s*\[data-festival="christmas"\] \.intro \{ padding-top: (\d+)px; padding-bottom: (\d+)px; \}/)!.slice(1).map(Number);
+    expect(top + 7).toBe(bottom + 64);
+    // phone: the page is a column and the intro goes last, just above the footer (which is outside #main)
+    const phone = rules.match(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 24px; \}([\s\S]*?)\n\}/)![1];
+    expect(phone).toMatch(/#main \{ display: flex; flex-direction: column; \}/);
+    expect(phone).toMatch(/\.intro \{ order: 99; \}/);
+  });
+  it('tightens the blocks on a phone: 20px of padding and a 24px star gap, so the space above each star still equals the space below it', () => {
+    const phone = rules.match(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 24px; \}([\s\S]*?)\n\}/)![1];
+    expect(phone).toMatch(/\.section,\s*\[data-festival="christmas"\] \.why \{ padding-top: 20px; padding-bottom: 20px; \}/);
+    expect(phone).toMatch(/#trending-workshops \{ padding-top: calc\(var\(--star-gap\) - 20px\); padding-bottom: 20px; \}/);   // 20px above + (24 - 20)px = the 24px star gap below
   });
   it('keeps the space above and below the home star the same in every block and at every width', () => {
     // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
     expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
-    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 40px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 24px; \}/);
     const block = rules.match(/\.why,\s*\[data-festival="christmas"\] #shop,[^{]*\{([^}]*)\}/)![1];
     expect(block).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - 32px\)/);
     expect(block).toMatch(/padding-bottom:\s*32px/);
@@ -159,7 +166,7 @@ describe('christmas.css', () => {
   it('keeps the space above and below the home star the same in every block and at every width', () => {
     // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
     expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
-    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 40px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --star-gap: 24px; \}/);
     const block = rules.match(/\.why,\s*\[data-festival="christmas"\] #shop,[^{]*\{([^}]*)\}/)![1];
     expect(block).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - 32px\)/);
     expect(block).toMatch(/padding-bottom:\s*32px/);
