@@ -51,11 +51,11 @@ describe('listPaintingPhotos', () => {
 describe('Christmas hero art', () => {
   const html = renderToStaticMarkup(<ChristmasRoom paintings={[]} />);
   it('server-renders the still image and a labelled canvas, so there is no flash before the 3D scene', () => {
-    expect(html).toContain('/christmas/hero-poster.jpg');
+    expect(html).toContain('/christmas/hero-room-v2.jpg');
     expect(html).toMatch(/<canvas[^>]*role="img"[^>]*aria-label="A living room/);
     expect(html).not.toContain('is-live');
   });
-  it('ships the still image', () => expect(fs.existsSync('public/christmas/hero-poster.jpg')).toBe(true));
+  it('ships the still image', () => expect(fs.existsSync('public/christmas/hero-room-v2.jpg')).toBe(true));
   it('draws a fixed set of snowflakes that the pointer and screen readers ignore', () => {
     const snow = renderToStaticMarkup(<ChristmasSnow />);
     expect(snow).toContain('aria-hidden="true"');
@@ -83,5 +83,15 @@ describe('christmas.css', () => {
   });
   it('colours the maker page awning red and cream', () => {
     expect(rules).toMatch(/\.ah-awning \.st-f-mustard \{ fill: var\(--xm-cream\)/);
+  });
+  it('keeps the still in the browser for a year and names it by version', () => {
+    expect(fs.readFileSync('next.config.ts', 'utf8')).toMatch(/\/christmas\/:path\*[^}]*max-age=31536000, immutable/);
+    expect(rules).toContain('/christmas/hero-room-v2.jpg');
+  });
+  it('shows the live scene only after it has drawn, and frames it like the still', () => {
+    const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
+    expect(room).toMatch(/onReady: \(\) =>/);
+    expect(room).toMatch(/cover: COVER/);
+    expect(room).not.toMatch(/setLive\(true\);\s*\}\)\.catch/);
   });
 });
