@@ -710,7 +710,8 @@ function frameCamera(w, h){
   if (c) {
     const fullW = Math.max(w, h * c.aspect), fullH = fullW / c.aspect;
     camera.aspect = c.aspect;
-    camera.setViewOffset(fullW, fullH, (fullW - w) * c.x - fullW * (c.shift ?? 0), (fullH - h) / 2, w, h);
+    const cx = typeof c.x === 'function' ? c.x(w, h) : c.x;
+    camera.setViewOffset(fullW, fullH, (fullW - w) * cx - fullW * (c.shift ?? 0), (fullH - h) / 2, w, h);
   } else {
     camera.aspect = w / h; const SH = opts.shift ?? 0; if (SH) camera.setViewOffset(w, h, -w * SH, 0, w, h); else camera.clearViewOffset();
   }
@@ -781,7 +782,7 @@ export type RoomOptions = {
   shift?: number;
   spin?: boolean;
   /** Frame the scene like a still image of this shape shown with `object-fit: cover`; see frameCamera in the scene. */
-  cover?: { aspect: number; x: number; shift?: number };
+  cover?: { aspect: number; x: number | ((w: number, h: number) => number); shift?: number };
   /** Called once, after the first frames are drawn: the moment to fade the still image out. */
   onReady?: () => void;
   /** Every frame: where each of the nine hanging cards is in the box, and whether its picture faces the visitor (for the Click To Shop labels). */

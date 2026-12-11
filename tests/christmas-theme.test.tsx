@@ -114,12 +114,22 @@ describe('christmas.css', () => {
     const phone = rules.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)![1];
     const art = phone.match(/\.hero-art \{([^}]*)\}/)![1];
     expect(art).toMatch(/order:\s*-1/);
-    expect(art).toMatch(/height:\s*min\(125vw,\s*620px\)/);   // was min(86vw, 480px)
+    expect(art).toMatch(/--room-h:\s*min\(140vw,\s*680px\)/);   // was min(86vw, 480px)
+    expect(art).toMatch(/height:\s*var\(--room-h\)/);
     expect(art).toMatch(/margin:\s*0 calc\(50% - 50vw\) 28px/);
     expect(phone).not.toMatch(/\.hero-copy\s*\{[^}]*order/);  // the copy keeps its place in the markup, after the art
     const hero = fs.readFileSync('src/components/Hero.tsx', 'utf8');
     expect(hero).toContain('THE CREATIVE SIDE OF INDIA');         // the heading is as it was
     expect(hero.indexOf('hero-copy')).toBeLessThan(hero.indexOf('hero-art')); // markup order (and so desktop and screen readers) is unchanged
+  });
+  it('keeps the tree in the middle of the taller room: the still and the live scene crop around the same spot', () => {
+    const phone = rules.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)![1];
+    expect(phone).toMatch(/\.xmas-room-poster \{ object-position: clamp\(calc\(100vw - 1\.7778 \* var\(--room-h\)\), calc\(50vw - 1\.127 \* var\(--room-h\)\), 0px\) center/);
+    const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
+    expect(room).toMatch(/TREE_AT = 0\.634/);
+    expect(room).toMatch(/x: cropAt/);
+    // 0.634 * 16/9 = 1.127: the same number as in the CSS
+    expect(0.634 * 16 / 9).toBeCloseTo(1.127, 3);
   });
   it('hides each pill until the scene places it, and keeps it a small pill from the type scale', () => {
     const pill = rules.match(/\.xmas-shop \{([^}]*)\}/)![1];
