@@ -119,10 +119,11 @@ describe('christmas.css', () => {
     const phone = rules.match(/@media \(max-width: 900px\) \{([\s\S]*?)\n\}/)![1];
     const art = phone.match(/\.hero-art \{([^}]*)\}/)![1];
     expect(art).toMatch(/order:\s*-1/);
-    expect(art).toMatch(/--room-h:\s*min\(140vw,\s*680px\)/);   // was min(86vw, 480px)
+    expect(phone.match(/\.hero \{([^}]*)\}/)![1]).toMatch(/--room-h:\s*min\(140vw,\s*680px\)/);   // was min(86vw, 480px); on the hero, so the buttons can use it too
     expect(art).toMatch(/height:\s*var\(--room-h\)/);
     expect(art).toMatch(/margin:\s*0 calc\(50% - 50vw\) 28px/);
     expect(phone).not.toMatch(/\.hero-copy\s*\{[^}]*order/);  // the copy keeps its place in the markup, after the art
+    expect(phone.match(/\.hero-copy \{([^}]*)\}/)![1]).toMatch(/top:\s*calc\(0\.64 \* var\(--room-h\)\)[^}]*translateY\(-100%\)/);   // on the room, just above the presents
     const hero = fs.readFileSync('src/components/Hero.tsx', 'utf8');
     expect(hero).toContain('THE CREATIVE SIDE OF INDIA');         // the heading is as it was
     expect(hero.indexOf('hero-copy')).toBeLessThan(hero.indexOf('hero-art')); // markup order (and so desktop and screen readers) is unchanged
@@ -136,7 +137,7 @@ describe('christmas.css', () => {
   it('shows no words over the room, only the two buttons, in the middle under the tree', () => {
     for (const hidden of ['.hero-copy > .eyebrow', '.hero-copy > h1', '.hero-copy > p', '.hero-proof']) expect(rules).toContain(`[data-festival="christmas"] ${hidden}`);
     expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-proof \{ display: none; \}/);
-    expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom:[^}]*justify-content: center;/);
+    expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom: calc\(var\(--hero-h\) \/ 2 - 0\.14 \* max\(var\(--hero-h\), 56\.25vw\)\);[^}]*justify-content: center;/);
     expect(rules).not.toMatch(/\.hero::before/);   // no dark wash for the words any more
   });
   it('keeps the space above and below the home star the same in every block and at every width', () => {
