@@ -43,7 +43,7 @@ export default async function StatePage({ params }: Props) {
       </div>
       <StateListings stateName={s.name} cities={s.cities.map(c => ({ slug: c.slug, name: c.name }))} products={products} workshops={workshops} handmade={allHandmade} />
       <nav className="link-row state-city-links" aria-label={`City pages in ${s.name}`}>
-        {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} type="city" stateSlug={s.slug} source="state_page" />)}
+        {s.cities.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={noun} name={c.name} slug={c.slug} type="city" stateSlug={s.slug} source="state_page" preview={{ kind: 'city', name: c.name, state: s.name, stateSlug: s.slug }} />)}
       </nav>
     </>
   );
