@@ -64,6 +64,14 @@
   .xmas-room-hint { right: 14px; top: 12px; }
 }
 
+/* The intro under the room: the space above its first line equals the space below its last line, which is the intro's own padding plus the 64px (32px on a phone) the next block starts with. */
+@media (max-width: 900px) {
+  [data-festival="christmas"] .intro { padding-top: 70px; padding-bottom: 13px; }
+}
+@media (max-width: 600px) {
+  [data-festival="christmas"] .intro { padding-top: 52px; padding-bottom: 27px; }
+}
+
 /* ---- Snow over the whole site ---- */
 .xmas-snow { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
 .xmas-snow i {

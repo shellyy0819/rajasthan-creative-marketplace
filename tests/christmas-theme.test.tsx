@@ -140,6 +140,13 @@ describe('christmas.css', () => {
     expect(rules).toMatch(/\[data-festival="christmas"\] \.hero-copy \{ position: absolute; left: 0; right: 0; bottom: max\(16px, calc\(var\(--hero-h\) \/ 2 - 0\.45 \* max\(var\(--hero-h\), 56\.25vw\)\)\);[^}]*justify-content: center;/);
     expect(rules).not.toMatch(/\.hero::before/);   // no dark wash for the words any more
   });
+  it('keeps the space above the intro under the room equal to the space below it, on a tablet and on a phone', () => {
+    // intro padding + the 7px of leading above its first line, against intro padding + the next block's own top padding (64px, 32px on a phone)
+    const pad = (query: string) => rules.match(new RegExp(`@media \\(max-width: ${query}px\\) \\{\\s*\\[data-festival="christmas"\\] \\.intro \\{ padding-top: (\\d+)px; padding-bottom: (\\d+)px; \\}`))!.slice(1).map(Number);
+    const [tabletTop, tabletBottom] = pad('900'), [phoneTop, phoneBottom] = pad('600');
+    expect(tabletTop + 7).toBe(tabletBottom + 64);
+    expect(phoneTop + 7).toBe(phoneBottom + 32);
+  });
   it('keeps the space above and below the home star the same in every block and at every width', () => {
     // above = the block above's 32px bottom padding + this block's top padding (gap - 32px); below = the star's margin (gap)
     expect(rules).toMatch(/\[data-festival="christmas"\] \{ --star-gap: 48px; \}/);
