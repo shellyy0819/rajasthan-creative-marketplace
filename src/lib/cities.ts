@@ -1,4 +1,4 @@
-import { and, eq, exists, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
 import { getDb, type Q } from '../db/client';
 import { cities, products, workshops, type CityRow } from '../db/schema';
 import { slugify } from './slug';
@@ -130,10 +130,22 @@ export async function getCityByNameOrSlug(v: string): Promise<City | undefined> 
  */
 export async function sameCityIds(city: City): Promise<number[]> {
   const rows = await getDb().select({ id: cities.id, state: cities.state }).from(cities).where(sql`lower(${cities.name}) = lower(${city.name})`);
+  return sameIds(rows, city);
+}
+
+function sameIds(rows: readonly { id: number; state: string | null }[], city: Pick<City, 'id' | 'state'>): number[] {
   const states = new Set(rows.filter(r => r.state).map(r => r.state!.toLowerCase()));
   const mine = city.state?.toLowerCase();
   const ids = rows.filter(r => (mine ? !r.state || r.state.toLowerCase() === mine : r.state ? states.size <= 1 : true)).map(r => r.id);
   return ids.includes(city.id) ? ids : [city.id, ...ids];
+}
+
+/** `sameCityIds` for several cities at once (a state page): one query for all of them, the ids of every city together. */
+export async function sameCityIdsFor(list: readonly City[]): Promise<number[]> {
+  if (!list.length) return [];
+  const names = [...new Set(list.map(c => c.name.toLowerCase()))];
+  const rows = await getDb().select({ id: cities.id, name: cities.name, state: cities.state }).from(cities).where(inArray(sql`lower(${cities.name})`, names));
+  return [...new Set(list.flatMap(c => sameIds(rows.filter(r => r.name.toLowerCase() === c.name.toLowerCase()), c)))];
 }
 
 /**
@@ -167,13 +179,19 @@ export async function listActiveCities(): Promise<City[]> {
  * to the city after it ends, and that link must not lead to "not found". `active` is false when everything there has ended.
  */
 export async function getCityWithListings(slug: string): Promise<{ city: City; active: boolean } | undefined> {
+  const city = await getCityIfListed(slug);
+  if (!city) return undefined;
+  return { city, active: (await listActiveCities()).some(c => c.id === city.id) };
+}
+
+/** The city with this page address while it has any APPROVED product or workshop (an ended workshop counts); one query. */
+export async function getCityIfListed(slug: string): Promise<City | undefined> {
   const db = getDb();
   const [row] = await db.select().from(cities).where(and(eq(cities.slug, slug), or(
     exists(db.select({ x: sql`1` }).from(products).where(and(eq(products.cityId, cities.id), eq(products.status, 'APPROVED')))),
     exists(db.select({ x: sql`1` }).from(workshops).where(and(eq(workshops.cityId, cities.id), eq(workshops.status, 'APPROVED')))),
   ))).limit(1);
-  if (!row) return undefined;
-  return { city: toCity(row), active: (await listActiveCities()).some(c => c.id === row.id) };
+  return row ? toCity(row) : undefined;
 }
 
 /** A state's page address: the state's name as a slug (maharashtra, tamil-nadu). */

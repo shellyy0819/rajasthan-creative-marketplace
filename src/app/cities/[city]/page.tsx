@@ -5,8 +5,8 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
-import { listProducts, listWorkshops } from '@/lib/catalog';
-import { getCityWithListings, stateSlug } from '@/lib/cities';
+import { stateSlug } from '@/lib/cities';
+import { loadCityPageData } from '@/lib/place-data';
 import { isHandmade } from '@/lib/handmade';
 import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
@@ -17,16 +17,15 @@ import { isCurrent } from '@/lib/workshop-listing';
 export const dynamic = 'force-dynamic';
 type Props = { params: Promise<{ city: string }> };
 
-/** A city has a page while it has any APPROVED product or workshop (ended ones too, so the link from an ended workshop still works); any other slug is a 404. */
-const findCity = (slug: string) => getCityWithListings(slug);
-
-/** The city and what it lists, read once per request: the title and description are written from the same lists the page shows. */
+/**
+ * The city and what it lists, read once per request (and kept in the data cache between requests, see place-data): the title and description are written from the same lists the page shows.
+ * A city has a page while it has any APPROVED product or workshop (ended ones too, so the link from an ended workshop still works); any other slug is a 404.
+ * `active`: something is on now (a product, or a workshop that has not ended).
+ */
 const loadCity = cache(async (slug: string) => {
-  const found = await findCity(slug);
-  if (!found) return undefined;
-  // Filter by slug: two cities can share a name (Udaipur, Rajasthan vs Udaipur, Tripura).
-  const [products, workshops] = await Promise.all([listProducts({ city: found.city.slug }), listWorkshops({ city: found.city.slug, includeEnded: true })]);
-  return { ...found, products, workshops };
+  const data = await loadCityPageData(slug);
+  if (!data) return undefined;
+  return { ...data, active: data.products.length > 0 || data.workshops.some(w => isCurrent(w)) };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

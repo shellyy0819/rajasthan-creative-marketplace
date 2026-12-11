@@ -263,6 +263,23 @@ describe('city listings come from active cities', () => {
     expect(pill.querySelector('svg.place-ic')).toBeTruthy(); // the city's own picture
     expect(title.querySelector('svg.place-ic')).toBeTruthy(); // and the state's
   });
+  it('cities with no state page of their own sit in a card with a heading: "Union territories" when each has a state value, "Other places" when one has none', async () => {
+    const { eq } = await import('drizzle-orm');
+    const { getDb } = await import('@/db/client');
+    const { cities } = await import('@/db/schema');
+    const headings = () => Array.from(screen.getByRole('navigation', { name: 'Explore by state and city' }).querySelectorAll('.place-group-title')).map(h => h.textContent);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 2 * 60_000 }); // the home page keeps its city list in memory for a minute: run past it
+    await getDb().update(cities).set({ state: 'Jodhpur' }).where(eq(cities.slug, 'jodhpur')); // a state named like the city: Chandigarh in Chandigarh
+    await renderHome();
+    expect(headings().at(-1)).toBe('Union territories');
+    cleanup();
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    await getDb().update(cities).set({ state: null }).where(eq(cities.slug, 'jodhpur'));
+    await renderHome();
+    expect(headings().at(-1)).toBe('Other places');
+    vi.useRealTimers();
+    expect(screen.getByRole('navigation', { name: 'Explore by state and city' }).querySelector('.place-group:last-child .place-group-title a')).toBeNull(); // no page to link
+  });
   it('shop and workshops pages pass the active cities to the filter and no longer name the three launch cities', async () => {
     const Shop = await import('@/app/shop/page');
     render(<QueryClientProvider client={new QueryClient()}>{await Shop.default({ searchParams: Promise.resolve({}) })}</QueryClientProvider>);

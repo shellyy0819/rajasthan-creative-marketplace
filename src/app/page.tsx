@@ -15,9 +15,10 @@ import { ShopByCategory } from '@/components/ShopByCategory';
 import { SignedOutToast } from '@/components/SignedOutToast';
 import { WhyChoose } from '@/components/WhyChoose';
 import { capitalize, getCatalogWording, siteCopy } from '@/lib/catalog-wording';
-import { groupCitiesByState, listActiveCitiesCached } from '@/lib/cities';
+import { groupCitiesByState, listActiveCitiesCached, stateSlug as toStateSlug } from '@/lib/cities';
 import { getDataVersion } from '@/lib/data-version';
 import { cityLabeller } from '@/lib/city-label';
+import { PlaceIcon } from '@/components/PlaceIcon';
 import { PlaceLink } from '@/components/PlaceLink';
 import { pageMetadata } from '@/lib/meta';
 import { SITE } from '@/lib/site';
@@ -76,7 +77,7 @@ async function HomeSections() {
   const cityLabel = cityLabeller(cities);
   const { groups, loose } = groupCitiesByState(cities);
   const lead = `${capitalize(wording.finds)} & workshops`;
-  const pills = (list: typeof cities, stateSlug?: string) => list.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={lead} name={cityLabel(c)} slug={c.slug} type="city" stateSlug={stateSlug} source="home" />);
+  const pills = (list: typeof cities, stateSlug?: string) => list.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={lead} name={cityLabel(c)} slug={c.slug} type="city" stateSlug={stateSlug} source="home" preview={{ kind: 'city', name: c.name, state: c.state, stateSlug: c.state ? toStateSlug(c.state) : undefined }} />);
   return (
     <DataVersionProvider version={version}>
       <Suspense fallback={null}><ShopByCategory /></Suspense>
@@ -123,11 +124,16 @@ async function HomeSections() {
         <nav className="place-groups" aria-label="Explore by state and city">
           {groups.map(g => (
             <div className="place-group" key={g.slug}>
-              <h3 className="place-group-title"><PlaceLink href={`/states/${g.slug}`} lead={lead} name={g.name} slug={g.slug} type="state" source="home" bare /></h3>
+              <h3 className="place-group-title"><PlaceLink href={`/states/${g.slug}`} lead={lead} name={g.name} slug={g.slug} type="state" source="home" bare preview={{ kind: 'state', name: g.name }} /></h3>
               <div className="link-row">{pills(g.cities, g.slug)}</div>
             </div>
           ))}
-          {loose.length > 0 && <div className="place-group"><div className="link-row">{pills(loose)}</div></div>}
+          {loose.length > 0 && (
+            <div className="place-group">
+              <h3 className="place-group-title"><span className="place-group-label"><PlaceIcon slug="other" />{loose.every(c => c.state) ? 'Union territories' : 'Other places'}</span></h3>
+              <div className="link-row">{pills(loose)}</div>
+            </div>
+          )}
         </nav>
       )}
     </DataVersionProvider>
