@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { PlaceIcon } from './PlaceIcon';
 import { gaPlaceClick, type GaPlace, type GaPlaceSource } from '@/lib/ga-events';
 
+/** A city name longer than this takes a whole line on a phone, where short ones sit two to a line (see `.lr-wide`). */
+const WIDE_NAME = 12;
+
 /**
  * One pill of a link row: the place's picture, then "<lead> in <name>" (for example "Finds & workshops in Mumbai").
  * Only "In Mumbai" shows; the lead stays in the page, clipped, for screen readers and search engines (see `.lr-lead`).
@@ -15,7 +18,7 @@ export function PlaceLink({ href, lead, name, slug, type, stateSlug, source, bar
 }) {
   const track = () => gaPlaceClick({ type, slug, name, stateSlug }, source);
   return (
-    <Link href={href} onClick={track} onAuxClick={e => { if (e.button === 1) track(); }}>
+    <Link href={href} className={!bare && name.length > WIDE_NAME ? 'lr-wide' : undefined} onClick={track} onAuxClick={e => { if (e.button === 1) track(); }}>
       <PlaceIcon slug={slug} />
       {bare
         ? <span className="lr-label"><span className="lr-lead">{`${lead} in `}</span>{name}</span>

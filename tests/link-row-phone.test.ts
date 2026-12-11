@@ -12,6 +12,7 @@ describe('link rows stay visible on phones (source contract)', () => {
     expect(phone, 'the phone block for .place-group .link-row').toBeTruthy();
     expect(phone![1]).toMatch(/display: grid;/);
     expect(phone![1]).toMatch(/grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.place-group \.link-row a\.lr-wide \{ grid-column: 1 \/ -1; \}/);   // a long name takes the whole line
     expect(css).toMatch(/\.place-group \.link-row \.lr-label \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
   });
 });
