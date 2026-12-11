@@ -50,12 +50,12 @@ export const newProductKey = (cfg: StorageConfig, userId: string, contentType: s
 
 export const publicUrlFor = (cfg: StorageConfig, key: string) => `${cfg.publicBase}/${key}`;
 
-/** The object key when `url` is exactly a public bucket url for a file inside this bucket's products/ area; otherwise undefined. */
-export function keyFromUrl(cfg: StorageConfig, url: string): string | undefined {
+/** The object key when `url` is exactly a public bucket url for a file inside this bucket's products/ area (or its logos/ area, when asked); otherwise undefined. */
+export function keyFromUrl(cfg: StorageConfig, url: string, folder: 'products' | 'logos' = 'products'): string | undefined {
   const head = `${cfg.publicBase}/`;
   if (typeof url !== 'string' || !url.startsWith(head)) return undefined;
   const key = url.slice(head.length);
-  const area = `${cfg.keyPrefix}products/`;
+  const area = `${cfg.keyPrefix}${folder}/`;
   if (!key.startsWith(area) || key.length === area.length || key.endsWith('/')) return undefined;
   if (/[?#%\\]/.test(key) || key.split('/').some(part => part === '..' || part === '.' || part === '')) return undefined;
   return key;
