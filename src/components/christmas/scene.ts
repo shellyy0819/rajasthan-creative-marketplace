@@ -12,6 +12,17 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 // ---------- paintings (shared) ----------
 let ART = [] as { n: string; u: string }[];
+const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = 9 * FADE_GAP_MS + 200;
+const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
+let slotAt = 0;
+/** Settles when the scene has drawn its first frames; photos wait for it. */
+let whenReadyP: Promise<void> = Promise.resolve();
+function fadeInSlot(run: (done: () => void) => void) {
+  const now = performance.now();
+  slotAt = Math.max(slotAt, now) + FADE_GAP_MS;
+  setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
+}
 /** Nine frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
 function setArt(paintings: { name: string; url: string }[]) {
   ART = Array.from({ length: 9 }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url } : { n: 'Painting', u: '' }; });
@@ -27,14 +38,28 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl){
   ART.forEach((a, i) => {
     const cv = document.createElement('canvas'); cv.width = 416; cv.height = 528;
     const g = cv.getContext('2d'); g.scale(2, 2);
-    g.fillStyle = '#fffdf9'; g.fillRect(0, 0, 208, 264);
-    g.strokeStyle = '#e5ddd1'; g.lineWidth = 2; g.strokeRect(22, 22, 164, 164);
-    g.fillStyle = '#efe6d6'; g.fillRect(24, 24, 160, 160);
-    g.lineCap = 'round'; g.strokeStyle = '#d9ceba'; g.lineWidth = 6; g.beginPath(); g.moveTo(48, 224); g.lineTo(160, 224); g.stroke();
-    g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke();
+    const drawMat = () => {
+      g.fillStyle = '#fffdf9'; g.fillRect(0, 0, 208, 264);
+      g.strokeStyle = '#e5ddd1'; g.lineWidth = 2; g.strokeRect(22, 22, 164, 164);
+      g.fillStyle = '#efe6d6'; g.fillRect(24, 24, 160, 160);
+      g.lineCap = 'round'; g.strokeStyle = '#d9ceba'; g.lineWidth = 6; g.beginPath(); g.moveTo(48, 224); g.lineTo(160, 224); g.stroke();
+      g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke();
+    };
+    drawMat();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const img = new Image();
-    img.onload = () => { g.drawImage(img, 24, 24, 160, 160); const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264); tex.needsUpdate = true; };
+    // Every card starts as an empty mat, the same as the still image the page shows first. A photo is drawn in once the scene is on screen,
+    // one card after another, each fading up over half a second, so nothing pops.
+    const paintPhoto = (alpha) => {
+      drawMat(); g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
+      const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
+      tex.needsUpdate = true;
+    };
+    img.onload = () => whenReadyP.then(() => fadeInSlot(done => {
+      const t0 = performance.now();
+      const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); paintPhoto(reducedMotion ? 1 : k); if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
+      step();
+    }));
     if (a.u) img.src = a.u;
     const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xb0aba2 });
     const card = new THREE.Mesh(geo, [paper, paper, paper, paper, front, paper]);
@@ -78,7 +103,12 @@ function artSquare(THREE, i){
   const g = cv.getContext('2d'); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const img = new Image();
-  img.onload = () => { g.drawImage(img, 0, 0, 256, 256); tex.needsUpdate = true; };
+  // The wall frames come after the cards on the tree: the tree is what the visitor is looking at.
+  img.onload = () => whenReadyP.then(() => setTimeout(() => fadeInSlot(done => {
+    const t0 = performance.now();
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256); g.globalAlpha = reducedMotion ? 1 : k; g.drawImage(img, 0, 0, 256, 256); g.globalAlpha = 1; tex.needsUpdate = true; if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
+    step();
+  }), WALL_AFTER_MS));
   if (ART[i].u) img.src = ART[i].u;
   return tex;
 }
@@ -275,6 +305,8 @@ function buildRoom(C){
 
 export function createChristmasRoom(canvas: HTMLCanvasElement, root: HTMLElement, opts: RoomOptions): RoomApi | null {
   setArt(opts.paintings);
+  let markReady: () => void = () => {};
+  slotAt = 0; whenReadyP = new Promise<void>(res => { markReady = res; });
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const W0 = root.clientWidth || 480, H0 = root.clientHeight || 528;
@@ -620,6 +652,22 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.38, 0.5, 
 composer.addPass(bloom); composer.addPass(new OutputPass());
 
 // ---------- API ----------
+/**
+ * With `cover`, the camera frames the scene exactly as the still image is framed by `object-fit: cover` (the image is `cover.aspect` wide, `cover.x` is
+ * how far across it the crop sits, `cover.shift` how far the room was slid sideways when it was photographed). Whatever the size of the box, the live
+ * scene then starts on the very picture the visitor is already looking at.
+ */
+function frameCamera(w, h){
+  const c = opts.cover;
+  if (c) {
+    const fullW = Math.max(w, h * c.aspect), fullH = fullW / c.aspect;
+    camera.aspect = c.aspect;
+    camera.setViewOffset(fullW, fullH, (fullW - w) * c.x - fullW * (c.shift ?? 0), (fullH - h) / 2, w, h);
+  } else {
+    camera.aspect = w / h; const SH = opts.shift ?? 0; if (SH) camera.setViewOffset(w, h, -w * SH, 0, w, h); else camera.clearViewOffset();
+  }
+  camera.updateProjectionMatrix();
+}
 const api = {
   setLights: v => setLightMode(v),
   setBaubles: v => setBaubles(v),
@@ -627,7 +675,7 @@ const api = {
   setSpin: on => { controls.autoRotate = on; },
   resize(){
     const w = root.clientWidth || W0, h = root.clientHeight || H0;
-    camera.aspect = w / h; const SH = opts.shift ?? 0; if (SH) camera.setViewOffset(w, h, -w * SH, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+    frameCamera(w, h);
     renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w, h);
   },
   dispose(){ stopped = true; ro.disconnect(); io.disconnect(); controls.dispose(); renderer.dispose(); }
@@ -656,7 +704,9 @@ function frame(){
     snowGeo.attributes.position.needsUpdate = true;
   }
   composer.render();
+  if (++framesDrawn === 3) { markReady(); opts.onReady?.(); }
 }
+let framesDrawn = 0;
 function loop(){
   if (stopped) return;
   if (!canvas.isConnected){ api.dispose(); io.disconnect(); return; }
@@ -681,5 +731,9 @@ export type RoomOptions = {
   /** Slides the 3D scene sideways by this fraction of the width, leaving room for text on the left. */
   shift?: number;
   spin?: boolean;
+  /** Frame the scene like a still image of this shape shown with `object-fit: cover`; see frameCamera in the scene. */
+  cover?: { aspect: number; x: number; shift?: number };
+  /** Called once, after the first frames are drawn: the moment to fade the still image out. */
+  onReady?: () => void;
 };
 export type RoomApi = { setLights(v: string): void; setBaubles(v: string): void; setSnow(on: boolean): void; setSpin(on: boolean): void; resize(): void; dispose(): void };
