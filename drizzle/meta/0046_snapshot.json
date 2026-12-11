@@ -1,6 +1,6 @@
 {
-  "id": "8dc206a5-c0d4-4f16-9039-4f6e7de3d9aa",
-  "prevId": "6c1a75ee-ba37-4e7d-8326-93b4c7086217",
+  "id": "48f5129d-b30d-4f9c-8cd8-53d4fce3b96f",
+  "prevId": "44b5c50e-72f6-4344-8092-02174755e201",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3519,24 +3519,6 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
-        "discount_price_paise": {
-          "name": "discount_price_paise",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_until": {
-          "name": "discount_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_condition": {
-          "name": "discount_condition",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "listed_workshop_id": {
           "name": "listed_workshop_id",
           "type": "text",
@@ -3691,10 +3673,6 @@
         "workshop_requests_seats_positive": {
           "name": "workshop_requests_seats_positive",
           "value": "\"workshop_requests\".\"seats\" is null or \"workshop_requests\".\"seats\" >= 1"
-        },
-        "workshop_requests_discount_valid": {
-          "name": "workshop_requests_discount_valid",
-          "value": "(\"workshop_requests\".\"discount_price_paise\" is null or \"workshop_requests\".\"discount_price_paise\" > 0) and (\"workshop_requests\".\"discount_until\" is null or \"workshop_requests\".\"discount_price_paise\" is not null) and (\"workshop_requests\".\"discount_condition\" is null or \"workshop_requests\".\"discount_price_paise\" is not null)"
         },
         "workshop_requests_price_nonneg": {
           "name": "workshop_requests_price_nonneg",
@@ -4008,24 +3986,6 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
-        "discount_price_paise": {
-          "name": "discount_price_paise",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_until": {
-          "name": "discount_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_condition": {
-          "name": "discount_condition",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "join_link": {
           "name": "join_link",
           "type": "text",
@@ -4239,10 +4199,6 @@
           "name": "workshops_min_age_valid",
           "value": "\"workshops\".\"min_age\" is null or (\"workshops\".\"min_age\" >= 1 and \"workshops\".\"min_age\" <= 99)"
         },
-        "workshops_discount_valid": {
-          "name": "workshops_discount_valid",
-          "value": "(\"workshops\".\"discount_price_paise\" is null or \"workshops\".\"discount_price_paise\" > 0) and (\"workshops\".\"discount_until\" is null or \"workshops\".\"discount_price_paise\" is not null) and (\"workshops\".\"discount_condition\" is null or \"workshops\".\"discount_price_paise\" is not null)"
-        },
         "workshops_trial_days_valid": {
           "name": "workshops_trial_days_valid",
           "value": "\"workshops\".\"free_trial_days\" is null or (\"workshops\".\"free_trial_days\" >= 1 and \"workshops\".\"free_trial_days\" <= 365)"
@@ -4266,6 +4222,93 @@
         "workshops_status_valid": {
           "name": "workshops_status_valid",
           "value": "\"workshops\".\"status\" in ('APPROVED', 'DRAFT', 'ARCHIVED')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.leads": {
+      "name": "leads",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "params": {
+          "name": "params",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor": {
+          "name": "actor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "leads_dedupe_idx": {
+          "name": "leads_dedupe_idx",
+          "columns": [
+            {
+              "expression": "dedupe_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "leads_created_idx": {
+          "name": "leads_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "leads_path_valid": {
+          "name": "leads_path_valid",
+          "value": "\"leads\".\"path\" like '/%' and length(\"leads\".\"path\") <= 200"
         }
       },
       "isRLSEnabled": false

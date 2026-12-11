@@ -2,16 +2,20 @@ import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans } from 'next/font/google';
 import './globals.css';
+import './christmas.css';
 import { SITE, siteUrl } from '@/lib/site';
 import { JsonLd } from '@/components/JsonLd';
 import { organizationJsonLd, websiteJsonLd } from '@/lib/jsonld';
 import { isFairOpen } from '@/lib/fair-settings';
 import { Header } from '@/components/Header';
+import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
 import { Footer } from '@/components/Footer';
 import { StoreProvider } from '@/components/StoreProvider';
 import { AuthProvider } from '@/components/AuthProvider';
 import { QueryProvider } from '@/components/QueryProvider';
 import { Analytics } from '@/components/Analytics';
+import { LeadTracker } from '@/components/LeadTracker';
+import { getLeadKeys } from '@/lib/lead-settings';
 import { EngagementPopup } from '@/components/EngagementPopup';
 import { getPopupWorkshops } from '@/lib/popup-workshops';
 import { hostConfig } from '@/lib/hosts';
@@ -47,11 +51,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = { themeColor: '#c8553d', colorScheme: 'light dark', width: 'device-width', initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [theme, fairOpen, wording, popupWorkshops] = await Promise.all([getRenderTheme(), isFairOpen(), getCatalogWording(), getPopupWorkshops()]);
+  const [theme, fairOpen, wording, popupWorkshops, leadKeys] = await Promise.all([getRenderTheme(), isFairOpen(), getCatalogWording(), getPopupWorkshops(), getLeadKeys()]);
   return (
     <html lang="en-IN" data-scroll-behavior="smooth" className={sans.variable} data-festival={theme.preset} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeInitScript }} /><ThemeHead preset={theme.preset} css={theme.css} /></head>
       <body>
+        {theme.preset === 'christmas' && <ChristmasSnow />}
         <a className="skip-link" href="#main">Skip to content</a>
         <JsonLd data={[organizationJsonLd(siteCopy(wording).description), websiteJsonLd()]} />
         <AuthProvider>
@@ -66,6 +71,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </AuthProvider>
         <Footer />
         {theme.previewing && <ThemePreviewBar />}
+        <Suspense fallback={null}><LeadTracker keys={leadKeys} dashboardHost={hostConfig().dashboardHost} /></Suspense>
         <Suspense fallback={null}><Analytics measurementId={process.env.GA_MEASUREMENT_ID} dashboardHost={hostConfig().dashboardHost} /></Suspense>
       </body>
     </html>
