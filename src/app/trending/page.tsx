@@ -39,11 +39,11 @@ export default async function TrendingPage() {
         <h1>Trending {wording.finds}</h1>
         <p>The products people are viewing, contacting makers about and liking most right now, one favourite from each artist.</p>
       </div>
-      {trends && <TrendsBlock data={trends} />}
       <section className="section" aria-labelledby={trends ? 'trending-picks-h' : undefined}>
         {trends && <div className="section-heading"><div><h2 id="trending-picks-h">{SITE.name} picks</h2></div></div>}
         <ProductGrid products={await trending({ limit: 24 })} emptyMessage="Nothing is trending yet. Like a product to start the trend." />
       </section>
+      {trends && <TrendsBlock data={trends} />}
       {workshops.length > 0 && (
         <section className="section" id="workshops" aria-labelledby="trending-ws-h">
           <div className="section-heading">

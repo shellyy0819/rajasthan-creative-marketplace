@@ -14,15 +14,8 @@
   background: #140e0c;
   color: #f6efe3;
   isolation: isolate;
-  grid-template-columns: minmax(0, 560px) 1fr;
-}
-[data-festival="christmas"] .hero::before {
-  content: "";
-  position: absolute;
-  inset: 0 40% 0 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgba(20, 12, 10, 0.84) 0%, rgba(20, 12, 10, 0.58) 60%, rgba(20, 12, 10, 0) 100%);
+  grid-template-columns: 1fr;
+  --hero-h: calc(100svh - var(--topbar-h) - var(--xm-gap));
 }
 [data-festival="christmas"] .hero-art {
   position: absolute;
@@ -30,36 +23,58 @@
   z-index: 0;
   height: auto;
   display: block;
-  background: #140e0c url("/christmas/hero-poster.jpg") 70% center / cover no-repeat;
+  background: #140e0c url("/christmas/hero-room-v3.jpg") center / cover no-repeat;
 }
 [data-festival="christmas"] .hero-art > .hero-stall { display: none; }
-[data-festival="christmas"] .hero-copy { z-index: 2; pointer-events: none; }
+/* The room is the whole hero: no words over it, just the two buttons, in the middle under the tree. */
+[data-festival="christmas"] .hero-copy > .eyebrow,
+[data-festival="christmas"] .hero-copy > h1,
+[data-festival="christmas"] .hero-copy > p,
+[data-festival="christmas"] .hero-proof { display: none; }
+/* They sit at the foot of the picture, under the presents, on the front edge of the rug (95% of the way down the still). The still is a 16/9 picture shown with `cover`, centred, so its height is
+   the larger of the hero's height and a 16/9 picture as wide as the screen; the live scene is framed the same way, so the buttons stay at the foot of the picture at every size (never lower than the hero's own edge). */
+[data-festival="christmas"] .hero-copy { position: absolute; left: 0; right: 0; bottom: max(16px, calc(var(--hero-h) / 2 - 0.45 * max(var(--hero-h), 56.25vw))); z-index: 2; display: flex; justify-content: center; pointer-events: none; }
 [data-festival="christmas"] .hero-copy a,
 [data-festival="christmas"] .hero-copy button { pointer-events: auto; }
-[data-festival="christmas"] .hero h1 { color: #f6efe3; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5); }
-[data-festival="christmas"] .hero h1 em,
-[data-festival="christmas"] .hero .eyebrow { color: var(--xm-gold); }
-[data-festival="christmas"] .hero-copy > p,
-[data-festival="christmas"] .hero-proof { color: #e3dac9; }
+[data-festival="christmas"] .hero-actions { margin: 0; justify-content: center; }
 [data-festival="christmas"] .hero .button.primary { background: var(--orange); color: #fffdf9; }
-[data-festival="christmas"] .hero .button.outline { color: #f6efe3; border-color: rgba(255, 236, 200, 0.35); background: rgba(255, 255, 255, 0.06); }
+[data-festival="christmas"] .hero .button.outline { color: #f6efe3; border-color: rgba(255, 236, 200, 0.5); background: rgba(20, 12, 10, 0.62); backdrop-filter: blur(3px); }
 [data-festival="christmas"] .hero .button.outline:hover { border-color: var(--xm-gold); color: var(--xm-gold); }
 
 .xmas-room { position: absolute; inset: 0; overflow: hidden; }
-.xmas-room-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% center; transition: opacity 0.6s; }
+.xmas-room-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: opacity 0.9s ease; }
 .xmas-room.is-live .xmas-room-poster { opacity: 0; }
 .xmas-room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
 .xmas-room-canvas:active { cursor: grabbing; }
 .xmas-room-hint { position: absolute; right: 22px; top: 18px; margin: 0; font-size: 11px; line-height: 1.5; text-align: right; color: #e3dac9; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); pointer-events: none; }
 .xmas-room-cap { position: absolute; right: 22px; top: 76px; padding: 6px 13px; border-radius: 30px; background: rgba(24, 18, 16, 0.72); border: 1px solid rgba(255, 236, 200, 0.2); color: #f6efe3; font-size: 12px; font-weight: 700; line-height: 1.2; }
 .xmas-room-cap[hidden] { display: none; }
+/* A "Click To Shop" pill belongs to each product card on the tree. The scene moves it every frame (transform) and hides it (visibility) while its card faces away.
+   It shows only while its card is hovered (the room adds is-hover) or the pill has keyboard focus; until then it takes no clicks, so it never gets in the way of turning the room. */
+.xmas-shop { position: absolute; left: 0; top: 0; z-index: 3; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.1s ease-out; white-space: nowrap; padding: 6px 12px; border-radius: 30px; background: rgba(240, 236, 230, 0.88); color: #252a24; font: 700 11px/1.2 var(--font-sans); text-decoration: none; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); backdrop-filter: blur(2px); }
+.xmas-shop.is-hover, .xmas-shop:focus-visible { opacity: 1; pointer-events: auto; }
+.xmas-shop:hover { background: #fffdf9; }
 
 @media (max-width: 900px) {
-  [data-festival="christmas"] .hero { grid-template-columns: 1fr; padding-bottom: 0; }
-  [data-festival="christmas"] .hero::before { display: none; }
-  [data-festival="christmas"] .hero-copy { pointer-events: auto; }
-  [data-festival="christmas"] .hero-art { position: relative; inset: auto; height: min(86vw, 480px); margin: 34px calc(50% - 50vw) 0; }
-  .xmas-room-hint { display: none; }
+  [data-festival="christmas"] .hero { grid-template-columns: 1fr; padding: 0; min-height: 0; --room-h: min(140vw, 680px); }
+  /* The room comes first on a phone or tablet, so the tree is the first thing seen. The room is framed like a cover image, so a taller box also makes the tree larger (about 1.6x what it was at 86vw).
+     The side margins make it run edge to edge, and it ends where the next section starts, with no gap. The tree is in the middle of the still, so cropping both sides equally keeps it there. The buttons sit on the room, at its foot under the presents. */
+  [data-festival="christmas"] .hero-art { order: -1; position: relative; inset: auto; height: var(--room-h); margin: 0 calc(50% - 50vw); }
+  [data-festival="christmas"] .hero-copy { top: calc(0.95 * var(--room-h)); bottom: auto; transform: translateY(-100%); padding: 0 6%; pointer-events: none; }
+  .xmas-room-hint { right: 14px; top: 12px; }
+}
+
+/* On a phone the two buttons sit on the room, so they are slimmer than the page's usual ones and have more of the width, which keeps "Explore Handmade" on one line. */
+@media (max-width: 600px) {
+  [data-festival="christmas"] .hero-copy { padding: 0 3%; }
+  .xmas-room-hint { display: none; }   /* "Drag to look around / Tap a product": left out on a phone, where the room is small and the words sit over it */
+  [data-festival="christmas"] .hero .hero-actions { gap: 8px; width: 100%; max-width: 420px; }   /* the row is the width of the room, not of its contents, so each button has half of it */
+  [data-festival="christmas"] .hero .hero-actions .button { padding: 8px 6px; gap: 4px; }
+}
+
+/* The intro under the room, on a tablet: the space above its first line equals the space below its last line, which is the intro's own padding plus the 64px the next block starts with. */
+@media (min-width: 601px) and (max-width: 900px) {
+  [data-festival="christmas"] .intro { padding-top: 70px; padding-bottom: 13px; }
 }
 
 /* ---- Snow over the whole site ---- */
@@ -83,6 +98,14 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   html[data-festival="christmas"]:not([data-theme="light"]) { --xm-garland: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 1280 46%22 preserveAspectRatio=%22xMidYMin slice%22%3E%3Cdefs%3E%3Cg id=%22bow%22%3E%3Cpath d=%22M44 50L22 104L37 97L45 108L53 56Z%22 fill=%22%236e1522%22/%3E%3Cpath d=%22M56 50L78 104L63 97L55 108L47 56Z%22 fill=%22%237d1a29%22/%3E%3Cpath d=%22M50 40C30 12 4 14 3 38C2 60 28 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Cpath d=%22M50 40C70 12 96 14 97 38C98 60 72 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Crect x=%2242%22 y=%2236%22 width=%2216%22 height=%2218%22 rx=%225%22 fill=%22%23a32337%22/%3E%3C/g%3E%3Cpath id=%22g%22 d=%22M-10 14Q320 40 640 16Q960 -6 1290 16%22 fill=%22none%22/%3E%3Cfilter id=%22b%22%3E%3CfeColorMatrix type=%22matrix%22 values=%221.9 .3 .3 0 0  .1 1 .1 0 0  .1 .1 1 0 0  0 0 0 1 0%22/%3E%3C/filter%3E%3C/defs%3E%3Cg fill=%22none%22 stroke-linecap=%22round%22%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23c4b598%22 stroke-width=%229.5%22 stroke-dasharray=%220 11%22 transform=%22translate(1 6)%22/%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23fffaf0%22 stroke-width=%228%22 stroke-dasharray=%220 11%22 transform=%22translate(0 4)%22/%3E%3C/g%3E%3Cg filter=%22url(%23b)%22%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(190 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(617 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(1044 -8) scale(.46)%22/%3E%3C/g%3E%3C/svg%3E"); }
 }
 @media (max-width: 600px) { html[data-festival="christmas"] { --xm-gap: 30px; } }
+/* On a phone only a slice of the garland shows (it is cropped, not scaled), so its sag would read as a slant: the same garland on a straight line. */
+@media (max-width: 600px) {
+  html[data-festival="christmas"] { --xm-garland: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 1280 46%22 preserveAspectRatio=%22xMidYMin slice%22%3E%3Cdefs%3E%3Cg id=%22bow%22%3E%3Cpath d=%22M44 50L22 104L37 97L45 108L53 56Z%22 fill=%22%236e1522%22/%3E%3Cpath d=%22M56 50L78 104L63 97L55 108L47 56Z%22 fill=%22%237d1a29%22/%3E%3Cpath d=%22M50 40C30 12 4 14 3 38C2 60 28 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Cpath d=%22M50 40C70 12 96 14 97 38C98 60 72 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Crect x=%2242%22 y=%2236%22 width=%2216%22 height=%2218%22 rx=%225%22 fill=%22%23a32337%22/%3E%3C/g%3E%3Cpath id=%22g%22 d=%22M-10 14L1290 16%22 fill=%22none%22/%3E%3C/defs%3E%3Cg fill=%22none%22 stroke-linecap=%22round%22%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23c4b598%22 stroke-width=%229.5%22 stroke-dasharray=%220 11%22 transform=%22translate(1 6)%22/%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23fffaf0%22 stroke-width=%228%22 stroke-dasharray=%220 11%22 transform=%22translate(0 4)%22/%3E%3C/g%3E%3Cg%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(190 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(617 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(1044 -8) scale(.46)%22/%3E%3C/g%3E%3C/svg%3E"); --xm-gap: 40px; }
+  html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 1280 46%22 preserveAspectRatio=%22xMidYMin slice%22%3E%3Cdefs%3E%3Cg id=%22bow%22%3E%3Cpath d=%22M44 50L22 104L37 97L45 108L53 56Z%22 fill=%22%236e1522%22/%3E%3Cpath d=%22M56 50L78 104L63 97L55 108L47 56Z%22 fill=%22%237d1a29%22/%3E%3Cpath d=%22M50 40C30 12 4 14 3 38C2 60 28 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Cpath d=%22M50 40C70 12 96 14 97 38C98 60 72 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Crect x=%2242%22 y=%2236%22 width=%2216%22 height=%2218%22 rx=%225%22 fill=%22%23a32337%22/%3E%3C/g%3E%3Cpath id=%22g%22 d=%22M-10 14L1290 16%22 fill=%22none%22/%3E%3Cfilter id=%22b%22%3E%3CfeColorMatrix type=%22matrix%22 values=%221.9 .3 .3 0 0  .1 1 .1 0 0  .1 .1 1 0 0  0 0 0 1 0%22/%3E%3C/filter%3E%3C/defs%3E%3Cg fill=%22none%22 stroke-linecap=%22round%22%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23c4b598%22 stroke-width=%229.5%22 stroke-dasharray=%220 11%22 transform=%22translate(1 6)%22/%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23fffaf0%22 stroke-width=%228%22 stroke-dasharray=%220 11%22 transform=%22translate(0 4)%22/%3E%3C/g%3E%3Cg filter=%22url(%23b)%22%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(190 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(617 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(1044 -8) scale(.46)%22/%3E%3C/g%3E%3C/svg%3E"); }
+  @media (prefers-color-scheme: dark) {
+    html[data-festival="christmas"]:not([data-theme="light"]) { --xm-garland: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 xmlns:xlink=%22http://www.w3.org/1999/xlink%22 viewBox=%220 0 1280 46%22 preserveAspectRatio=%22xMidYMin slice%22%3E%3Cdefs%3E%3Cg id=%22bow%22%3E%3Cpath d=%22M44 50L22 104L37 97L45 108L53 56Z%22 fill=%22%236e1522%22/%3E%3Cpath d=%22M56 50L78 104L63 97L55 108L47 56Z%22 fill=%22%237d1a29%22/%3E%3Cpath d=%22M50 40C30 12 4 14 3 38C2 60 28 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Cpath d=%22M50 40C70 12 96 14 97 38C98 60 72 58 50 46Z%22 fill=%22%238a1c2c%22/%3E%3Crect x=%2242%22 y=%2236%22 width=%2216%22 height=%2218%22 rx=%225%22 fill=%22%23a32337%22/%3E%3C/g%3E%3Cpath id=%22g%22 d=%22M-10 14L1290 16%22 fill=%22none%22/%3E%3Cfilter id=%22b%22%3E%3CfeColorMatrix type=%22matrix%22 values=%221.9 .3 .3 0 0  .1 1 .1 0 0  .1 .1 1 0 0  0 0 0 1 0%22/%3E%3C/filter%3E%3C/defs%3E%3Cg fill=%22none%22 stroke-linecap=%22round%22%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23c4b598%22 stroke-width=%229.5%22 stroke-dasharray=%220 11%22 transform=%22translate(1 6)%22/%3E%3Cuse xlink:href=%22%23g%22 stroke=%22%23fffaf0%22 stroke-width=%228%22 stroke-dasharray=%220 11%22 transform=%22translate(0 4)%22/%3E%3C/g%3E%3Cg filter=%22url(%23b)%22%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(190 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(617 -8) scale(.46)%22/%3E%3Cuse xlink:href=%22%23bow%22 transform=%22translate(1044 -8) scale(.46)%22/%3E%3C/g%3E%3C/svg%3E"); }
+  }
+}
 [data-festival="christmas"] .topbar { margin-bottom: var(--xm-gap); }
 [data-festival="christmas"] #main { position: relative; }
 [data-festival="christmas"] #main::before {
@@ -96,7 +119,7 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   pointer-events: none;
   background: var(--xm-garland) center top / cover no-repeat;
 }
-[data-festival="christmas"] .hero { min-height: calc(100svh - var(--topbar-h) - var(--xm-gap)); }
+@media (min-width: 901px) { [data-festival="christmas"] .hero { min-height: var(--hero-h); } }
 [data-festival="christmas"] .site-footer { position: relative; }
 [data-festival="christmas"] .site-footer::before {
   content: "";
@@ -110,6 +133,31 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
 }
 
 /* ---- Home sections: a gold star on a hairline opens each block ---- */
+/* The space above the star equals the space below it, in every block and at every width. The block above ends 32px of padding short of its content (.why and .section
+   are set to 32px at the bottom here, whatever their own size), so the star block's top padding is the gap minus 32px, and the star keeps the gap below. */
+[data-festival="christmas"] { --star-gap: 48px; }
+[data-festival="christmas"] .why,
+[data-festival="christmas"] #shop,
+[data-festival="christmas"] #trending,
+[data-festival="christmas"] #trending-workshops {
+  padding-top: calc(var(--star-gap) - 32px);
+  padding-bottom: 32px;
+}
+/* On a phone the blocks sit closer: 20px of padding at the top and bottom of each (32px otherwise) and a 24px star gap (48px otherwise), so the space above the star is still the space below it
+   (20px of the block above + 4px of this block's top padding = 24px). The maker call to action and the places list tighten the same way, and the intro moves to the foot of the page, just above the footer. */
+@media (max-width: 600px) {
+  [data-festival="christmas"] { --star-gap: 24px; }
+  [data-festival="christmas"] .section,
+  [data-festival="christmas"] .why { padding-top: 20px; padding-bottom: 20px; }
+  [data-festival="christmas"] .why,
+  [data-festival="christmas"] #shop,
+  [data-festival="christmas"] #trending,
+  [data-festival="christmas"] #trending-workshops { padding-top: calc(var(--star-gap) - 20px); padding-bottom: 20px; }
+  [data-festival="christmas"] .maker-cta { margin-top: 24px; margin-bottom: 24px; }
+  [data-festival="christmas"] .place-groups { padding-bottom: 36px; }
+  [data-festival="christmas"] #main { display: flex; flex-direction: column; }
+  [data-festival="christmas"] .intro { order: 99; }
+}
 [data-festival="christmas"] .why::before,
 [data-festival="christmas"] #shop::before,
 [data-festival="christmas"] #trending::before,
@@ -117,7 +165,7 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   content: "";
   display: block;
   height: 22px;
-  margin-bottom: 34px;
+  margin-bottom: var(--star-gap);
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'%3E%3Cpolygon points='12,2 14.6,8.6 21.5,9.2 16.2,13.8 17.9,20.6 12,17 6.1,20.6 7.8,13.8 2.5,9.2 9.4,8.6' fill='%23b8924a'/%3E%3C/svg%3E") center / 22px 22px no-repeat,
     linear-gradient(var(--line), var(--line)) left center / calc(50% - 22px) 1px no-repeat,
@@ -133,7 +181,9 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
 }
 
 /* ---- Places: each state is a card with a bunting edge on top, in red, pine and gold in turn ---- */
-[data-festival="christmas"] .place-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+/* Every card is as tall as the tallest one (the nav rule centres grid items, so stretch them and give every row the same height). On a phone the cards are one column
+   and keep their own height, so a state with one city is not padded to the height of one with four. */
+[data-festival="christmas"] .place-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: stretch; grid-auto-rows: 1fr; }
 [data-festival="christmas"] .place-group {
   --trim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='26' viewBox='0 0 24 26'%3E%3Cpath d='M0 0h24L12 26z' fill='%23a32337'/%3E%3C/svg%3E");
   background: var(--card-2);
@@ -153,7 +203,7 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   [data-festival="christmas"] .place-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  [data-festival="christmas"] .place-groups { grid-template-columns: 1fr; }
+  [data-festival="christmas"] .place-groups { grid-template-columns: 1fr; grid-auto-rows: auto; }
 }
 
 /* ---- Maker pages: the stall awning is red and cream, and a price is a red tag ---- */

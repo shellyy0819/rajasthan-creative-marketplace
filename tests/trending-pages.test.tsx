@@ -75,7 +75,7 @@ describe('/trending page, market trends block', () => {
   });
   const text = (el: Element) => el.textContent ?? '';
 
-  it('with a published digest shows the block above the product grid, and the grid gets a picks heading from the site name', async () => {
+  it('with a published digest shows the picks grid first, then the block, and the grid gets a picks heading from the site name', async () => {
     const { SITE } = await import('@/lib/site');
     const Page = (await import('@/app/trending/page')).default;
     await recordEvent({ productId: 'p1', type: 'contact', actor: 'h:a' });
@@ -84,15 +84,15 @@ describe('/trending page, market trends block', () => {
     const block = document.querySelector('.trends-block')!;
     const grid = document.querySelector('.product-grid')!;
     expect(block).toBeTruthy();
-    expect(block.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grid.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: `${SITE.name} picks` })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: /^Trending / })).toBeTruthy();       // the existing title stays
     expect(document.querySelectorAll('.product-card')).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 2, name: 'Crafts to look at' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Workshops on the rise' })).toBeTruthy();
-    // order of the page: head, the block, the product grid
+    // order of the page: head, the product grid (picks), the block
     const order = Array.from(document.querySelectorAll('.page-head, .trends-block, .product-grid'));
-    expect(order.map(e => e.className.split(' ')[0])).toEqual(['page-head', 'trends-block', 'product-grid']);
+    expect(order.map(e => e.className.split(' ')[0])).toEqual(['page-head', 'product-grid', 'trends-block']);
   });
   it('with no digest the page is as before: no block, no picks heading', async () => {
     const Page = (await import('@/app/trending/page')).default;

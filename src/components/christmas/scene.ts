@@ -11,12 +11,29 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 
 // ---------- paintings (shared) ----------
-let ART = [] as { n: string; u: string }[];
-/** Nine frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
-function setArt(paintings: { name: string; url: string }[]) {
-  ART = Array.from({ length: 9 }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url } : { n: 'Painting', u: '' }; });
+/** The page's font stack, for the lettering drawn on the cards. */
+let FONT = 'system-ui, sans-serif';
+let ART = [] as { n: string; u: string; s: string; l: string }[];
+/** How many cards hang on the tree (the room shows the same number of Click To Shop pills, see CARDS in ChristmasRoom.tsx). */
+const CARD_COUNT = 12;
+const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = CARD_COUNT * FADE_GAP_MS + 200;
+const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
+let slotAt = 0;
+/** Settles when the scene has drawn its first frames; photos wait for it. */
+let whenReadyP: Promise<void> = Promise.resolve();
+function fadeInSlot(run: (done: () => void) => void) {
+  const now = performance.now();
+  slotAt = Math.max(slotAt, now) + FADE_GAP_MS;
+  setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
 }
-function addPaintings(THREE, tree, envR, domEl, camera, capEl){
+/** Twelve frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
+function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[]) {
+  ART = Array.from({ length: CARD_COUNT }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
+}
+/** What pick() answers for a gift box (cards are 0 to 11). */
+const GIFT = 100;
+function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, onGift, giftMeshes){
   const W = 0.62, H = 0.78, DROP = 0.2, items = [], halos = [];
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b160, metalness: 1, roughness: 0.3 });
   const paper = new THREE.MeshBasicMaterial({ color: 0x8a857a });
@@ -27,14 +44,49 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl){
   ART.forEach((a, i) => {
     const cv = document.createElement('canvas'); cv.width = 416; cv.height = 528;
     const g = cv.getContext('2d'); g.scale(2, 2);
-    g.fillStyle = '#fffdf9'; g.fillRect(0, 0, 208, 264);
-    g.strokeStyle = '#e5ddd1'; g.lineWidth = 2; g.strokeRect(22, 22, 164, 164);
-    g.fillStyle = '#efe6d6'; g.fillRect(24, 24, 160, 160);
-    g.lineCap = 'round'; g.strokeStyle = '#d9ceba'; g.lineWidth = 6; g.beginPath(); g.moveTo(48, 224); g.lineTo(160, 224); g.stroke();
-    g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke();
+    const drawMat = () => {
+      g.fillStyle = '#fffdf9'; g.fillRect(0, 0, 208, 264);
+      g.strokeStyle = '#e5ddd1'; g.lineWidth = 2; g.strokeRect(22, 22, 164, 164);
+      g.fillStyle = '#efe6d6'; g.fillRect(24, 24, 160, 160);
+      if (a.s) footer();
+      else { g.lineCap = 'round'; g.strokeStyle = '#d9ceba'; g.lineWidth = 6; g.beginPath(); g.moveTo(48, 224); g.lineTo(160, 224); g.stroke();
+        g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke(); }
+    };
+    // The strip under the photo: the seller's logo (their first letter on green until it loads, or if it never does) and their name.
+    const logo = new Image(); let logoOk = false;
+    const footer = () => {
+      const cx = 42, cy = 224, r = 17;
+      g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+      if (logoOk) { const k = Math.max(2 * r / logo.width, 2 * r / logo.height); g.fillStyle = '#fffdf9'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); g.drawImage(logo, cx - logo.width * k / 2, cy - logo.height * k / 2, logo.width * k, logo.height * k); }
+      else { g.fillStyle = '#405746'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); g.fillStyle = '#fffdf9'; g.font = `700 18px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(a.s.trim().charAt(0).toUpperCase(), cx, cy + 1); }
+      g.restore();
+      g.strokeStyle = '#e5ddd1'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#252a24'; g.font = `700 14px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'middle';
+      let name = a.s.trim(); const room = 208 - 70 - 14;
+      while (name.length > 1 && g.measureText(name).width > room) name = name.slice(0, -1);
+      g.fillText(name === a.s.trim() ? name : name.trimEnd() + '…', 70, cy + 1);
+    };
+    if (a.s && a.l) { logo.crossOrigin = 'anonymous'; logo.onload = () => { logoOk = true; redraw(); }; logo.src = a.l; } // a host that does not allow it just fails to load: the letter stays
+    drawMat();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const img = new Image();
-    img.onload = () => { g.drawImage(img, 24, 24, 160, 160); const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264); tex.needsUpdate = true; };
+    // Every card starts as an empty mat, the same as the still image the page shows first. A photo is drawn in once the scene is on screen,
+    // one card after another, each fading up over half a second, so nothing pops.
+    let alpha = 0, shown = false;
+    const redraw = () => {
+      drawMat();
+      if (shown) {
+        g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
+        const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
+      }
+      tex.needsUpdate = true;
+    };
+    const paintPhoto = (a) => { alpha = a; shown = true; redraw(); };
+    img.onload = () => whenReadyP.then(() => fadeInSlot(done => {
+      const t0 = performance.now();
+      const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); paintPhoto(reducedMotion ? 1 : k); if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
+      step();
+    }));
     if (a.u) img.src = a.u;
     const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xb0aba2 });
     const card = new THREE.Mesh(geo, [paper, paper, paper, paper, front, paper]);
@@ -55,18 +107,43 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl){
   const meshes = items.map(o => o.card);
   function pick(e){
     const r = domEl.getBoundingClientRect(); v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(v, camera); const h = ray.intersectObjects(meshes, false)[0]; return h ? h.object.userData.p.userData.i : -1;
+    ray.setFromCamera(v, camera); const h = ray.intersectObjects(onGift ? meshes.concat(giftMeshes) : meshes, false)[0];   // the nearest thing hit: a card in front of a gift hides it
+    return h ? (h.object.userData.p ? h.object.userData.p.userData.i : GIFT) : -1;
   }
   domEl.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   domEl.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; }
-    down = null; const k = pick(e); sel = k === sel ? -1 : k;
+    down = null; const k = pick(e);
+    if (onOpen) { if (k === GIFT) onGift(); else if (k >= 0) onOpen(k); return; }   // a tap on a card opens its product page; a tap on a gift box opens a random product
+    sel = k === sel ? -1 : k;
     items.forEach((o, j) => { o.grp.userData.tgt = j === sel ? 1.22 : 1; });
     if (capEl) { capEl.textContent = sel >= 0 ? ART[sel].n : ''; capEl.style.display = sel >= 0 ? 'block' : 'none'; }
   });
-  let lastMove = 0;
-  domEl.addEventListener('pointermove', e => { const n = performance.now(); if (n - lastMove < 80 || e.buttons) return; lastMove = n; domEl.style.cursor = pick(e) >= 0 ? 'pointer' : 'grab'; });
-  return { update(t, still){
+  // Which card the pointer is over (a mouse or pen; a finger has no hover, it taps). Dragging the room clears it. It is cleared only when the pointer leaves the whole
+  // box, not the canvas, so moving onto the Click To Shop pill (a sibling of the canvas) keeps it.
+  let lastMove = 0, hov = -1;
+  const setHover = k => { if (k !== hov) { hov = k; onHover && onHover(k); } };
+  domEl.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    if (e.buttons) { setHover(-1); return; }
+    const n = performance.now(); if (n - lastMove < 40) return; lastMove = n;
+    const k = pick(e); domEl.style.cursor = k >= 0 ? 'pointer' : 'grab'; setHover(k === GIFT ? -1 : k);   // a gift has no pill
+  });
+  (domEl.parentElement || domEl).addEventListener('pointerleave', () => setHover(-1));
+  // Where each hanging card is on screen (pixels from the top left of the box), and whether its picture faces the visitor, so a label can sit over it.
+  const wp = new THREE.Vector3(), nv = new THREE.Vector3(), cv3 = new THREE.Vector3();
+  function project(w, h){
+    camera.updateMatrixWorld();
+    return items.map(o => {
+      o.card.getWorldPosition(wp);
+      nv.set(0, 0, 1).transformDirection(o.card.matrixWorld);          // the painted face is the card's +z side
+      cv3.copy(camera.position).sub(wp).normalize();
+      wp.project(camera);
+      const on = nv.dot(cv3) > 0.35 && wp.z < 1 && Math.abs(wp.x) < 1.05 && Math.abs(wp.y) < 1.05;
+      return { x: (wp.x + 1) / 2 * w, y: (1 - wp.y) / 2 * h, on };
+    });
+  }
+  return { project, update(t, still){
     halos.forEach((h, k) => { h.material.opacity = still ? .5 : .45 + Math.sin(t * 1.6 + k * 1.9) * .1; });
     items.forEach(o => { const u = o.grp.userData; u.s += (u.tgt - u.s) * 0.18; o.grp.scale.setScalar(u.s); o.grp.rotation.z = still ? 0 : Math.sin(t * 0.8 + u.ph) * 0.04; });
   } };
@@ -78,7 +155,12 @@ function artSquare(THREE, i){
   const g = cv.getContext('2d'); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const img = new Image();
-  img.onload = () => { g.drawImage(img, 0, 0, 256, 256); tex.needsUpdate = true; };
+  // The wall frames come after the cards on the tree: the tree is what the visitor is looking at.
+  img.onload = () => whenReadyP.then(() => setTimeout(() => fadeInSlot(done => {
+    const t0 = performance.now();
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256); g.globalAlpha = reducedMotion ? 1 : k; g.drawImage(img, 0, 0, 256, 256); g.globalAlpha = 1; tex.needsUpdate = true; if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
+    step();
+  }), WALL_AFTER_MS));
   if (ART[i].u) img.src = ART[i].u;
   return tex;
 }
@@ -275,8 +357,11 @@ function buildRoom(C){
 
 export function createChristmasRoom(canvas: HTMLCanvasElement, root: HTMLElement, opts: RoomOptions): RoomApi | null {
   setArt(opts.paintings);
+  let markReady: () => void = () => {};
+  slotAt = 0; whenReadyP = new Promise<void>(res => { markReady = res; });
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+FONT = getComputedStyle(document.body).getPropertyValue('--font-sans').trim() || 'system-ui, sans-serif'; // the site's one font (DM Sans), by its token
 const W0 = root.clientWidth || 480, H0 = root.clientHeight || 528;
 const small = W0 < 420;
 
@@ -574,7 +659,8 @@ function setBaubles(k){
   });
 }
 
-const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'));
+const giftMeshes = [];   // every part of every gift box, filled below, so a tap on one can be told from a tap on the room
+const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen, k => { controls.autoRotate = k < 0 && !reduce && opts.spin !== false; opts.onHover && opts.onHover(k); }, opts.onGift, giftMeshes); // the room holds still while a card is hovered, so its pill stays under the pointer
 // ---------- presents ----------
 const presents = new THREE.Group(); scene.add(presents);
 const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9ae55, metalness: 0.7, roughness: 0.3 });
@@ -602,6 +688,7 @@ gifts.forEach(g => {
   }
   const knot = new THREE.Mesh(new THREE.SphereGeometry(Math.min(g.w, g.d) * 0.07, 12, 10), rm); knot.position.y = g.h + Math.min(g.w, g.d) * 0.06; grp.add(knot);
   grp.position.set(g.x, 0.008, g.z); grp.rotation.y = g.ry; presents.add(grp);
+  grp.traverse(o => { if (o.isMesh) giftMeshes.push(o); });
 });
 
 // ---------- snow ----------
@@ -620,6 +707,23 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.38, 0.5, 
 composer.addPass(bloom); composer.addPass(new OutputPass());
 
 // ---------- API ----------
+/**
+ * With `cover`, the camera frames the scene exactly as the still image is framed by `object-fit: cover` (the image is `cover.aspect` wide, `cover.x` is
+ * how far across it the crop sits, `cover.shift` how far the room was slid sideways when it was photographed). Whatever the size of the box, the live
+ * scene then starts on the very picture the visitor is already looking at.
+ */
+function frameCamera(w, h){
+  const c = opts.cover;
+  if (c) {
+    const fullW = Math.max(w, h * c.aspect), fullH = fullW / c.aspect;
+    camera.aspect = c.aspect;
+    const cx = typeof c.x === 'function' ? c.x(w, h) : c.x;
+    camera.setViewOffset(fullW, fullH, (fullW - w) * cx - fullW * (c.shift ?? 0), (fullH - h) / 2, w, h);
+  } else {
+    camera.aspect = w / h; const SH = opts.shift ?? 0; if (SH) camera.setViewOffset(w, h, -w * SH, 0, w, h); else camera.clearViewOffset();
+  }
+  camera.updateProjectionMatrix();
+}
 const api = {
   setLights: v => setLightMode(v),
   setBaubles: v => setBaubles(v),
@@ -627,7 +731,7 @@ const api = {
   setSpin: on => { controls.autoRotate = on; },
   resize(){
     const w = root.clientWidth || W0, h = root.clientHeight || H0;
-    camera.aspect = w / h; const SH = opts.shift ?? 0; if (SH) camera.setViewOffset(w, h, -w * SH, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+    frameCamera(w, h);
     renderer.setSize(w, h, false); composer.setSize(w, h); bloom.setSize(w, h);
   },
   dispose(){ stopped = true; ro.disconnect(); io.disconnect(); controls.dispose(); renderer.dispose(); }
@@ -655,8 +759,11 @@ function frame(){
     }
     snowGeo.attributes.position.needsUpdate = true;
   }
+  if (opts.onLabels) opts.onLabels(paint.project(root.clientWidth || W0, root.clientHeight || H0));
   composer.render();
+  if (++framesDrawn === 3) { markReady(); opts.onReady?.(); }
 }
+let framesDrawn = 0;
 function loop(){
   if (stopped) return;
   if (!canvas.isConnected){ api.dispose(); io.disconnect(); return; }
@@ -674,12 +781,24 @@ return api;
 
 
 export type RoomOptions = {
-  /** Photos for the nine hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
-  paintings: { name: string; url: string }[];
+  /** Photos for the twelve hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
+  paintings: { name: string; url: string; seller?: string; logo?: string }[];
   lights?: 'warm' | 'multi' | 'cool';
   baubles?: 'red' | 'gold' | 'silver' | 'blue' | 'mixed';
   /** Slides the 3D scene sideways by this fraction of the width, leaving room for text on the left. */
   shift?: number;
   spin?: boolean;
+  /** Frame the scene like a still image of this shape shown with `object-fit: cover`; see frameCamera in the scene. */
+  cover?: { aspect: number; x: number | ((w: number, h: number) => number); shift?: number };
+  /** Called once, after the first frames are drawn: the moment to fade the still image out. */
+  onReady?: () => void;
+  /** Every frame: where each of the twelve hanging cards is in the box, and whether its picture faces the visitor (for the Click To Shop labels). */
+  /** A tap on a hanging card (its number, 0 to 8): the room opens that product. */
+  onOpen?: (card: number) => void;
+  /** The card under the pointer (0 to 11), or -1 when there is none. The room stops turning while there is one. */
+  onHover?: (card: number) => void;
+  /** A tap on a gift box under the tree: the room opens a random product. */
+  onGift?: () => void;
+  onLabels?: (cards: { x: number; y: number; on: boolean }[]) => void;
 };
 export type RoomApi = { setLights(v: string): void; setBaubles(v: string): void; setSnow(on: boolean): void; setSpin(on: boolean): void; resize(): void; dispose(): void };

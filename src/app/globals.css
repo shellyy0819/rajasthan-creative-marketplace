@@ -1173,7 +1173,7 @@ form label select {
   }
   nav .seller-login-btn {
     display: inline-flex;
-    padding: 10px;
+    padding: 6px;
   }
   .button {
     padding: 10px 12px;
@@ -1202,8 +1202,16 @@ form label select {
     align-items: start;
     gap: 10px;
   }
+  /* A heading with a count ("Handmade   36 finds"): the count is level with the middle of the heading, not pinned to its top edge. */
+  .section-heading:has(> .muted) {
+    align-items: center;
+    padding-top: 15px; /* the heading's own 15px top margin, moved out so both are centred on the same line */
+  }
+  .section-heading:has(> .muted) h2 {
+    margin-top: 0;
+  }
   .section-heading .muted {
-    padding-top: 20px;
+    padding-top: 0;
   }
   /* A section's "See all" link shares the small label's line (the same baseline) and never wraps. Before, it was pinned to the top of the row, 7px above the label, and broke into three lines. */
   .section-heading:has(> .text-link) {
@@ -1439,6 +1447,25 @@ form label select {
   font: 500 clamp(34px, 4.5vw, 52px)/1.1 var(--font-display);
   letter-spacing: -1.2px;
   margin: 12px 0;
+}
+.page-head .page-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* A city or state page whose list follows its count line: the section's own 64px (32px on a phone) of top padding would leave a gap there. */
+.page-head + .section {
+  padding-top: 24px;
+}
+.page-head .page-count a {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
 }
 .page-head p {
   max-width: 560px;
@@ -1713,6 +1740,14 @@ a.maker-head:hover .maker-name {
   gap: 8px;
 }
 .place-group-title a:hover { color: var(--orange); }
+/* Phones: the cities under a state sit two to a line, each pill half the width; a long name (see PlaceLink) takes the whole line, and anything still too wide is cut with an ellipsis rather than pushing its neighbour to the next line. */
+@media (max-width: 560px) {
+  .place-group .link-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .place-group .link-row a { min-width: 0; gap: 6px; padding: 8px 10px; }
+  .place-group .link-row a.lr-wide { grid-column: 1 / -1; }
+  .place-group .link-row a svg, .place-group .link-row a img { flex: none; }
+  .place-group .link-row .lr-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 @media (max-width: 900px) {
   .place-groups {
     padding-left: 5%;
@@ -3171,7 +3206,7 @@ main {
     padding: 56px 6% 64px;
   }
 }
-/* Phones: each card becomes a compact row, number and icon in a narrow left column, so the section is about two thirds as tall. */
+/* Phones: each card becomes a compact row with just its icon in a narrow left column (the number is dropped), so the section is about two thirds as tall. */
 @media (max-width: 600px) {
   .why {
     padding: 40px 6% 44px;
@@ -3187,6 +3222,9 @@ main {
     column-gap: 14px;
     padding: 16px;
     align-items: start;
+  }
+  .why-num {
+    display: none;
   }
   .why-top {
     grid-row: 1 / span 2;

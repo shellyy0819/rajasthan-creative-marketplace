@@ -62,6 +62,14 @@ describe('PlaceLink', () => {
     expect(h).toContain('<span class="lr-lead">Finds &amp; workshops </span><span class="lr-in">in</span> Mumbai');
     expect(h.replace(/<[^>]+>/g, '')).toBe('Finds &amp; workshops in Mumbai'); // the whole phrase is in the text for screen readers and search engines
   });
+  it('marks a long city name so a phone gives it a whole line; short names and state headings are left alone', () => {
+    const pill = (name: string, bare = false) => renderToStaticMarkup(<PlaceLink href="/x" lead="Finds" name={name} slug="mumbai" type="city" source="home" bare={bare} />);
+    expect(pill('Chhatrapati Sambhajinagar')).toMatch(/^<a [^>]*class="lr-wide"/);
+    expect(pill('Hyderabad Shaikpet')).toMatch(/class="lr-wide"/);
+    expect(pill('Puthanathani')).not.toContain('lr-wide');   // 12 letters still fit half a line at 360px
+    expect(pill('Mumbai')).not.toContain('lr-wide');
+    expect(pill('Chhatrapati Sambhajinagar', true)).not.toContain('lr-wide');
+  });
   it('as a group heading only the name shows, with "<lead> in" clipped in front of it', () => {
     const h = renderToStaticMarkup(<PlaceLink href="/states/maharashtra" lead="Finds & workshops" name="Maharashtra" slug="maharashtra" type="state" source="home" bare />);
     expect(h).toContain('<span class="lr-lead">Finds &amp; workshops in </span>Maharashtra');
