@@ -41,6 +41,12 @@ async function freeSlug(q: Q, name: string, state: string | undefined, osmId?: n
   return slug;
 }
 
+/**
+ * City pages that existed as a second row of the same place and were merged into the first (Mumbai and Udaipur were listed twice, 12 Dec 2026).
+ * The old address sends visitors and search engines to the surviving page, and only while no city holds that slug: a real city never gets shadowed.
+ */
+export const RETIRED_CITY_SLUGS: Readonly<Record<string, string>> = { 'mumbai-maharashtra': 'mumbai', 'udaipur-rajasthan': 'udaipur' };
+
 /** Same name and state within this distance is one place found under two OSM ids, not two cities. */
 const SAME_PLACE_KM = 50;
 
