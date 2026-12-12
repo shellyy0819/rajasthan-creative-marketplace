@@ -1,12 +1,12 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
 import { listProducts, listWorkshops } from '@/lib/catalog';
-import { getCityWithListings, stateSlug } from '@/lib/cities';
+import { getCityWithListings, RETIRED_CITY_SLUGS, stateSlug } from '@/lib/cities';
 import { isHandmade } from '@/lib/handmade';
 import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
@@ -42,8 +42,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CityPage({ params }: Props) {
-  const found = await loadCity((await params).city);
-  if (!found) notFound();
+  const slug = (await params).city;
+  const found = await loadCity(slug);
+  if (!found) {
+    const merged = Object.hasOwn(RETIRED_CITY_SLUGS, slug) ? RETIRED_CITY_SLUGS[slug] : undefined;
+    if (merged) permanentRedirect(`/cities/${merged}`);
+    notFound();
+  }
   const { city: c, products, workshops } = found;
   const city = c.name;
   // "Handmade" is claimed only when every product shown counts as handmade (same rule as the artist page).
