@@ -30,6 +30,8 @@ export type Workshop = {
   experience: string | null; certifications: string | null; freeTrial: boolean; freeTrialDays: number | null;
   makes: { title: string; text: string }[]; included: string[]; bring: string[]; minAge: number | null;
   whatsapp: string | null; instagram: string | null; website: string | null; images: string[]; prices: PriceRow[];
+  /** The host's special price (paise, below the normal price) and when it ends (ISO; absent: until changed). Public. Use activeDiscount() to see whether it applies now. */
+  discountPricePaise?: number; discountUntil?: string; discountCondition?: string;
   /** Public: the host's phone number, only when the host chose to show it. */
   publicPhone?: string;
   /** Admin-only: how staff reach the host, who added the listing and which request it came from. The public mapper never sets these. */

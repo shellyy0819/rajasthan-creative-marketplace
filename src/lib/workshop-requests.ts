@@ -13,6 +13,7 @@ import { notifyTeam } from './workshop-notify';
 import { isRequestImageUrl, storageConfig } from './storage';
 import { EMAIL_RE, bad, int, obj, oneOf, optionalText, text } from './validate';
 import { istParts } from '../db/mappers';
+import { parseDiscount } from './workshop-discount';
 import { CLASS_CONTACT_MESSAGE, isCurrent, type Make, optionalWebsite, parseListingFields, priceCache, type Level, type PriceRow, type Schedule } from './workshop-listing';
 
 import { MAX_REQUEST_IMAGES } from './workshop-requests-shared';
@@ -24,7 +25,7 @@ export const KIND_LABEL: Record<RequestKind, string> = { workshop: 'Workshop', m
 export type WorkshopRequest = {
   id: string; hostName: string; contactName: string; phone: string; phonePublic: boolean; email: string; city: string; venue: string; title: string;
   kind: RequestKind; mode: 'in_person' | 'online'; topicId?: number; topic?: string; description: string; startDate: string; endDate: string; startTime?: string; endTime?: string;
-  status: 'unverified' | 'received' | 'listed' | 'on_hold' | 'archived'; emailVerified: boolean; images: string[]; seats?: number; priceType: 'FREE' | 'PAID'; pricePaise?: number; instagram?: string; website?: string; notes?: string; createdAt: string;
+  status: 'unverified' | 'received' | 'listed' | 'on_hold' | 'archived'; emailVerified: boolean; images: string[]; seats?: number; priceType: 'FREE' | 'PAID'; pricePaise?: number; discountPricePaise?: number; discountUntil?: string; discountCondition?: string; instagram?: string; website?: string; notes?: string; createdAt: string;
   makes: Make[]; included: string[]; bring: string[]; minAge?: number;
   endsOn?: string; platform?: string; schedule?: Schedule; languages: string[]; level?: Level; experience?: string; certifications?: string; freeTrial: boolean; freeTrialDays?: number; joinLink?: string; whatsapp?: string; prices: PriceRow[]; listedWorkshopId?: string; listedStatus?: string; listedEnded?: boolean;
 };
@@ -34,6 +35,7 @@ const toRequest = (r: typeof workshopRequests.$inferSelect): WorkshopRequest => 
   kind: r.kind as RequestKind, mode: r.mode as 'in_person' | 'online', ...(r.topicId != null ? { topicId: r.topicId } : {}), description: r.description, startDate: r.startDate, endDate: r.endDate,
   ...(r.startTime ? { startTime: r.startTime } : {}), ...(r.endTime ? { endTime: r.endTime } : {}),
   ...(r.seats != null ? { seats: r.seats } : {}), priceType: r.priceType as 'FREE' | 'PAID', ...(r.pricePaise != null ? { pricePaise: r.pricePaise } : {}),
+  ...(r.discountPricePaise != null ? { discountPricePaise: r.discountPricePaise, ...(r.discountUntil ? { discountUntil: r.discountUntil.toISOString() } : {}), ...(r.discountCondition ? { discountCondition: r.discountCondition } : {}) } : {}),
   ...(r.instagram ? { instagram: r.instagram } : {}), ...(r.website ? { website: r.website } : {}), ...(r.notes ? { notes: r.notes } : {}),
   status: r.status as WorkshopRequest['status'], emailVerified: r.verifiedAt != null, images: r.images ?? [], createdAt: r.createdAt.toISOString(),
   ...(r.endsOn ? { endsOn: r.endsOn } : {}), ...(r.platform ? { platform: r.platform } : {}), ...(r.schedule ? { schedule: r.schedule as Schedule } : {}),
@@ -103,7 +105,12 @@ function requestCity(raw: Record<string, unknown>, optional: boolean): string | 
   return text(raw.city, 'city', 100);
 }
 
-export async function createWorkshopRequest(input: unknown): Promise<WorkshopRequest> {
+/**
+ * `verifiedEmail` is the address of the signed-in account, which Google already proved (sign-in needs a verified Google address). When the host types exactly that
+ * address, no code is asked: the request starts as received and the team is told at once. Any other address, and every visitor who is not signed in, still gets the
+ * emailed code, because typing an address someone else once verified proves nothing about the person typing it.
+ */
+export async function createWorkshopRequest(input: unknown, opts: { verifiedEmail?: string } = {}): Promise<WorkshopRequest & { alreadyVerified?: boolean; notified?: boolean }> {
   await purgeUnverifiedWorkshopRequests();
   const raw = obj(input);
   const phone = typeof raw.phone === 'string' ? normalizePhone(raw.phone) : undefined;
@@ -126,21 +133,29 @@ export async function createWorkshopRequest(input: unknown): Promise<WorkshopReq
   if (l.prices.length) { const c = priceCache(l.prices); priceType = c.type; pricePaise = c.type === 'PAID' ? c.pricePaise : null; }
   else if (online && raw.priceType === undefined) { priceType = 'FREE'; pricePaise = null; }
   else { priceType = oneOf(raw.priceType, 'priceType', ['FREE', 'PAID'] as const); pricePaise = priceType === 'PAID' ? int(raw.priceRupees, 'priceRupees', 1, 1_000_000) * 100 : null; }
+  // The host's optional special price: needs a paid listing, lower than the normal (lowest) price, and an end that is still ahead.
+  const discount = parseDiscount(raw.discountRupees === undefined || raw.discountRupees === null || raw.discountRupees === '' ? undefined : Number(raw.discountRupees) * 100, raw.discountUntil, priceType === 'PAID' ? pricePaise : null, { requireFuture: true, condition: raw.discountCondition });
   const seats = online || raw.seats === undefined || raw.seats === null || raw.seats === '' ? null : int(raw.seats, 'seats', 1, 100_000);
   if (l.topicId != null) {
     const [t] = await getDb().select({ id: workshopTopics.id }).from(workshopTopics).where(and(eq(workshopTopics.id, l.topicId), eq(workshopTopics.active, true)));
     if (!t) throw bad('topicId does not match a topic.');
   }
+  const alreadyVerified = !!opts.verifiedEmail && opts.verifiedEmail.trim().toLowerCase() === email.toLowerCase();
   const [row] = await getDb().insert(workshopRequests).values({
+    ...(alreadyVerified ? { status: 'received', verifiedAt: new Date() } : {}),
     hostName: text(raw.hostName, 'hostName', 150), contactName: text(raw.contactName, 'contactName', 100), phone: `+91${phone.slice(-10)}`, phonePublic, email,
     city: requestCity(raw, online), venue: online ? null : text(raw.venue, 'venue', 300), title: text(raw.title, 'title', 150),
     kind: l.kind, mode: l.mode, topicId: l.topicId, description: text(raw.description, 'description', 2000),
-    startDate, endDate, startTime: startTime ?? null, endTime: endTime ?? null, seats, priceType, pricePaise,
+    startDate, endDate, startTime: startTime ?? null, endTime: endTime ?? null, seats, priceType, pricePaise, ...discount,
     instagram: l.instagram, website: l.website, notes: optionalText(raw.notes, 'notes', 2000) ?? null, images: requestImages(raw.images),
     // No end date: the classes end on the start date.
     endsOn: online ? l.endsOn ?? startDate : null, platform: online ? l.platform : null, schedule: online ? l.schedule : null, languages: l.languages, level: l.level,
     experience: l.experience, certifications: l.certifications, makes: l.makes, included: l.included, bring: l.bring, minAge: l.minAge, freeTrial: l.freeTrial, freeTrialDays: l.freeTrialDays, joinLink: online ? l.joinLink : null, whatsapp: l.whatsapp, prices: l.prices,
   }).returning();
+  if (alreadyVerified) {
+    const request = toRequest(row);
+    return { ...request, alreadyVerified: true, notified: await notifyTeam(request, KIND_LABEL[request.kind]) };
+  }
   try {
     await issueCode(row.id, row.email);
   } catch (e) {
