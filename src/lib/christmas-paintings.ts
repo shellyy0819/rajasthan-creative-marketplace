@@ -1,3 +1,5 @@
+import { unstable_cache } from 'next/cache';
+import { PAINTINGS_TAG } from './christmas-cache';
 import { getCategoryEntry } from './category-pages';
 import { listProducts } from './catalog';
 import { productSlug } from './catalog-shared';
@@ -55,3 +57,9 @@ export async function listGiftProducts(): Promise<PaintingPhoto[]> {
     return [];
   }
 }
+
+/**
+ * The same list, kept for a few minutes and shared by every visitor instead of queried on each request. Product writes clear it with the rest of the
+ * site's cached data (revalidatePath on the layout), and the admin's "Refresh paintings" clears it by its tag.
+ */
+export const getPaintingPhotos = unstable_cache(() => listPaintingPhotos(), [PAINTINGS_TAG], { revalidate: 300, tags: [PAINTINGS_TAG] });

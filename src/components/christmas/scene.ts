@@ -10,6 +10,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 
+import { loadPhoto, setCacheVersion } from './photo-cache';
+
 // ---------- paintings (shared) ----------
 /** The page's font stack, for the lettering drawn on the cards. */
 let FONT = 'system-ui, sans-serif';
@@ -27,14 +29,21 @@ function fadeInSlot(run: (done: () => void) => void) {
   slotAt = Math.max(slotAt, now) + FADE_GAP_MS;
   setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
 }
-/** Twelve frames in all: the photos given are used in turn, and with none the frames are left as empty mats. */
-function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[]) {
+/** The wall frames' photos: the wall-only paintings first, in the biggest frames first, then the tree's paintings in turn. */
+let WALL = [] as { u: string }[];
+/** The room's wall frames in order of size, biggest first (the indices frameArt is called with). */
+const WALL_FRAMES_BY_SIZE = [4, 0, 3, 1, 2, 5, 6, 7, 8];
+/** Twelve cards in all: the photos given are used in turn, and with none the cards are left as empty mats. */
+function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[], wallOnly: { url: string }[] = []) {
   ART = Array.from({ length: CARD_COUNT }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
+  const pool = [...wallOnly.map(w => w.url), ...paintings.map(p => p.url)];
+  WALL = [];
+  WALL_FRAMES_BY_SIZE.forEach((frame, k) => { WALL[frame] = { u: pool.length ? pool[k % pool.length] : '' }; });
 }
 /** What pick() answers for a gift box (cards are 0 to 11). */
 const GIFT = 100;
 function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, onGift, giftMeshes){
-  const W = 0.62, H = 0.78, DROP = 0.2, items = [], halos = [];
+  const W = 0.62, H = 0.78, DROP = 0.2, LEAN = 0.4, items = [], halos = [];   // LEAN: how far the card's foot swings out from its hook, about the slope of the tree's side
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b160, metalness: 1, roughness: 0.3 });
   const paper = new THREE.MeshBasicMaterial({ color: 0x8a857a });
   const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const q = gc.getContext('2d'), gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,140,1)'); gr.addColorStop(.25, 'rgba(255,190,100,.45)'); gr.addColorStop(1, 'rgba(255,170,80,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); }
@@ -53,7 +62,7 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
         g.strokeStyle = '#e5ddd1'; g.beginPath(); g.moveTo(64, 240); g.lineTo(144, 240); g.stroke(); }
     };
     // The strip under the photo: the seller's logo (their first letter on green until it loads, or if it never does) and their name.
-    const logo = new Image(); let logoOk = false;
+    let logo: HTMLImageElement | null = null, logoOk = false;
     const footer = () => {
       const cx = 42, cy = 224, r = 17;
       g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
@@ -66,28 +75,29 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
       while (name.length > 1 && g.measureText(name).width > room) name = name.slice(0, -1);
       g.fillText(name === a.s.trim() ? name : name.trimEnd() + '…', 70, cy + 1);
     };
-    if (a.s && a.l) { logo.crossOrigin = 'anonymous'; logo.onload = () => { logoOk = true; redraw(); }; logo.src = a.l; } // a host that does not allow it just fails to load: the letter stays
+    if (a.s && a.l) loadPhoto(a.l, true, (im, warm) => { logo = im; logoOk = true; if (!warm) redraw(); }); // a host that does not allow it just fails to load: the letter stays
     drawMat();
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const img = new Image();
+    let img: HTMLImageElement | null = null;
     // Every card starts as an empty mat, the same as the still image the page shows first. A photo is drawn in once the scene is on screen,
     // one card after another, each fading up over half a second, so nothing pops.
     let alpha = 0, shown = false;
     const redraw = () => {
       drawMat();
-      if (shown) {
+      if (shown && img) {
         g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
         const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
       }
       tex.needsUpdate = true;
     };
     const paintPhoto = (a) => { alpha = a; shown = true; redraw(); };
-    img.onload = () => whenReadyP.then(() => fadeInSlot(done => {
+    const fadeIn = () => whenReadyP.then(() => fadeInSlot(done => {
       const t0 = performance.now();
       const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); paintPhoto(reducedMotion ? 1 : k); if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
       step();
     }));
-    if (a.u) img.src = a.u;
+    // A photo this tab has already loaded is drawn at once; a new one fades in when its turn comes.
+    if (a.u) loadPhoto(a.u, false, (im, warm) => { img = im; if (warm) paintPhoto(1); else fadeIn(); });
     const front = new THREE.MeshBasicMaterial({ map: tex, color: 0xb0aba2 });
     const card = new THREE.Mesh(geo, [paper, paper, paper, paper, front, paper]);
     card.castShadow = true; card.position.set(0, -(DROP + H / 2), 0);
@@ -96,10 +106,13 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
     const bulb = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.3, .6), toneMapped: false })); bulb.position.set(0, -DROP - 0.075, 0.03);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.scale.setScalar(0.2); halo.position.copy(bulb.position);
     const grp = new THREE.Group(); grp.add(card, str, clip, bulb, halo); halos.push(halo);
+    // The card hangs from a hook on a branch: the hook sits in the needles at the tree's edge at the hook's own height (the tree is narrower up there than
+    // at the card's middle), and the card lies back against the slope of the tree below it, so nothing floats in the air.
     const t = i / (ART.length - 1), y = 1.7 + t * 2.15, ang = i * 2.39996 + 0.4;
-    const ay = y + H / 2 + DROP, r = envR(y) * 0.9 + 0.16;
+    const ay = y + H / 2 + DROP, r = envR(ay) * 0.9 + 0.02;
     grp.position.set(Math.cos(ang) * r, ay, Math.sin(ang) * r);
-    grp.rotation.y = Math.PI / 2 - ang + (i % 2 ? 0.06 : -0.06); grp.rotation.x = -0.15;
+    grp.rotation.order = 'YXZ';   // turn to face outwards first, then lean: the lean is then towards the tree's axis for every card, not only the one facing the camera
+    grp.rotation.y = Math.PI / 2 - ang + (i % 2 ? 0.06 : -0.06); grp.rotation.x = -LEAN;
     grp.userData = { i, ph: i * 1.7, s: 1, tgt: 1 };
     card.userData.p = grp; tree.add(grp); items.push({ grp, card });
   });
@@ -154,14 +167,14 @@ function artSquare(THREE, i){
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
   const g = cv.getContext('2d'); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const img = new Image();
-  // The wall frames come after the cards on the tree: the tree is what the visitor is looking at.
-  img.onload = () => whenReadyP.then(() => setTimeout(() => fadeInSlot(done => {
+  // The wall frames come after the cards on the tree: the tree is what the visitor is looking at. A photo this tab already has is drawn at once.
+  const draw = (img, k) => { g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256); g.globalAlpha = k; g.drawImage(img, 0, 0, 256, 256); g.globalAlpha = 1; tex.needsUpdate = true; };
+  const fadeIn = img => whenReadyP.then(() => setTimeout(() => fadeInSlot(done => {
     const t0 = performance.now();
-    const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256); g.globalAlpha = reducedMotion ? 1 : k; g.drawImage(img, 0, 0, 256, 256); g.globalAlpha = 1; tex.needsUpdate = true; if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); draw(img, reducedMotion ? 1 : k); if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
     step();
   }), WALL_AFTER_MS));
-  if (ART[i].u) img.src = ART[i].u;
+  if (WALL[i]?.u) loadPhoto(WALL[i].u, false, (img, warm) => { if (warm) draw(img, 1); else fadeIn(img); });
   return tex;
 }
 function buildRoom(C){
@@ -356,7 +369,8 @@ function buildRoom(C){
 }
 
 export function createChristmasRoom(canvas: HTMLCanvasElement, root: HTMLElement, opts: RoomOptions): RoomApi | null {
-  setArt(opts.paintings);
+  setCacheVersion(opts.cacheVersion ?? '');
+  setArt(opts.paintings, opts.wall);
   let markReady: () => void = () => {};
   slotAt = 0; whenReadyP = new Promise<void>(res => { markReady = res; });
 
@@ -783,6 +797,10 @@ return api;
 export type RoomOptions = {
   /** Photos for the twelve hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
   paintings: { name: string; url: string; seller?: string; logo?: string }[];
+  /** Paintings that hang on the wall frames only, not on the tree (the biggest frames first). */
+  wall?: { name: string; url: string }[];
+  /** The admin's "refresh paintings" counter: photos loaded under another value are dropped, so a change shows at once. */
+  cacheVersion?: string;
   lights?: 'warm' | 'multi' | 'cool';
   baubles?: 'red' | 'gold' | 'silver' | 'blue' | 'mixed';
   /** Slides the 3D scene sideways by this fraction of the width, leaving room for text on the left. */
