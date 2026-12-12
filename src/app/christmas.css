@@ -157,6 +157,7 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   [data-festival="christmas"] .place-groups { padding-bottom: 36px; }
   [data-festival="christmas"] #main { display: flex; flex-direction: column; }
   [data-festival="christmas"] .intro { order: 99; }
+  [data-festival="christmas"] .why { order: 100; }   /* "Why choose Craftofy" is the last block of the page, below even the intro that moved to the foot */
 }
 [data-festival="christmas"] .why::before,
 [data-festival="christmas"] #shop::before,
