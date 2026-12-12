@@ -1,5 +1,6 @@
 import { auth } from '@/auth';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { ChristmasPaintingsRefresh } from '@/components/ChristmasPaintingsRefresh';
 import { EmailSettingsForm } from '@/components/EmailSettingsForm';
 import { ExtraAreasForm } from '@/components/ExtraAreasForm';
 import { FairSettingsForm } from '@/components/FairSettingsForm';
@@ -33,6 +34,7 @@ export default async function SettingsPage() {
         <TrendSettingsForm initial={await getTrendSettings()} />
         <FairSettingsForm initial={await getFairSettings()} />
         <HomeSettingsForm initial={await getHomeSettings()} />
+        <ChristmasPaintingsRefresh />
         <ShareSettingsForm initial={await getShareSettings()} />
         <ExtraAreasForm initial={await getExtraAreas()} />
       </section>

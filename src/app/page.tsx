@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 import { ExploreLink, Hero } from '@/components/Hero';
 import { HeroStall } from '@/components/HeroStall';
 import { ChristmasRoom } from '@/components/christmas/ChristmasRoom';
-import { listGiftProducts, listPaintingPhotos } from '@/lib/christmas-paintings';
+import { getPaintingPhotos, listGiftProducts } from '@/lib/christmas-paintings';
+import { getPaintingsVersion } from '@/lib/christmas-cache';
 import { HomeShelf } from '@/components/HomeShelf';
 import { DataVersionProvider } from '@/components/DataVersion';
 import { HomeWorkshops } from '@/components/HomeWorkshops';
@@ -44,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function ThemedStall() {
   const theme = await getRenderTheme();
   // Christmas swaps the stall for a 3D living room hung with paintings from the shop (the hero's words and buttons are unchanged).
-  if (theme.preset === 'christmas') return <ChristmasRoom paintings={await listPaintingPhotos()} gifts={await listGiftProducts()} />;
+  if (theme.preset === 'christmas') return <ChristmasRoom paintings={await getPaintingPhotos()} gifts={await listGiftProducts()} cacheVersion={String(await getPaintingsVersion())} />;
   const { sign, chalkLabel, chalkTitle, chalkSub, chalkHref, bunting, stickers } = theme.config;
   return <HeroStall {...{ sign, chalkLabel, chalkTitle, chalkSub, ...(hasChalkboard(theme.config) ? { chalkHref: chalkHref ?? '/shop' } : {}), bunting, stickers }} art={artOf(theme.preset)} />;
 }
