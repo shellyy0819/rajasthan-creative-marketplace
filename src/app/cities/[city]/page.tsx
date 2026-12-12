@@ -12,6 +12,7 @@ import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
 import { placeMeta } from '@/lib/place-seo';
 import { PlaceViewTracker } from '@/components/PlaceViewTracker';
+import { PlaceCounts, SectionTitle } from '@/components/PlaceCounts';
 import { isCurrent } from '@/lib/workshop-listing';
 
 export const dynamic = 'force-dynamic';
@@ -51,6 +52,8 @@ export default async function CityPage({ params }: Props) {
   const crumbs = [{ name: 'Home', path: '/' }, ...(c.state && found.active ? [{ name: c.state, path: `/states/${stateSlug(c.state)}` }] : []), { name: city, path: `/cities/${c.slug}` }];
   // A city with only workshops (or only products) shows just that section and says so in its heading.
   const noun = products.length === 0 && workshops.length > 0 ? 'Workshops' : workshops.length === 0 && products.length > 0 ? (allHandmade ? 'Handmade products' : 'Products') : `${allHandmade ? 'Handmade products' : 'Products'} & workshops`;
+  // With both lists on the page each keeps a heading to tell them apart; with one, the title and the count under it already say what it is.
+  const both = products.length > 0 && workshops.length > 0;
   return (
     <>
       <PlaceViewTracker type="city" slug={c.slug} name={city} stateSlug={c.state ? stateSlug(c.state) : undefined} />
@@ -58,18 +61,18 @@ export default async function CityPage({ params }: Props) {
       <JsonLd data={placeJsonLd(`${noun} in ${city}`, `/cities/${c.slug}`, { workshops: workshops.filter(w => isCurrent(w)), products })} />
       <Breadcrumbs items={crumbs} />
       <div className="page-head">
-        <span className="eyebrow">{[city, c.state, 'India'].filter(Boolean).join(', ').toUpperCase()}</span>
         <h1>{noun} in {city}</h1>
+        <PlaceCounts finds={products.length} workshops={workshops.length} shopId="c-shop" workshopsId="c-ws" />
       </div>
       {(products.length > 0 || workshops.length === 0) && (
         <section className="section" aria-labelledby="c-shop">
-          <div className="section-heading"><h2 id="c-shop">{allHandmade ? 'Handmade' : 'Products'}</h2>{products.length > 0 && <span className="muted">{products.length} {products.length === 1 ? 'find' : 'finds'}</span>}</div>
+          <SectionTitle id="c-shop" both={both}>{allHandmade ? 'Handmade' : 'Products'}</SectionTitle>
           <ProductGrid products={products} emptyMessage="No products here yet." />
         </section>
       )}
       {workshops.length > 0 && (
         <section className="workshop-band stacked" aria-labelledby="c-ws">
-          <div className="section-heading"><h2 id="c-ws">Workshops</h2><span className="muted">{workshops.length} {workshops.length === 1 ? 'workshop' : 'workshops'}</span></div>
+          <SectionTitle id="c-ws" both={both}>Workshops</SectionTitle>
           <WorkshopList workshops={workshops} emptyMessage="No workshops here yet." />
         </section>
       )}
