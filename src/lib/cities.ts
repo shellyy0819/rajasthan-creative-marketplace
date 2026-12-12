@@ -41,7 +41,10 @@ async function freeSlug(q: Q, name: string, state: string | undefined, osmId?: n
   return slug;
 }
 
-/** Idempotent on (osmType, osmId). */
+/** Same name and state within this distance is one place found under two OSM ids, not two cities. */
+const SAME_PLACE_KM = 50;
+
+/** Idempotent on (osmType, osmId), and on name + state + nearby position. */
 export async function upsertCity(
   tx: Q,
   p: { osmType: string; osmId: number; name: string; state?: string; lat: number; lng: number },
@@ -63,6 +66,16 @@ export async function upsertCity(
     }).where(and(eq(cities.id, legacy.id), isNull(cities.osmId))).returning();
     if (r) return toCity(r);
   }
+
+  // The same place can come back under another OSM id (a city's node, then its relation). Same name and state, and close by
+  // (or without coordinates to tell them apart), is that same city: reuse its row instead of making a second "Mumbai".
+  // Far-apart namesakes in one state (two Rampurs) stay separate rows.
+  const namesakes = await tx.select().from(cities).where(and(
+    sql`lower(btrim(${cities.name})) = lower(btrim(${p.name}))`,
+    sql`lower(btrim(coalesce(${cities.state}, ''))) = lower(btrim(${p.state ?? ''}))`,
+  )).orderBy(cities.id);
+  const same = namesakes.find(c => c.lat == null || c.lng == null || haversineKm({ lat: c.lat, lng: c.lng }, p) <= SAME_PLACE_KM);
+  if (same) return toCity(same);
 
   const insert = async () => {
     const slug = await freeSlug(tx, p.name, p.state, p.osmId);
