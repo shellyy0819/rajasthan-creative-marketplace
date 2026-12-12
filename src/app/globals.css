@@ -1173,7 +1173,7 @@ form label select {
   }
   nav .seller-login-btn {
     display: inline-flex;
-    padding: 10px;
+    padding: 6px;
   }
   .button {
     padding: 10px 12px;
@@ -1202,8 +1202,16 @@ form label select {
     align-items: start;
     gap: 10px;
   }
+  /* A heading with a count ("Handmade   36 finds"): the count is level with the middle of the heading, not pinned to its top edge. */
+  .section-heading:has(> .muted) {
+    align-items: center;
+    padding-top: 15px; /* the heading's own 15px top margin, moved out so both are centred on the same line */
+  }
+  .section-heading:has(> .muted) h2 {
+    margin-top: 0;
+  }
   .section-heading .muted {
-    padding-top: 20px;
+    padding-top: 0;
   }
   /* A section's "See all" link shares the small label's line (the same baseline) and never wraps. Before, it was pinned to the top of the row, 7px above the label, and broke into three lines. */
   .section-heading:has(> .text-link) {
