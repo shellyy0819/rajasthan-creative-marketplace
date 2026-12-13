@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cachedPhotoCount, loadPhoto, setCacheVersion } from '../src/components/christmas/photo-cache';
+import { cachedPhotoCount, loadPhoto, prefetchPhoto, setCacheVersion } from '../src/components/christmas/photo-cache';
 
 // A stand-in for the browser's Image: it "loads" a moment after its address is set, and counts how many were made.
 const made: FakeImage[] = [];
@@ -49,5 +49,25 @@ describe('the Christmas room remembers photos it has loaded', () => {
     loadPhoto('/p69.jpg', false, (_i, w) => warm.push(w));      // the newest is still there
     expect(warm).toEqual([true]);
     expect(made).toHaveLength(71);
+  });
+});
+
+describe('the room starts its photos before the scene needs them', () => {
+  it('a second ask for a photo that is still loading shares the request, and both are answered when it arrives (not warm: it was not here yet)', () => {
+    const got: string[] = [];
+    prefetchPhoto('/a.jpg', false);
+    loadPhoto('/a.jpg', false, (_i, warm) => got.push(`scene:${warm}`));
+    expect(made).toHaveLength(1);
+    made[0].finish();
+    expect(got).toEqual(['scene:false']);
+    loadPhoto('/a.jpg', false, (_i, warm) => got.push(`later:${warm}`));
+    expect(got).toEqual(['scene:false', 'later:true']);   // and from then on it is drawn at once
+    expect(made).toHaveLength(1);
+  });
+  it('a photo that arrives after the admin refreshed the paintings is not kept', () => {
+    prefetchPhoto('/old.jpg', false);
+    setCacheVersion('after-refresh');
+    made[0].finish();
+    expect(cachedPhotoCount()).toBe(0);
   });
 });
