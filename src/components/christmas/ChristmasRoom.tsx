@@ -7,6 +7,7 @@ import { rememberPreview } from '@/lib/product-preview';
 import { canResize, resizedUrl } from '@/lib/photo-sizes';
 import type { PaintingPhoto } from '@/lib/christmas-paintings';
 import { splitPaintings } from '@/lib/christmas-wall';
+import { prefetchPhoto, setCacheVersion } from './photo-cache';
 
 /**
  * A still of the room, drawn by the same scene (empty frames, the first moment of the live scene), shows at once; the live 3D scene fades in over it when it
@@ -19,8 +20,9 @@ const COVER = { aspect: 16 / 9, x: 0.5 };
 /** The photo as WebGL may read it: our own uploads through the same-site resizer, anything else as given (it only draws if that host allows it). */
 const textureUrl = (src: string) => (canResize(src) ? resizedUrl(src, 480) : src);
 
-/** How many cards hang on the tree (see scene.ts). */
+/** How many cards hang on the tree, and frames on the wall (see scene.ts). */
 const CARDS = 12;
+const WALL_FRAMES = 9;
 
 const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
@@ -46,6 +48,11 @@ export function ChristmasRoom({ paintings: all, gifts = [], cacheVersion }: { pa
   useEffect(() => {
     const root = rootRef.current, canvas = canvasRef.current;
     if (!root || !canvas || saveData()) return;
+    // The photos start downloading now, alongside the 3D engine (which is the slow part on a phone), instead of after it: by the time the scene is built they are here
+    // and every card is drawn at once. The addresses and the CORS asks are exactly the scene's own (scene.ts), so it finds them in the cache.
+    setCacheVersion(cacheVersion ?? '');
+    paintings.slice(0, CARDS).forEach(p => { prefetchPhoto(textureUrl(p.src), false); if (p.sellerLogo) prefetchPhoto(textureUrl(p.sellerLogo), true); });
+    wall.slice(0, WALL_FRAMES).forEach(p => prefetchPhoto(textureUrl(p.src), false));
     let api: { dispose(): void } | null = null;
     // Only the card under the pointer shows its pill. The first time, the page is fetched ahead and its preview kept, so a click opens at once.
     const onHover = (hovered: number) => {
