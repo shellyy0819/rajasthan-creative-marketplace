@@ -11,6 +11,7 @@ import { ClassIllustration } from './ClassIllustration';
 import { Deco, Frieze, Scallop, Squiggle } from './tapedParts';
 import { PhotoStack } from './PhotoStack';
 import { WorkshopTrackedLink } from '../WorkshopTrackedLink';
+import { WorkshopOffer } from '../WorkshopOffer';
 import { gaWorkshopType } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
 import './ClassDetail.css';
@@ -99,6 +100,7 @@ export function CraftDetailTaped({ w, ended, now = new Date(), share, crumbs }: 
           <section className="ct-book" aria-label="Price and booking">
             <span className="ct-tape-strip" aria-hidden="true" />
             <div className="ct-price">{free ? <b>Free</b> : <><b>{money(w.pricePaise)}</b><span>per person</span></>}</div>
+            <WorkshopOffer w={w} />
             {seats !== null && left !== null && (
               <div className="ct-places">
                 <div className="ct-left">{seatsLabel}</div>

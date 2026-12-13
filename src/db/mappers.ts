@@ -139,6 +139,7 @@ export const toWorkshop = (r: WorkshopJoinRow): Workshop => ({
   experience: r.w.experience, certifications: r.w.certifications, freeTrial: r.w.freeTrial, freeTrialDays: r.w.freeTrialDays,
   makes: r.w.makes, included: r.w.included, bring: r.w.bring, minAge: r.w.minAge,
   whatsapp: r.w.whatsapp, instagram: r.w.instagram, website: r.w.website, images: r.w.images, prices: [],
+  ...(r.w.discountPricePaise != null ? { discountPricePaise: r.w.discountPricePaise, ...(r.w.discountUntil ? { discountUntil: r.w.discountUntil.toISOString() } : {}), ...(r.w.discountCondition ? { discountCondition: r.w.discountCondition } : {}) } : {}),
   // The private phone is public only when the host chose to show it.
   ...(r.w.phonePublic && r.w.contactPhone ? { publicPhone: r.w.contactPhone } : {}),
 });
@@ -159,12 +160,13 @@ export async function withPrices(q: Q, list: Workshop[]): Promise<Workshop[]> {
 
 export type WorkshopInput = Pick<Workshop, 'title' | 'type' | 'pricePaise' | 'kind' | 'mode' | 'topicId' | 'cityId' | 'venue' | 'date' | 'time' | 'endsOn' | 'seats' | 'host' | 'description' | 'status'
   | 'platform' | 'schedule' | 'languages' | 'level' | 'experience' | 'certifications' | 'freeTrial' | 'freeTrialDays' | 'makes' | 'included' | 'bring' | 'minAge' | 'whatsapp' | 'instagram' | 'website' | 'images'>
-  & { phonePublic?: boolean; contactName?: string | null; contactPhone?: string | null; contactEmail?: string | null; joinLink?: string | null };
+  & { phonePublic?: boolean; contactName?: string | null; contactPhone?: string | null; contactEmail?: string | null; joinLink?: string | null; discountPricePaise?: number | null; discountUntil?: Date | null; discountCondition?: string | null };
 export const toWorkshopRow = (w: WorkshopInput) => ({
   title: w.title, type: w.type, pricePaise: w.pricePaise, kind: w.kind, mode: w.mode, topicId: w.topicId, cityId: w.cityId, venue: w.venue,
   startsAt: istToDate(w.date, w.time), endsOn: w.endsOn, seats: w.seats, hostName: w.host, description: w.description, status: w.status,
   platform: w.platform, schedule: w.schedule, languages: w.languages, level: w.level, experience: w.experience, certifications: w.certifications,
   freeTrial: w.freeTrial, freeTrialDays: w.freeTrialDays, makes: w.makes, included: w.included, bring: w.bring, minAge: w.minAge, whatsapp: w.whatsapp, instagram: w.instagram, website: w.website, images: w.images,
+  discountPricePaise: w.discountPricePaise ?? null, discountUntil: w.discountUntil ?? null, discountCondition: w.discountCondition ?? null,
   ...(w.contactName !== undefined ? { contactName: w.contactName } : {}), ...(w.contactPhone !== undefined ? { contactPhone: w.contactPhone } : {}),
   ...(w.phonePublic !== undefined ? { phonePublic: w.phonePublic } : {}), ...(w.contactEmail !== undefined ? { contactEmail: w.contactEmail } : {}), ...(w.joinLink !== undefined ? { joinLink: w.joinLink } : {}),
 });
