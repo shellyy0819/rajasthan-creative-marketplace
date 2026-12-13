@@ -172,6 +172,32 @@ describe('christmas.css', () => {
     expect(block).toMatch(/padding-bottom:\s*32px/);
     expect(rules).toMatch(/height: 22px;\s*margin-bottom: var\(--star-gap\);/);
   });
+  it('Trending follows the intro band (or, on a phone, the room): the star is a full star gap below that edge, as it is above the heading', () => {
+    // the intro is not padded like the other blocks above a star, so Trending's own top padding is the whole gap: band edge to star = star to heading
+    expect(rules).toMatch(/\[data-festival="christmas"\] \.intro \+ #trending \{ padding-top: var\(--star-gap\); \}/);
+  });
+  it('puts a star on a hairline above the state cards, with the same star gap above and below it, and below the cards, at every width', () => {
+    // the star sits in the list's own top padding (absolutely placed, so it is not a grid item and does not stretch to a card's height)
+    const star = rules.match(/\.place-groups::before,\s*\[data-festival="christmas"\] \.place-groups::after \{([^}]*)\}/)![1];
+    expect(star).toMatch(/position:\s*absolute/);
+    expect(star).toMatch(/height:\s*22px/);
+    expect(star).toMatch(/background:\s*var\(--star-rule\)/);
+    expect(rules).toMatch(/--star-rule:[^;]*linear-gradient/);
+    expect(rules).toMatch(/\.place-groups::before \{ content: ""; top: calc\(var\(--star-gap\) - var\(--block-pad\)\); \}/);
+    const list = rules.match(/\[data-festival="christmas"\] \.place-groups \{ position: relative;([^}]*)\}/)![1];
+    expect(list).toMatch(/padding-top:\s*calc\(var\(--star-gap\) - var\(--block-pad\) \+ 22px \+ var\(--star-gap\)\)/);
+    expect(list).toMatch(/padding-bottom:\s*var\(--block-pad\)/);   // plus the Why block's own top padding = one star gap above its star
+    expect(rules).toMatch(/\[data-festival="christmas"\] \{ --block-pad: 32px; \}/);
+    expect(rules).toMatch(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --block-pad: 20px; \}/);
+    expect(rules).not.toMatch(/\.place-groups \{ padding-bottom: 36px; \}/);
+  });
+  it('on a phone, puts a second star under the state cards (the intro band follows them, not the Why star), a star gap above and below it', () => {
+    const phone = rules.match(/@media \(max-width: 600px\) \{\s*\[data-festival="christmas"\] \{ --block-pad: 20px; \}([\s\S]*?)\n\}/)![1];
+    expect(phone).toMatch(/\.place-groups \{ padding-bottom: calc\(var\(--star-gap\) \* 2 \+ 22px\); \}/);
+    expect(phone).toMatch(/\.place-groups::after \{ content: ""; bottom: var\(--star-gap\); \}/);
+    // wide screens have no ::after, the Why block's own star is right under the cards
+    expect(rules.replace(/@media \(max-width: 600px\) \{[\s\S]*?\n\}/g, '')).not.toMatch(/\.place-groups::after \{ content/);
+  });
   it('makes every state card as tall as the tallest on laptop and tablet, and lets them keep their own height on a phone', () => {
     expect(rules).toMatch(/\.place-groups \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); gap: 18px; align-items: stretch; grid-auto-rows: 1fr; \}/);
     expect(rules).toMatch(/@media \(max-width: 560px\) \{\s*\[data-festival="christmas"\] \.place-groups \{ grid-template-columns: 1fr; grid-auto-rows: auto; \}/);
