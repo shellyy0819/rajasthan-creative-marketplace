@@ -8,6 +8,10 @@ const devOrigins = (process.env.DEV_ORIGINS ?? '').split(',').map(h => h.trim())
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Crawlers get <link rel="canonical"> and the robots meta inside <head> instead of streamed into <body> after it. Search Console reported
+  // "Duplicate without user-selected canonical" for /artists/<slug>?from=<id> although the canonical was there, only late in the body.
+  // Browsers keep streaming metadata. This replaces Next's default bot list, so it has to cover Google, Bing, and the social link-preview scrapers.
+  htmlLimitedBots: /bot|crawl|spider|slurp|google|bing|yandex|duckduck|baidu|facebookexternalhit|facebot|meta-external|twitter|slack|whatsapp|telegram|linkedin|pinterest|discord|embedly|preview|lighthouse|inspection/i,
   ...(devOrigins.length ? { allowedDevOrigins: devOrigins } : {}),
   output: process.env.DOCKER_BUILD === '1' ? 'standalone' : undefined,
   async headers() {
