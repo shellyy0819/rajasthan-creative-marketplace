@@ -42,6 +42,21 @@ describe('productJsonLd', () => {
 });
 
 describe('workshopJsonLd', () => {
+  it('ends on the start date when the host left the end date empty, and keeps a given end date', () => {
+    expect((workshopJsonLd(workshop) as any).endDate).toBe('2026-11-08');
+    expect((workshopJsonLd({ ...workshop, endsOn: '2026-11-10' }) as any).endDate).toBe('2026-11-10');
+  });
+  it('stamps each offer validFrom with when the listing went up, and omits it when unknown', () => {
+    const at = '2026-11-01T05:30:00.000Z';
+    expect((workshopJsonLd({ ...workshop, listedAt: at }) as any).offers.validFrom).toBe(at);
+    expect((workshopJsonLd({ ...workshop, type: 'FREE', pricePaise: 0, listedAt: at }) as any).offers.validFrom).toBe(at);
+    const rows = workshopJsonLd({ ...workshop, listedAt: at, prices: [{ label: 'A', amountPaise: 100 } as any, { label: 'B', amountPaise: 200 } as any] }) as any;
+    expect(rows.offers.map((o: any) => o.validFrom)).toEqual([at, at]);
+    expect((workshopJsonLd(workshop) as any).offers).not.toHaveProperty('validFrom');
+  });
+  it('states no end for an open-ended class', () => {
+    expect(workshopJsonLd({ ...workshop, kind: 'class', endsOn: null }) as any).not.toHaveProperty('endDate');
+  });
   it('builds an Event with IST start date, offline mode, and the price the page shows', () => {
     const j = workshopJsonLd(workshop) as any;
     expect(j['@type']).toBe('Event');

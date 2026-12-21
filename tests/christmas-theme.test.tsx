@@ -196,7 +196,8 @@ describe('christmas.css', () => {
   it('draws the seller logo (their first letter until it loads) and name on each card, and opens the product on a tap', () => {
     const scene = fs.readFileSync('src/components/christmas/scene.ts', 'utf8');
     expect(scene).toMatch(/const footer = \(\) =>/);
-    expect(scene).toMatch(/logo\.crossOrigin = 'anonymous'/);     // a logo from a host that does not allow it must not spoil the card's texture
+    expect(scene).toMatch(/loadPhoto\(a\.l, true,/);              // a logo from a host that does not allow it must not spoil the card's texture: it is asked for anonymously
+    expect(fs.readFileSync('src/components/christmas/photo-cache.ts', 'utf8')).toMatch(/img\.crossOrigin = 'anonymous'/);
     expect(scene).toMatch(/charAt\(0\)\.toUpperCase\(\)/);
     expect(scene).toMatch(/if \(onOpen\) \{ if \(k === GIFT\) onGift\(\); else if \(k >= 0\) onOpen\(k\); return; \}/);
     expect(scene).toMatch(/if \(o\.isMesh\) giftMeshes\.push\(o\)/);   // every part of a gift box can be tapped

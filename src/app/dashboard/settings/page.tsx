@@ -1,6 +1,7 @@
 import { auth } from '@/auth';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { ChristmasFindsForm } from '@/components/ChristmasFindsForm';
+import { ChristmasPaintingsRefresh } from '@/components/ChristmasPaintingsRefresh';
 import { EmailSettingsForm } from '@/components/EmailSettingsForm';
 import { ExtraAreasForm } from '@/components/ExtraAreasForm';
 import { FairSettingsForm } from '@/components/FairSettingsForm';
@@ -40,6 +41,7 @@ export default async function SettingsPage() {
           initial={(await listChristmasFinds()).map(p => ({ id: p.id, name: p.name, category: p.category, pricePaise: p.pricePaise }))}
           categories={await listCategories()}
         />
+        <ChristmasPaintingsRefresh />
         <ShareSettingsForm initial={await getShareSettings()} />
         <ExtraAreasForm initial={await getExtraAreas()} />
       </section>

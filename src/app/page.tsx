@@ -4,7 +4,8 @@ import type { Metadata } from 'next';
 import { ExploreLink, Hero } from '@/components/Hero';
 import { HeroStall } from '@/components/HeroStall';
 import { ChristmasRoom } from '@/components/christmas/ChristmasRoom';
-import { listGiftProducts, listPaintingPhotos } from '@/lib/christmas-paintings';
+import { getPaintingPhotos, listGiftProducts } from '@/lib/christmas-paintings';
+import { getPaintingsVersion } from '@/lib/christmas-cache';
 import { HomeShelf } from '@/components/HomeShelf';
 import { DataVersionProvider } from '@/components/DataVersion';
 import { HomeWorkshops } from '@/components/HomeWorkshops';
@@ -44,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 async function ThemedStall() {
   const theme = await getRenderTheme();
   // Christmas swaps the stall for a 3D living room hung with paintings from the shop (the hero's words and buttons are unchanged).
-  if (theme.preset === 'christmas') return <ChristmasRoom paintings={await listPaintingPhotos()} gifts={await listGiftProducts()} />;
+  if (theme.preset === 'christmas') return <ChristmasRoom paintings={await getPaintingPhotos()} gifts={await listGiftProducts()} cacheVersion={String(await getPaintingsVersion())} />;
   const { sign, chalkLabel, chalkTitle, chalkSub, chalkHref, bunting, stickers } = theme.config;
   return <HeroStall {...{ sign, chalkLabel, chalkTitle, chalkSub, ...(hasChalkboard(theme.config) ? { chalkHref: chalkHref ?? '/shop' } : {}), bunting, stickers }} art={artOf(theme.preset)} />;
 }
@@ -79,6 +80,7 @@ async function HomeSections() {
   const pills = (list: typeof cities, stateSlug?: string) => list.map(c => <PlaceLink key={c.slug} href={`/cities/${c.slug}`} lead={lead} name={cityLabel(c)} slug={c.slug} type="city" stateSlug={stateSlug} source="home" />);
   return (
     <DataVersionProvider version={version}>
+      <Suspense fallback={null}><TrendingSection /></Suspense>
       <Suspense fallback={null}><ShopByCategory /></Suspense>
       <section className="section" id="shop" aria-labelledby="shop-h">
         <div className="section-heading">
@@ -87,10 +89,9 @@ async function HomeSections() {
         </div>
         <Suspense fallback={null}><HomeShelf /></Suspense>
       </section>
-      <WhyChoose />
-      <Suspense fallback={null}><TrendingSection /></Suspense>
       <Suspense fallback={null}><HomeWorkshops /></Suspense>
       <Suspense fallback={null}><TrendingWorkshopsSection /></Suspense>
+      {/* The maker call to action ("You create. We connect. You sell.") is hidden for now; uncomment to bring it back.
       <section className="maker-cta" id="makers" aria-labelledby="makers-h">
         <div className="mc-awning" aria-hidden="true"><i /><b /></div>
         <div className="mc-body">
@@ -119,6 +120,7 @@ async function HomeSections() {
           </svg>
         </div>
       </section>
+      */}
       {cities.length > 0 && (
         <nav className="place-groups" aria-label="Explore by state and city">
           {groups.map(g => (
@@ -130,6 +132,7 @@ async function HomeSections() {
           {loose.length > 0 && <div className="place-group"><div className="link-row">{pills(loose)}</div></div>}
         </nav>
       )}
+      <WhyChoose />
     </DataVersionProvider>
   );
 }

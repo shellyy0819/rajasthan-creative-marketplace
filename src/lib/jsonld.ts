@@ -60,20 +60,22 @@ export function workshopJsonLd(w: Workshop) {
   const place = { '@type': 'Place', ...(w.venue ? { name: w.venue } : {}), address: { '@type': 'PostalAddress', addressLocality: w.city, ...(w.cityState ? { addressRegion: w.cityState } : {}), addressCountry: 'IN' } };
   // The host's own page, only when it has one (a published listing whose host has an account); never a guessed address.
   const organizer = { '@type': 'Organization', name: w.host, ...(w.hostSlug ? { url: abs(`/artists/${w.hostSlug}`) } : {}) };
+  const from = w.listedAt ? { validFrom: w.listedAt } : {}; // optional for Google: when the listing went up on the site
   const virtual = { '@type': 'VirtualLocation', url: abs(path) }; // the join link is never published; the listing page is the place to find the class
   return {
     '@context': CTX, '@type': 'Event',
     name: w.title, description: w.description, url: abs(path),
     image: [...w.images, abs(`${path}/opengraph-image`)], // the host's own photos first
     startDate: `${w.date}T${w.time}:00+05:30`,
-    ...(w.endsOn ? { endDate: w.endsOn } : {}),
+    // An empty end date means a one-day event, so the end is the start date (the page says the same). A class with no end date is open-ended, so it states none.
+    ...(w.endsOn ? { endDate: w.endsOn } : w.kind !== 'class' ? { endDate: w.date } : {}),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: w.mode === 'online' ? 'https://schema.org/OnlineEventAttendanceMode' : w.mode === 'hybrid' ? 'https://schema.org/MixedEventAttendanceMode' : 'https://schema.org/OfflineEventAttendanceMode',
     location: w.mode === 'online' ? virtual : w.mode === 'hybrid' ? [place, virtual] : place,
     organizer, performer: organizer, // the host runs the session; Google lists both as optional
-    ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' })) }
-      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } }
-      : w.pricePaise > 0 ? { offers: { '@type': 'Offer', price: (w.pricePaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } } : {}), // the page shows this price, so the markup states it; no price at all means no offer
+    ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock', ...from })) }
+      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock', ...from } }
+      : w.pricePaise > 0 ? { offers: { '@type': 'Offer', price: (w.pricePaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock', ...from } } : {}), // the page shows this price, so the markup states it; no price at all means no offer
     ...(w.schedule ? { eventSchedule: {
       '@type': 'Schedule', repeatFrequency: w.schedule.repeat === 'monthly' ? 'P1M' : 'P1W', scheduleTimezone: 'Asia/Kolkata', startTime: w.schedule.time, duration: `PT${w.schedule.durationMin}M`,
       byDay: w.schedule.days.map(d => `https://schema.org/${DAY_IRI[d]}`),

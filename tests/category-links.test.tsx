@@ -49,10 +49,10 @@ describe('ShopByCategory (home page block)', () => {
     expect([...h.matchAll(/href="([^"]+)"/g)].map(m => m[1])).toEqual(['/categories', '/categories/brass-work', '/categories/glass-art']);
     expect(h).toContain('Shop by category');
   });
-  it('shows at most 8 categories', async () => {
-    for (let i = 1; i <= 10; i++) { await createCategory({ name: `Cat ${String.fromCharCode(64 + i)}` }, 'a@x.co'); await add(`T-${i}`, `Cat ${String.fromCharCode(64 + i)}`); }
+  it('shows at most 10 categories, the busiest first', async () => {
+    for (let i = 1; i <= 12; i++) { await createCategory({ name: `Cat ${String.fromCharCode(64 + i)}` }, 'a@x.co'); await add(`T-${i}`, `Cat ${String.fromCharCode(64 + i)}`); }
     const h = renderToStaticMarkup(<>{await ShopByCategory()}</>);
-    expect((h.match(/href="\/categories\/[^"]+"/g) ?? []).length).toBe(8);
+    expect((h.match(/href="\/categories\/[^"]+"/g) ?? []).length).toBe(10);
   });
   it('renders nothing when no category has products', async () => {
     expect(await ShopByCategory()).toBeNull();

@@ -1872,9 +1872,14 @@ a.maker-head:hover .maker-name {
   }
   .maker-card .maker-brand { width: 26px; height: 26px; }
   .maker-card .maker-icon { width: 20px; height: 20px; }
+  /* The photo is the first thing on a phone: it runs edge to edge (the page's 6% side padding is taken back) and is tall enough for a portrait photo to fill it. */
   .detail .product-visual,
   .detail .detail-art {
-    height: 260px;
+    height: clamp(340px, 125vw, 600px);
+  }
+  /* A percentage margin is worked out against the grid cell (88% of the page), so 6% of the page is 6.8182% of the cell. */
+  .detail .gallery {
+    margin-inline: -6.8182%;
   }
   .crumbs,
   .page-head,
@@ -3449,6 +3454,10 @@ main {
 /* Amazon-style hover zoom: only for a real pointer on a wide screen. */
 .zoom-lens, .zoom-pane {
   display: none;
+}
+/* A tap opens the photo full screen. */
+@media (hover: none) {
+  .gallery .product-visual.zoomable { cursor: zoom-in; }
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 900px) {
   .product-visual.zoomable {

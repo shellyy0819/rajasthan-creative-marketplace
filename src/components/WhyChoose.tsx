@@ -23,7 +23,7 @@ const REASONS = [
   },
 ];
 
-/** Four numbered reasons to use Craftofy, shown on the home page right after the hero. */
+/** Four numbered reasons to use Craftofy, shown on the home page as the last block, just above the footer. */
 export function WhyChoose() {
   return (
     <section className="why" aria-labelledby="why-h">
