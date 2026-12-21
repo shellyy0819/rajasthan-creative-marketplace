@@ -15,6 +15,9 @@ export function setCacheVersion(version: string): void {
   current = version;
 }
 
+/** How long to wait before asking again for a photo that failed to load, once for each retry (so each photo is asked for at most three times). */
+const RETRY_AFTER_MS = [2000, 6000];
+
 /** Photos on their way: whoever asks for one that is still loading joins the same request, instead of starting a second. */
 const pending = new Map<string, ((img: HTMLImageElement, warm: boolean) => void)[]>();
 
@@ -31,18 +34,24 @@ export function loadPhoto(url: string, cors: boolean, done: (img: HTMLImageEleme
   const callbacks = [done];
   pending.set(key, callbacks);
   const version = current;
-  const img = new Image();
-  if (cors) img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    if (pending.get(key) === callbacks) pending.delete(key);
-    if (version === current) {            // not after the admin refreshed the paintings: that photo may be the old one
-      loaded.set(key, img);
-      if (loaded.size > MAX) loaded.delete(loaded.keys().next().value as string);
-    }
-    callbacks.forEach(cb => cb(img, false));
+  const settle = () => { if (pending.get(key) === callbacks) pending.delete(key); };
+  const attempt = (n: number) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      settle();
+      if (version === current) {            // not after the admin refreshed the paintings: that photo may be the old one
+        loaded.set(key, img);
+        if (loaded.size > MAX) loaded.delete(loaded.keys().next().value as string);
+      }
+      callbacks.forEach(cb => cb(img, false));
+    };
+    // The photo route asks to be left alone for a few seconds when it is busy or the visitor's address has asked for a lot (503, 429), and a browser cannot see the status:
+    // so a photo that fails is asked for again, after a pause. Everyone waiting for it shares the retries.
+    img.onerror = () => { if (n < RETRY_AFTER_MS.length && version === current) setTimeout(() => { if (version === current) attempt(n + 1); }, RETRY_AFTER_MS[n]); else settle(); };
+    img.src = url;
   };
-  img.onerror = () => { if (pending.get(key) === callbacks) pending.delete(key); };
-  img.src = url;
+  attempt(0);
 }
 
 /** Starts loading a photo the room will need soon, so that it is here (and drawn at once) by the time the scene asks for it. */
