@@ -330,6 +330,13 @@
       "when": 1796908369685,
       "tag": "0046_leads_any_path",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798096862077,
+      "tag": "0047_early_vision",
+      "breakpoints": true
     }
   ]
 }

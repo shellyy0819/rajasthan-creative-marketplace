@@ -102,6 +102,8 @@ export const sellerProfiles = pgTable('seller_profiles', {
   whatsapp: text('whatsapp'),
   contactMethods: text('contact_methods').array().notNull().default(sql`'{}'::text[]`),
   onboardedAt: timestamp('onboarded_at', { withTimezone: true, mode: 'date' }),
+  /** Set by an admin: the seller may open the Analytics tab (still needs a live listing). Off by default. */
+  analyticsEnabled: boolean('analytics_enabled').notNull().default(false),
 }, t => [index('seller_profiles_city_idx').on(t.cityId)]);
 
 /**

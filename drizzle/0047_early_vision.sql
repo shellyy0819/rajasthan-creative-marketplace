@@ -1,0 +1,1 @@
+ALTER TABLE "seller_profiles" ADD COLUMN "analytics_enabled" boolean DEFAULT false NOT NULL;
