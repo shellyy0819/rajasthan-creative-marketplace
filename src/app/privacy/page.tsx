@@ -36,7 +36,7 @@ export default function PrivacyPage() {
           <li><b>Likes.</b> When you like a product we store the like against a random visitor ID kept in a cookie (<code>rr_vid</code>, one year) or, if you are signed in, against your email.</li>
           <li><b>Engagement counts.</b> We count views and contact taps on products and artist pages. The visitor is recorded as a one-way hash that changes every day. Your IP address and browser details are not stored and cannot be linked across days.</li>
           <li><b>Fair play.</b> In the Craftofy Fair we keep what your random player code did there: the stalls you open, the items you add to the shortlist, the activities you start, the quests you finish and how long you play. It is tied to the random player code and not to your name, and it is kept for 90 days. [Counsel to confirm whether the fair play record needs consent.]</li>
-          <li><b>Analytics, only if you agree.</b> If you accept the cookie banner, Google Analytics 4 receives page views and events such as likes and contact taps, with your IP address and device details, as set out in Google’s own policy. If you decline, it is not loaded.</li>
+          <li><b>Analytics.</b> Google Analytics 4 receives page views and events such as likes and contact taps, with your IP address and device details, as set out in Google’s own policy. If you accept the cookie banner, it also sets cookies to recognise you on later visits. If you decline or do not answer, it sets no cookies and counts your visit anonymously (Google Consent Mode). [Counsel to confirm this cookieless counting needs no consent under the DPDP Act.]</li>
           <li><b>Your choices on your device.</b> Light or dark theme, cookie choice and whether you have seen the intro screen are saved in your browser only.</li>
         </ul>
         <h3>If you reserve a workshop spot</h3>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         <ul>
           <li>To run the site: show listings, let you like, contact and reserve, and let makers manage their profile and products.</li>
           <li>To keep it safe: prevent abuse, spam and fraud, and apply our terms.</li>
-          <li>To understand what is useful and improve Craftofy (counts always, analytics only with your consent).</li>
+          <li>To understand what is useful and improve Craftofy (counts always, analytics cookies only with your consent).</li>
           <li>To contact you about your account, listings or reservations.</li>
           <li>To meet legal duties.</li>
         </ul>
@@ -65,7 +65,7 @@ export default function PrivacyPage() {
         <ul>
           <li><b>The public:</b> the maker and listing details described above.</li>
           <li><b>Workshop hosts:</b> the details of people who reserve their workshop.</li>
-          <li><b>Service providers acting for us:</b> web hosting [Vercel Inc.], database hosting [PROVIDER AND REGION], image storage [Amazon Web Services, REGION], sign-in [Google], analytics [Google Analytics, if you consent], email [PROVIDER, if any].</li>
+          <li><b>Service providers acting for us:</b> web hosting [Vercel Inc.], database hosting [PROVIDER AND REGION], image storage [Amazon Web Services, REGION], sign-in [Google], analytics [Google Analytics], email [PROVIDER, if any].</li>
           <li><b>Authorities:</b> where the law or a valid order requires it.</li>
           <li>We do not sell your personal data.</li>
         </ul>
@@ -77,7 +77,7 @@ export default function PrivacyPage() {
           <li>Sign-in session cookie (until you sign out or it expires): keeps makers signed in.</li>
           <li><code>rr_consent</code> (browser storage): remembers your analytics choice.</li>
           <li>Theme and intro-screen flags (browser storage): your display choices.</li>
-          <li>Google Analytics cookies, only if you accept.</li>
+          <li>Google Analytics cookies (<code>_ga</code> and <code>_ga_*</code>), only if you accept. Declining removes them.</li>
         </ul>
         <p>You can change your analytics choice at any time. [Link to cookie settings, once the footer link is restored.]</p>
 

@@ -25,14 +25,23 @@ export function shouldTrack(host: string, path: string, dashboardHost?: string):
 type GaWindow = Window & { dataLayer?: unknown[]; gtag?: (...a: unknown[]) => void; [k: string]: unknown };
 const w = () => window as unknown as GaWindow;
 let loadedId: string | null = null;
+let analyticsGranted = false;
 
-export function loadGa(id: string): void {
+/**
+ * Loads gtag.js with Google Consent Mode v2 (advanced mode). Every storage type starts denied, so until the visitor
+ * accepts, Google gets cookieless pings only (no GA cookies, modelled by Google). We run no ads, so the ad signals
+ * stay denied for good. A returning visitor who accepted earlier is upgraded before the first hit.
+ */
+export function loadGa(id: string, granted = false): void {
   if (!validMeasurementId(id) || loadedId) return;
   loadedId = id;
   const win = w();
   win.dataLayer = win.dataLayer ?? [];
   // gtag must push the `arguments` object itself (an Array would be ignored by gtag.js)
   win.gtag = function () { (win.dataLayer as unknown[]).push(arguments); };
+  win.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
+  analyticsGranted = false;
+  if (granted) { win.gtag('consent', 'update', { analytics_storage: 'granted' }); analyticsGranted = true; }
   win.gtag('js', new Date());
   win.gtag('config', id, { send_page_view: false });
   const s = document.createElement('script');
@@ -41,18 +50,25 @@ export function loadGa(id: string): void {
   document.head.appendChild(s);
 }
 
+/** Moves analytics_storage to the visitor's choice. Withdrawing also deletes the GA cookies already set. */
+export function setAnalyticsConsent(id: string, granted: boolean): void {
+  if (!loadedId || granted === analyticsGranted) return;
+  analyticsGranted = granted;
+  w().gtag?.('consent', 'update', { analytics_storage: granted ? 'granted' : 'denied' });
+  if (!granted) clearGaCookies(id);
+}
+
 export function pageView(id: string, path: string): void {
-  if (!loadedId || w()[`ga-disable-${id}`]) return;
+  if (!loadedId) return;
   w().gtag?.('event', 'page_view', { page_path: path, page_location: window.location.origin + path, page_title: document.title, send_to: id });
 }
 
 export function gaEvent(name: string, params: Record<string, string | number | boolean> = {}): void {
-  if (!loadedId || w()[`ga-disable-${loadedId}`]) return;
+  if (!loadedId) return;
   w().gtag?.('event', name, params);
 }
 
-export function disableGa(id: string): void {
-  w()[`ga-disable-${id}`] = true;
+export function clearGaCookies(id: string): void {
   const suffix = id.replace(/^G-/, '');
   const hosts = ['', `; domain=${location.hostname}`, `; domain=.${location.hostname.split('.').slice(-2).join('.')}`];
   for (const name of ['_ga', `_ga_${suffix}`, '_gid'])
@@ -60,4 +76,4 @@ export function disableGa(id: string): void {
 }
 
 /** Test helper: forget that GA was loaded in this module instance. */
-export const __resetAnalyticsForTests = () => { loadedId = null; };
+export const __resetAnalyticsForTests = () => { loadedId = null; analyticsGranted = false; };
