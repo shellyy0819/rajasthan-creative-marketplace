@@ -107,6 +107,16 @@ describe('Analytics: page views', () => {
   });
 });
 
+describe('Analytics: private query params', () => {
+  it('/fair?code=ABC-234 never puts the code in the dataLayer; the code arriving via replaceState is not a second page view', () => {
+    nav.path = '/fair'; nav.search = 'code=ABC-234';
+    const { rerender } = render(<Analytics measurementId={ID} />);
+    nav.search = 'code=ABC-234&city=jaipur'; rerender(<Analytics measurementId={ID} />);
+    expect(JSON.stringify(layer())).not.toContain('ABC-234');
+    expect(pageViews()).toEqual(['/fair', '/fair?city=jaipur']);
+  });
+});
+
 describe('Analytics: never on the dashboard', () => {
   it('does not load or send on /dashboard paths, and on the dashboard host', () => {
     localStorage.setItem(CONSENT_KEY, 'granted');

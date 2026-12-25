@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent, type Consent } from '@/lib/analytics';
+import { cleanQuery, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent, type Consent } from '@/lib/analytics';
 
 export const OPEN_SETTINGS_EVENT = 'rr:open-cookie-settings';
 
@@ -13,7 +13,7 @@ export function Analytics({ measurementId, dashboardHost }: { measurementId?: st
   const [asking, setAsking] = useState(false);
   const lastSent = useRef<string | null>(null);
   const enabled = validMeasurementId(measurementId);
-  const path = search ? `${pathname}?${search}` : pathname;
+  const path = pathname + cleanQuery(search); // private params (e.g. the fair player ?code=) never reach Google
   const tracked = typeof window !== 'undefined' && shouldTrack(window.location.host, pathname, dashboardHost);
 
   useEffect(() => { if (enabled) { const c = readConsent(); setConsent(c); setAsking(c === null); } }, [enabled]);

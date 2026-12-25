@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CONSENT_KEY, __resetAnalyticsForTests, gaEvent, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent } from '@/lib/analytics';
+import { CONSENT_KEY, __resetAnalyticsForTests, cleanQuery, gaEvent, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent } from '@/lib/analytics';
 
 beforeEach(() => {
   __resetAnalyticsForTests();
@@ -34,6 +34,16 @@ describe('validMeasurementId', () => {
   });
 });
 
+describe('cleanQuery: private params never reach Google', () => {
+  it('drops the fair player code, sign-in redirects and tokens, keeps filters and utm', () => {
+    expect(cleanQuery('code=ABC-234')).toBe('');
+    expect(cleanQuery('?q=bag&code=ABC-234&utm_source=ig')).toBe('?q=bag&utm_source=ig');
+    expect(cleanQuery('callbackUrl=%2Fdashboard&CODE=x&token=t&email=a%40b.com')).toBe('');
+    expect(cleanQuery('category=painting&page=2')).toBe('?category=painting&page=2');
+    expect(cleanQuery('')).toBe('');
+  });
+});
+
 describe('shouldTrack', () => {
   it('tracks shop pages and nothing on the dashboard host or dashboard paths', () => {
     expect(shouldTrack('www.example.com', '/shop', 'dashboard.example.com')).toBe(true);
@@ -58,7 +68,7 @@ describe('loadGa / pageView / gaEvent / setAnalyticsConsent', () => {
     const queued = (window as never as { dataLayer: unknown[][] }).dataLayer.map(a => Array.from(a as ArrayLike<unknown>));
     expect(queued[0]).toEqual(['consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' }]);
     expect(queued[1][0]).toBe('js');
-    expect(queued[2]).toEqual(['config', 'G-ABC123XYZ9', { send_page_view: false }]);
+    expect(queued[2]).toEqual(['config', 'G-ABC123XYZ9', { send_page_view: false, page_location: 'http://localhost:3000/' }]);
   });
   it('loadGa refuses an invalid id and injects nothing', () => {
     loadGa("G-1');alert(1)//");
@@ -71,13 +81,21 @@ describe('loadGa / pageView / gaEvent / setAnalyticsConsent', () => {
     expect(last[0]).toBe('event'); expect(last[1]).toBe('page_view');
     expect(last[2]).toMatchObject({ page_path: '/shop?q=bag', send_to: 'G-ABC123XYZ9' });
   });
+  it('page_location on config and on events has no ?code= even when the address bar does', () => {
+    window.history.replaceState(null, '', '/fair?code=ABC-234&city=jaipur#x');
+    loadGa('G-ABC123XYZ9'); gaEvent('like', { item_id: 'p1' });
+    const json = JSON.stringify(Array.from((window as never as { dataLayer: ArrayLike<unknown>[] }).dataLayer).map(a => Array.from(a)));
+    expect(json).not.toContain('ABC-234');
+    expect(json).toContain('/fair?city=jaipur');
+    window.history.replaceState(null, '', '/');
+  });
   it('gaEvent is a silent no-op until GA has been loaded; afterwards it queues the event', () => {
     expect(() => gaEvent('like', { item_id: 'p1' })).not.toThrow();
     expect((window as never as { dataLayer?: unknown[] }).dataLayer).toBeUndefined();
     loadGa('G-ABC123XYZ9');
     gaEvent('like', { item_id: 'p1' });
     const last = Array.from((window as never as { dataLayer: ArrayLike<unknown>[] }).dataLayer.at(-1)!);
-    expect(last.slice(0, 3)).toEqual(['event', 'like', { item_id: 'p1' }]);
+    expect(last.slice(0, 3)).toEqual(['event', 'like', { page_location: 'http://localhost:3000/', item_id: 'p1' }]);
   });
   it('a returning visitor who accepted is upgraded to analytics_storage granted before js and config', () => {
     loadGa('G-ABC123XYZ9', true);
