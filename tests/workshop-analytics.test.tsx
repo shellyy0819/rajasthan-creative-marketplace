@@ -149,19 +149,19 @@ describe('the cards', () => {
     events.length = 0;
     fireEvent.click(screen.getByRole('link', { name: 'Chat on WhatsApp' }));
     expect(last('contact_whatsapp')).toMatchObject({ workshop_id: 'w4', placement: 'card' });
-    fireEvent.click(screen.getByRole('link', { name: 'Website' }));
+    fireEvent.click(screen.getByRole('link', { name: /website/i }));
     expect(last('contact_website')).toMatchObject({ workshop_id: 'w4', placement: 'card', contact_method: 'website' });
   });
   it('WorkshopContact reports Call, WhatsApp, Instagram and Website, each once per click', () => {
     render(<WorkshopContact w={cls} workshopId="w4" contentType="class" placement="card" />);
-    for (const label of [/^Call/, 'Chat on WhatsApp', /Instagram/, 'Website']) fireEvent.click(screen.getByRole('link', { name: label }));
+    for (const label of [/^Call/, 'Chat on WhatsApp', /Instagram/, /website/i]) fireEvent.click(screen.getByRole('link', { name: label }));
     expect(names().filter(n => n === 'contact_seller')).toHaveLength(4);
     expect(names().filter(n => n === 'workshop_inquiry')).toHaveLength(4); // one per contact, whatever the method
     expect(names().filter(n => n.startsWith('contact_') && n !== 'contact_seller')).toEqual(['contact_call', 'contact_whatsapp', 'contact_instagram', 'contact_website']);
   });
   it('no event carries a phone number, an email or a link', () => {
     render(<WorkshopContact w={cls} workshopId="w4" contentType="class" placement="card" />);
-    for (const label of [/^Call/, 'Chat on WhatsApp', /Instagram/, 'Website']) fireEvent.click(screen.getByRole('link', { name: label }));
+    for (const label of [/^Call/, 'Chat on WhatsApp', /Instagram/, /website/i]) fireEvent.click(screen.getByRole('link', { name: label }));
     expect(JSON.stringify(events)).not.toMatch(/9989898999|@|https?:|anaya/);
   });
 });
@@ -287,7 +287,7 @@ describe('the first-party counts behind Trending workshops', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Chat on WhatsApp' }));
     expect(sent).toEqual(['contact:w4', 'contact_whatsapp:w4']);
     sent.length = 0;
-    fireEvent.click(screen.getByRole('link', { name: 'Website' }));
+    fireEvent.click(screen.getByRole('link', { name: /website/i }));
     expect(sent).toEqual(['contact:w4', 'contact_website:w4']);
     sent.length = 0;
     fireEvent.click(screen.getByRole('link', { name: /Instagram/ }));
