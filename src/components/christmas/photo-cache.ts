@@ -11,8 +11,12 @@ let current = '';
 export function setCacheVersion(version: string): void {
   if (version === current) return;
   loaded.clear();
+  pending.clear();
   current = version;
 }
+
+/** Photos on their way: whoever asks for one that is still loading joins the same request, instead of starting a second. */
+const pending = new Map<string, ((img: HTMLImageElement, warm: boolean) => void)[]>();
 
 /**
  * Hands over the picture at `url`. `warm` is true when it was already here (the callback then runs at once) and false when it had to load first.
@@ -22,15 +26,27 @@ export function loadPhoto(url: string, cors: boolean, done: (img: HTMLImageEleme
   const key = `${cors ? 'c' : 'n'}|${url}`;
   const hit = loaded.get(key);
   if (hit) { loaded.delete(key); loaded.set(key, hit); done(hit, true); return; }   // re-set: the most recently used is the last to go
+  const waiting = pending.get(key);
+  if (waiting) { waiting.push(done); return; }
+  const callbacks = [done];
+  pending.set(key, callbacks);
+  const version = current;
   const img = new Image();
   if (cors) img.crossOrigin = 'anonymous';
   img.onload = () => {
-    loaded.set(key, img);
-    if (loaded.size > MAX) loaded.delete(loaded.keys().next().value as string);
-    done(img, false);
+    if (pending.get(key) === callbacks) pending.delete(key);
+    if (version === current) {            // not after the admin refreshed the paintings: that photo may be the old one
+      loaded.set(key, img);
+      if (loaded.size > MAX) loaded.delete(loaded.keys().next().value as string);
+    }
+    callbacks.forEach(cb => cb(img, false));
   };
+  img.onerror = () => { if (pending.get(key) === callbacks) pending.delete(key); };
   img.src = url;
 }
+
+/** Starts loading a photo the room will need soon, so that it is here (and drawn at once) by the time the scene asks for it. */
+export const prefetchPhoto = (url: string, cors: boolean): void => loadPhoto(url, cors, () => {});
 
 /** For tests. */
 export const cachedPhotoCount = () => loaded.size;

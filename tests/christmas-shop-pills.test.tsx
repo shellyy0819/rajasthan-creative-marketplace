@@ -107,3 +107,20 @@ describe('Click To Shop pills on the tree', () => {
     expect(scene.dispose).toHaveBeenCalled();
   });
 });
+
+describe('the photos start downloading as soon as the room is on the page', () => {
+  it('asks for every card, logo and wall photo straight away, before the 3D scene has loaded, and not for visitors who asked for less data', async () => {
+    const made: { src: string; crossOrigin: string | null }[] = [];
+    vi.stubGlobal('Image', class { crossOrigin: string | null = null; onload: (() => void) | null = null; set src(v: string) { made.push({ src: v, crossOrigin: this.crossOrigin }); } });
+    // an observer that never fires: the scene is never started, only the early requests can have happened
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+    const p = { ...paint(1), sellerLogo: 'https://img.test/logo.png' };
+    render(<ChristmasRoom paintings={[p, paint(2)]} cacheVersion="early-fetch" />);   // its own cache version: earlier tests left these same photos in flight
+    expect(made.map(m => m.src).sort()).toEqual(['https://img.test/1.jpg', 'https://img.test/2.jpg', 'https://img.test/logo.png'].sort());
+    expect(made.find(m => m.src.endsWith('logo.png'))!.crossOrigin).toBe('anonymous');   // the logo is read by a canvas, so it asks the way the scene will
+    cleanup(); made.length = 0;
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { connection: { saveData: true } }));
+    render(<ChristmasRoom paintings={[p, paint(2)]} />);
+    expect(made).toHaveLength(0);
+  });
+});
