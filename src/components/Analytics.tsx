@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { disableGa, loadGa, pageView, readConsent, shouldTrack, validMeasurementId, writeConsent, type Consent } from '@/lib/analytics';
+import { cleanQuery, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent, type Consent } from '@/lib/analytics';
 
 export const OPEN_SETTINGS_EVENT = 'rr:open-cookie-settings';
 
-/** Cookie banner + Google Analytics 4. Nothing is loaded before the visitor accepts; the dashboard is never tracked. */
+/** Cookie banner + Google Analytics 4 with Consent Mode v2. Without a yes, GA gets cookieless pings only; the dashboard is never tracked. */
 export function Analytics({ measurementId, dashboardHost }: { measurementId?: string; dashboardHost?: string }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
@@ -13,7 +13,7 @@ export function Analytics({ measurementId, dashboardHost }: { measurementId?: st
   const [asking, setAsking] = useState(false);
   const lastSent = useRef<string | null>(null);
   const enabled = validMeasurementId(measurementId);
-  const path = search ? `${pathname}?${search}` : pathname;
+  const path = pathname + cleanQuery(search); // private params (e.g. the fair player ?code=) never reach Google
   const tracked = typeof window !== 'undefined' && shouldTrack(window.location.host, pathname, dashboardHost);
 
   useEffect(() => { if (enabled) { const c = readConsent(); setConsent(c); setAsking(c === null); } }, [enabled]);
@@ -24,25 +24,29 @@ export function Analytics({ measurementId, dashboardHost }: { measurementId?: st
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, open);
   }, [enabled]);
 
-  // Load GA once consent is granted, then send one page_view per distinct URL.
+  // Load GA for every visitor once their stored choice is known (denied until they accept = cookieless pings),
+  // then send one page_view per distinct URL.
   useEffect(() => {
-    if (!enabled || consent !== 'granted' || !tracked) return;
-    loadGa(measurementId!);
+    if (!enabled || consent === 'unknown' || !tracked) return;
+    loadGa(measurementId!, consent === 'granted');
     if (lastSent.current === path) return;
     lastSent.current = path;
     pageView(measurementId!, path);
   }, [enabled, consent, tracked, path, measurementId]);
+  // Accepting or withdrawing later moves analytics_storage; withdrawing also clears the GA cookies.
+  useEffect(() => {
+    if (enabled && consent !== 'unknown') setAnalyticsConsent(measurementId!, consent === 'granted');
+  }, [enabled, consent, measurementId]);
 
   if (!enabled || !tracked || !asking) return null;
   const choose = (c: Consent) => {
     writeConsent(c);
     setConsent(c);
     setAsking(false);
-    if (c === 'denied') disableGa(measurementId!);
   };
   return (
     <div className="cookie-banner" role="region" aria-label="Cookie consent">
-      <p>We use Google Analytics cookies to count visitors and see which pages are useful. Nothing is tracked unless you accept.</p>
+      <p>We use Google Analytics to count visitors and see which pages are useful. If you decline, it counts your visit anonymously without cookies. If you accept, it also uses cookies to recognise you when you come back.</p>
       <div className="cookie-actions">
         <button type="button" className="button outline" onClick={() => choose('denied')}>Decline</button>
         <button type="button" className="button primary" onClick={() => choose('granted')}>Accept</button>
