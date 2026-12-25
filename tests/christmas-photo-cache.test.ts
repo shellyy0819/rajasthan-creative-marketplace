@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cachedPhotoCount, loadPhoto, prefetchPhoto, setCacheVersion } from '../src/components/christmas/photo-cache';
 
 // A stand-in for the browser's Image: it "loads" a moment after its address is set, and counts how many were made.
 const made: FakeImage[] = [];
 class FakeImage {
-  onload: (() => void) | null = null; crossOrigin: string | null = null; _src = '';
+  onload: (() => void) | null = null; onerror: (() => void) | null = null; crossOrigin: string | null = null; _src = '';
   constructor() { made.push(this); }
   set src(v: string) { this._src = v; }
   finish() { this.onload?.(); }
+  fail() { this.onerror?.(); }
 }
 let run = 0;
 beforeEach(() => { made.length = 0; vi.stubGlobal('Image', FakeImage); setCacheVersion(`start-${++run}`); });   // a fresh version each test: nothing is left over from the one before
@@ -69,5 +70,42 @@ describe('the room starts its photos before the scene needs them', () => {
     setCacheVersion('after-refresh');
     made[0].finish();
     expect(cachedPhotoCount()).toBe(0);
+  });
+});
+
+describe('a photo that fails to load is tried again', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  it('asks again after 2 seconds and then 6, answers everyone who was waiting when it arrives, and gives up after that', () => {
+    const got: string[] = [];
+    loadPhoto('/slow.jpg', false, (_i, warm) => got.push(`a:${warm}`));
+    made[0].fail();
+    expect(made).toHaveLength(1);                      // not at once: the server asked for a pause (429 / 503)
+    vi.advanceTimersByTime(2000);
+    expect(made).toHaveLength(2);
+    loadPhoto('/slow.jpg', false, (_i, warm) => got.push(`b:${warm}`));   // asks while the retry is on its way: shares it
+    expect(made).toHaveLength(2);
+    made[1].fail();
+    vi.advanceTimersByTime(6000);
+    expect(made).toHaveLength(3);
+    made[2].finish();
+    expect(got).toEqual(['a:false', 'b:false']);
+    expect(cachedPhotoCount()).toBe(1);
+  });
+  it('a photo that keeps failing is tried three times in all and is not kept, so a later ask starts afresh', () => {
+    loadPhoto('/gone.jpg', false, () => {});
+    made[0].fail(); vi.advanceTimersByTime(2000); made[1].fail(); vi.advanceTimersByTime(6000); made[2].fail();
+    vi.advanceTimersByTime(60_000);
+    expect(made).toHaveLength(3);
+    expect(cachedPhotoCount()).toBe(0);
+    loadPhoto('/gone.jpg', false, () => {});
+    expect(made).toHaveLength(4);
+  });
+  it('stops retrying once the admin has refreshed the paintings', () => {
+    loadPhoto('/old.jpg', false, () => {});
+    made[0].fail();
+    setCacheVersion('after-refresh');
+    vi.advanceTimersByTime(10_000);
+    expect(made).toHaveLength(1);
   });
 });
