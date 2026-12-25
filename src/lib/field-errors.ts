@@ -2,7 +2,7 @@
 const LABELS: Record<string, string> = {
   joinLink: 'Meeting link', phone: 'Phone number', email: 'Email', whatsapp: 'WhatsApp number', instagram: 'Instagram', website: 'Website',
   hostName: 'Host name', contactName: 'Your name', title: 'Title', description: 'Description', venue: 'Venue', seats: 'Seats',
-  startDate: 'Start date', endDate: 'End date', endsOn: 'End date', startTime: 'Start time', endTime: 'End time', priceRupees: 'Price',
+  startDate: 'Start date', endDate: 'End date', endsOn: 'End date', startTime: 'Start time', endTime: 'End time', priceRupees: 'Price', discountRupees: 'Discounted price', discountUntil: 'Valid till', discountCondition: 'Condition',
   platform: 'Online platform', languages: 'Languages', level: 'Level', experience: 'Experience', certifications: 'Certifications',
   freeTrialDays: 'Free trial length', notes: 'Notes', kind: 'Type', topicId: 'Topic', contactPhone: 'Contact phone', contactEmail: 'Contact email',
 };

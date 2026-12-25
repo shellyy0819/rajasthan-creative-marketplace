@@ -3,6 +3,7 @@ import { money } from '@/lib/money';
 import { formatDay } from '@/lib/format';
 import { workshopSlug } from '@/lib/catalog-shared';
 import { describeSchedule, isCurrent, summarizePrices } from '@/lib/workshop-listing';
+import { activeDiscount, discountUntilLabel } from '@/lib/workshop-discount';
 import { LEVEL_LABEL } from '@/lib/workshop-support';
 import { ClassArt } from './class/ClassIllustration';
 import { artKind, clock12 } from '@/lib/class-page';
@@ -34,6 +35,7 @@ export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: 
   const trialChip = !ended && w.freeTrial ? (w.freeTrialDays ? `${w.freeTrialDays}-day free trial` : 'Free trial') : null;
   const chip = ended ? (isClass ? 'Ended' : `Ended · ${day} ${month}`) : isClass ? `Online${w.platform ? ` · ${w.platform}` : ''}` : `${day} ${month}`;
   const price = w.prices.length ? summarizePrices(w.prices).from : w.type === 'FREE' ? 'Free' : money(w.pricePaise);
+  const offer = activeDiscount(w);
   return (
     <article className={`workshop-card with-photo${ended ? ' is-ended' : ''}`}>
       <div className="tile-col">
@@ -68,7 +70,9 @@ export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: 
       </div>
       <div className="workshop-price">
         <span className="ws-price-main">
-          <b>{price}</b>
+          {offer ? <b><s className="ws-price-was">{price}</s> {money(offer.paise)}</b> : <b>{price}</b>}
+          {offer?.until && <span className="ws-offer-until" data-testid="workshop-offer">till {discountUntilLabel(offer.until)}</span>}
+          {offer?.condition && <span className="ws-offer-condition">{offer.condition}</span>}
           {trialChip && <span className="ws-price-trial">{trialChip}</span>}
           {bookable && <span className="ws-seats">{left} seats left</span>}
         </span>

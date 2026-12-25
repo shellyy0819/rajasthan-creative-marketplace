@@ -10,6 +10,7 @@ import { LEVEL_LABEL } from '@/lib/workshop-support';
 import { ChannelIcon } from './ChannelIcon';
 import { ClassIllustration } from './ClassIllustration';
 import { PhotoMosaic } from './PhotoMosaic';
+import { WorkshopOffer } from '../WorkshopOffer';
 import { WorkshopTrackedLink } from '../WorkshopTrackedLink';
 import { gaWorkshopType } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
@@ -76,6 +77,7 @@ export function CraftDetail({ w, ended, now = new Date(), share }: { w: Workshop
                 </div>
               )}
               <div className="cr-price">{free ? <b>Free</b> : <><b>{money(w.pricePaise)}</b><span>per person</span></>}</div>
+              <WorkshopOffer w={w} />
               {(bookable || ch.primary) && (
                 <div className="cr-actions">
                   {bookable ? <div className="cr-reserve"><ReserveButton workshop={w} /></div>

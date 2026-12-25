@@ -1,0 +1,6 @@
+ALTER TABLE "workshop_requests" DROP CONSTRAINT "workshop_requests_discount_valid";--> statement-breakpoint
+ALTER TABLE "workshops" DROP CONSTRAINT "workshops_discount_valid";--> statement-breakpoint
+ALTER TABLE "workshop_requests" ADD COLUMN "discount_condition" text;--> statement-breakpoint
+ALTER TABLE "workshops" ADD COLUMN "discount_condition" text;--> statement-breakpoint
+ALTER TABLE "workshop_requests" ADD CONSTRAINT "workshop_requests_discount_valid" CHECK (("workshop_requests"."discount_price_paise" is null or "workshop_requests"."discount_price_paise" > 0) and ("workshop_requests"."discount_until" is null or "workshop_requests"."discount_price_paise" is not null) and ("workshop_requests"."discount_condition" is null or "workshop_requests"."discount_price_paise" is not null));--> statement-breakpoint
+ALTER TABLE "workshops" ADD CONSTRAINT "workshops_discount_valid" CHECK (("workshops"."discount_price_paise" is null or "workshops"."discount_price_paise" > 0) and ("workshops"."discount_until" is null or "workshops"."discount_price_paise" is not null) and ("workshops"."discount_condition" is null or "workshops"."discount_price_paise" is not null));
