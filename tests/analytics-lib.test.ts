@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CONSENT_KEY, __resetAnalyticsForTests, cleanQuery, gaEvent, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent } from '@/lib/analytics';
+import { CONSENT_KEY, __resetAnalyticsForTests, cleanQuery, gaEvent, safeReferrer, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent } from '@/lib/analytics';
 
 beforeEach(() => {
   __resetAnalyticsForTests();
@@ -41,6 +41,23 @@ describe('cleanQuery: private params never reach Google', () => {
     expect(cleanQuery('callbackUrl=%2Fdashboard&CODE=x&token=t&email=a%40b.com')).toBe('');
     expect(cleanQuery('category=painting&page=2')).toBe('?category=painting&page=2');
     expect(cleanQuery('')).toBe('');
+  });
+});
+
+describe('safeReferrer', () => {
+  it('cleans the previous URL, and is empty for none or junk', () => {
+    expect(safeReferrer('https://www.example.com/fair?code=ABC-234&city=jaipur#x')).toBe('https://www.example.com/fair?city=jaipur');
+    expect(safeReferrer('https://www.google.com/')).toBe('https://www.google.com/');
+    expect(safeReferrer('')).toBe(''); expect(safeReferrer('not a url')).toBe('');
+  });
+  it('config, page_view and events carry a cleaned page_referrer, never the raw one', () => {
+    Object.defineProperty(document, 'referrer', { value: 'https://www.example.com/fair?code=ABC-234', configurable: true });
+    loadGa('G-ABC123XYZ9'); pageView('G-ABC123XYZ9', '/sell'); gaEvent('like', { item_id: 'p1' });
+    const calls = Array.from((window as never as { dataLayer: ArrayLike<unknown>[] }).dataLayer).map(a => Array.from(a));
+    expect(JSON.stringify(calls)).not.toContain('ABC-234');
+    expect(calls.filter(c => JSON.stringify(c).includes('page_referrer'))).toHaveLength(3);
+    expect(calls.find(c => c[1] === 'page_view')![2]).toMatchObject({ page_referrer: 'https://www.example.com/fair' });
+    Object.defineProperty(document, 'referrer', { value: '', configurable: true });
   });
 });
 
