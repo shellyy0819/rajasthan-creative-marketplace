@@ -117,6 +117,21 @@ describe('Analytics: private query params', () => {
   });
 });
 
+describe('Analytics: admin preview of /fair', () => {
+  it('loads nothing, counts nothing and does not ask about cookies', () => {
+    nav.path = '/fair'; nav.search = 'preview=1&open=1&source=real';
+    render(<Analytics measurementId={ID} />);
+    expect(gaScripts()).toHaveLength(0);
+    expect(layer()).toEqual([]);
+    expect(screen.queryByRole('region', { name: /cookie/i })).toBeNull();
+  });
+  it('the same page without preview=1 is tracked as usual', () => {
+    nav.path = '/fair'; nav.search = 'day=2026-11-18';
+    render(<Analytics measurementId={ID} />);
+    expect(pageViews()).toEqual(['/fair?day=2026-11-18']);
+  });
+});
+
 describe('Analytics: never on the dashboard', () => {
   it('does not load or send on /dashboard paths, and on the dashboard host', () => {
     localStorage.setItem(CONSENT_KEY, 'granted');

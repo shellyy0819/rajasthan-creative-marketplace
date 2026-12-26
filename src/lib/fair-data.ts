@@ -4,7 +4,7 @@ import { hash32, rng } from './fair-characters';
 import { getFairSettings } from './fair-settings';
 import { sampleFairData } from './fair-sample';
 import { DEFAULT_STALLS, OPEN_LABEL, STALL_COUNT, fillStalls, makersOf } from './fair-stalls';
-import type { ArtKind, CraftKind, FairData, FairItem, FairMaker, FairStall, MakerLook } from './fair-types';
+import type { ArtKind, CraftKind, FairData, FairSource, FairItem, FairMaker, FairStall, MakerLook } from './fair-types';
 import type { Product } from './types';
 
 export const MAX_STALLS = STALL_COUNT;
@@ -86,9 +86,9 @@ export function markMirror(stalls: FairStall[]): FairStall[] {
 }
 export const buildRealMakers = (products: Product[]): FairMaker[] => makersOf(buildRealStalls(products));
 
-/** What /fair shows: the invented sample makers, or live sellers, as the admin chose on the Settings page. */
-export async function getFairData(): Promise<FairData> {
-  const { source } = await getFairSettings();
+/** What /fair shows: the invented sample makers, or live sellers, as the admin chose on the Settings page (an admin's preview can name the source before it is saved). */
+export async function getFairData(sourceOverride?: FairSource): Promise<FairData> {
+  const source = sourceOverride ?? (await getFairSettings()).source;
   if (source === 'sample') return sampleFairData();
   const stalls = buildRealStalls(await listProducts());
   return { source: 'real', stalls, makers: makersOf(stalls) };

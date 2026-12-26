@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { isFairPreviewSearch } from '@/lib/fair-preview';
 import { cleanQuery, loadGa, pageView, readConsent, setAnalyticsConsent, shouldTrack, validMeasurementId, writeConsent, type Consent } from '@/lib/analytics';
 
 export const OPEN_SETTINGS_EVENT = 'rr:open-cookie-settings';
@@ -14,7 +15,7 @@ export function Analytics({ measurementId, dashboardHost }: { measurementId?: st
   const lastSent = useRef<string | null>(null);
   const enabled = validMeasurementId(measurementId);
   const path = pathname + cleanQuery(search); // private params (e.g. the fair player ?code=) never reach Google
-  const tracked = typeof window !== 'undefined' && shouldTrack(window.location.host, pathname, dashboardHost);
+  const tracked = typeof window !== 'undefined' && shouldTrack(window.location.host, pathname, dashboardHost) && !isFairPreviewSearch(search); // an admin's /fair preview is never counted and never asked about cookies
 
   useEffect(() => { if (enabled) { const c = readConsent(); setConsent(c); setAsking(c === null); } }, [enabled]);
   useEffect(() => {

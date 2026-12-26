@@ -1,3 +1,4 @@
+import { isFairPreviewSearch } from './fair-preview';
 import { normalizeHost } from './hosts';
 
 export type Consent = 'granted' | 'denied';
@@ -71,13 +72,16 @@ export function setAnalyticsConsent(id: string, granted: boolean): void {
   if (!granted) clearGaCookies(id);
 }
 
+/** An admin previewing /fair before publishing: nothing is sent to Google, whatever was loaded. */
+const previewing = () => isFairPreviewSearch(window.location.search);
+
 export function pageView(id: string, path: string): void {
-  if (!loadedId) return;
+  if (!loadedId || previewing()) return;
   w().gtag?.('event', 'page_view', { page_path: path, page_location: window.location.origin + path, page_title: document.title, send_to: id });
 }
 
 export function gaEvent(name: string, params: Record<string, string | number | boolean> = {}): void {
-  if (!loadedId) return;
+  if (!loadedId || previewing()) return;
   w().gtag?.('event', name, { page_location: safeLocation(), ...params });
 }
 

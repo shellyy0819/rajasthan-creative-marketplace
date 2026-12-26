@@ -35,7 +35,7 @@ export default async function SettingsPage() {
         </div>
         <EmailSettingsForm initial={await getEmailSettings()} adminEmail={session?.user?.email ?? ''} />
         <TrendSettingsForm initial={await getTrendSettings()} />
-        <FairSettingsForm initial={await getFairSettings()} />
+        <FairSettingsForm initial={await getFairSettings()} fairUrl={`${hostConfig().publicOrigin ?? ''}/fair`} />
         <HomeSettingsForm initial={await getHomeSettings()} />
         <ChristmasFindsForm
           initial={(await listChristmasFinds()).map(p => ({ id: p.id, name: p.name, category: p.category, pricePaise: p.pricePaise }))}
