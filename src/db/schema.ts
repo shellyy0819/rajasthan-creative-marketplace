@@ -636,3 +636,63 @@ export const fairPlayDays = pgTable('fair_play_days', {
   primaryKey({ columns: [t.code, t.day] }),
   index('fair_play_days_day_idx').on(t.day),
 ]);
+
+/**
+ * Admin-editable email templates for seller sends. The body uses a small markup: a blank line separates paragraphs,
+ * a line starting `## ` is a heading, lines starting `- ` are bullets, and `{{seller_name}}` is the only placeholder.
+ * Three templates are seeded by migration 0045.
+ */
+export const emailTemplates = pgTable('email_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  subject: text('subject').notNull(),
+  bannerUrl: text('banner_url'),
+  body: text('body').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedBy: text('updated_by'),
+});
+
+/** One row per Send click. Template name, subject, body and banner are snapshots, so later template edits or deletes never change what was sent. */
+export const emailSends = pgTable('email_sends', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  templateId: uuid('template_id').references(() => emailTemplates.id, { onDelete: 'set null' }),
+  templateName: text('template_name').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  bannerUrl: text('banner_url'),
+  audience: text('audience').notNull(),
+  service: text('service').notNull(),
+  total: integer('total').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  createdBy: text('created_by'),
+}, t => [
+  check('email_sends_service_valid', sql`${t.service} in ('resend', 'smtp')`),
+  index('email_sends_created_idx').on(t.createdAt),
+]);
+
+/** One row per seller in a send. email and name are snapshots. `error` never holds a key or password. */
+export const emailSendRecipients = pgTable('email_send_recipients', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  sendId: uuid('send_id').notNull().references(() => emailSends.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  email: text('email').notNull(),
+  name: text('name').notNull(),
+  status: text('status').notNull().default('pending'),
+  error: text('error'),
+  attempts: integer('attempts').notNull().default(0),
+  lastAttemptAt: timestamp('last_attempt_at', { withTimezone: true, mode: 'date' }),
+  sentAt: timestamp('sent_at', { withTimezone: true, mode: 'date' }),
+}, t => [
+  check('email_send_recipients_status_valid', sql`${t.status} in ('pending', 'sent', 'failed')`),
+  uniqueIndex('email_send_recipients_send_user_idx').on(t.sendId, t.userId),
+  index('email_send_recipients_send_status_idx').on(t.sendId, t.status),
+  index('email_send_recipients_sent_at_idx').on(t.sentAt),
+]);
+
+/** Sellers who opted out of admin emails. The token is the public /unsubscribe/[token] link. */
+export const emailUnsubscribes = pgTable('email_unsubscribes', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  token: text('token').notNull().unique(),
+  unsubscribedAt: timestamp('unsubscribed_at', { withTimezone: true, mode: 'date' }),
+});
