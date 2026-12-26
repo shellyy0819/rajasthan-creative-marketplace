@@ -245,7 +245,7 @@ describe('sellerAnalytics() listings', () => {
     const r = await run(sid);
     expect(r.listings.map(l => l.name)).toEqual(['Base Pot', 'Beta Pot', 'Pottery Class', 'Alpha Pot', 'Archived Pot']);
     expect(r.listings[0]).toEqual({ id: p, kind: 'product', name: 'Base Pot', visitors: 1, visitorsPrev: 0, contacts: 2, likes: 1, avgSeconds: 90 });
-    expect(r.listings[1]).toMatchObject({ id: p2, visitors: 5, contacts: 1, likes: 0, avgSeconds: 0 });
+    expect(r.listings[1]).toMatchObject({ id: p2, visitors: 5, contacts: 1, likes: 0, avgSeconds: null });
     expect(r.listings[2]).toEqual({ id: w, kind: 'workshop', name: 'Pottery Class', visitors: 3, visitorsPrev: 0, contacts: 0, likes: null, avgSeconds: null });
     expect(r.listings.slice(3)).toMatchObject([{ id: p3, visitors: 0, contacts: 0 }, { id: arch, visitors: 0, contacts: 0 }]);
   });
@@ -277,5 +277,47 @@ describe('sellerAnalytics() listings', () => {
     expect(theirs.channels).toEqual([{ method: 'email', clicks: 2 }]);
     expect(mine.listings.map(l => l.name)).toEqual(['Base Pot']);
     expect(theirs.best).toMatchObject({ id: op });
+  });
+});
+
+describe('sellerAnalytics() review cases', () => {
+  it('a workshop-only seller\'s best is the workshop, with likes and avgSeconds null', async () => {
+    await world();
+    const host = await makeSeller('host@x.co', 'Host');
+    const w = await mkWorkshop(host.id, 'Only Class');
+    await recordWorkshopEvent({ workshopId: w, type: 'contact_call', actor: 'h:1' }, at('2026-12-22'));
+    const r = await run(host.id);
+    expect(r.best).toEqual({ id: w, kind: 'workshop', name: 'Only Class', visitors: 0, visitorsPrev: null, contacts: 1, likes: null, avgSeconds: null, windowDays: 7 });
+    expect(r.listings[0]).toMatchObject({ kind: 'workshop', likes: null, avgSeconds: null });
+  });
+
+  it('best is the active workshop when the only product is idle, but a product with a contact beats a busier workshop', async () => {
+    const { sid, p, s } = await world();
+    const w = await mkWorkshop(s.id, 'Busy Class');
+    await recordWorkshopEvent({ workshopId: w, type: 'contact_call', actor: 'h:1' }, at('2026-12-22'));
+    await recordWorkshopEvent({ workshopId: w, type: 'contact_whatsapp', actor: 'h:2' }, at('2026-12-22'));
+    expect((await run(sid)).best).toMatchObject({ id: w, kind: 'workshop' }); // Base Pot has no activity
+    await click(p, 'contact_call', 'h:3', '2026-12-22');
+    expect((await run(sid)).best).toMatchObject({ id: p, kind: 'product', contacts: 1 }); // products first
+  });
+
+  it('one visitor using two contact methods on one listing and day is one contact for the listing and for the totals', async () => {
+    const { sid, p } = await world();
+    await view(p, 'h:a', '2026-12-22');
+    await click(p, 'contact_call', 'h:a', '2026-12-22');
+    await click(p, 'contact_email', 'h:a', '2026-12-22');
+    const r = await run(sid);
+    expect(r.current!.contacts).toBe(1);
+    expect(r.listings[0].contacts).toBe(1);
+    expect(r.listings[0].contacts).toBeLessThanOrEqual(r.current!.contacts);
+    expect(r.best).toMatchObject({ id: p, contacts: 1 });
+    expect(r.channels).toEqual([{ method: 'call', clicks: 1 }, { method: 'email', clicks: 1 }]); // per method, as before
+  });
+
+  it('a garbage period falls back to the first offered period and never throws', async () => {
+    const { sid } = await world();
+    for (const bad of ['garbage', ['week'], ['garbage'], 7, null, undefined, {}, '']) {
+      expect((await run(sid, bad)).period).toBe('week');
+    }
   });
 });

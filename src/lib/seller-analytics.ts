@@ -9,7 +9,7 @@ export type ListingStat = {
   visitors: number; visitorsPrev: number | null; contacts: number;
   /** Products only: likes created in the window. Null for a workshop (it cannot be liked). */
   likes: number | null;
-  /** Products only: average visible seconds per visitor-day with time recorded, 0 when none. Null for a workshop. */
+  /** Products only: average visible seconds per visitor-day with time recorded, null when none was recorded. Null for a workshop. */
   avgSeconds: number | null;
 };
 export type AnalyticsReport = {
@@ -69,7 +69,7 @@ export async function sellerAnalytics({ sellerId, period, now = new Date() }: { 
       where w.host_id = ${sellerId} and e.day >= ${from}::date and e.day <= ${today}::date
   )`;
   // One row per type, visitor and day across all the seller's listings: a visitor who looked at two products on one day is one.
-  const visitorDays = (from: string) => sql`(select distinct type, actor, day from ${events(from)} x)`;
+  const visitorDays = (from: string) => sql`(select distinct type, actor, day from ${events(from)} x) v`;
   const isContact = sql`type like 'contact\\_%'`;
 
   // Series: events per day, then likes per day (a different table), merged here. Totals are sums of the series because a visitor-day sits on one day.
@@ -105,11 +105,11 @@ export async function sellerAnalytics({ sellerId, period, now = new Date() }: { 
       id: sql<string>`l.id`, kind: sql<'product' | 'workshop'>`l.kind`, name: sql<string>`l.name`,
       visitors: sql<number>`count(e.type) filter (where e.type = 'view' and e.day >= ${from}::date)`.mapWith(Number),
       visitorsPrev: withPrev ? sql<number>`count(e.type) filter (where e.type = 'view' and e.day >= ${pFrom}::date and e.day < ${from}::date)`.mapWith(Number) : sql<null>`null`,
-      contacts: sql<number>`count(e.type) filter (where e.type like 'contact\\_%' and e.day >= ${from}::date)`.mapWith(Number),
+      contacts: sql<number>`count(distinct e.actor || '|' || e.day::text) filter (where e.type like 'contact\\_%' and e.day >= ${from}::date)`.mapWith(Number),
       likes: sql<number | null>`case when l.kind = 'product' then (select count(*) from product_likes k where k.product_id = l.id
         and (k.created_at at time zone 'UTC')::date >= ${from}::date and (k.created_at at time zone 'UTC')::date <= ${today}::date) end`.mapWith(v => (v === null ? null : Number(v))),
-      avgSeconds: sql<number | null>`case when l.kind = 'product' then coalesce((select round(avg(d.seconds)) from product_dwell d where d.product_id = l.id
-        and d.day >= ${from}::date and d.day <= ${today}::date), 0) end`.mapWith(v => (v === null ? null : Number(v))),
+      avgSeconds: sql<number | null>`case when l.kind = 'product' then (select round(avg(d.seconds)) from product_dwell d where d.product_id = l.id
+        and d.day >= ${from}::date and d.day <= ${today}::date) end`.mapWith(v => (v === null ? null : Number(v))),
     }).from(sql`(
         select 'product' as kind, id, name from products where seller_id = ${sellerId} and status <> 'DRAFT'
         union all select 'workshop', id, title from workshops where host_id = ${sellerId} and status <> 'DRAFT'
