@@ -113,6 +113,34 @@ describe('FairGame: who is playing', () => {
   });
 });
 
+describe('FairGame: admin preview', () => {
+  const quietPlay = async (preview = true) => { render(<FairGame data={sampleFairData()} preview={preview} />); await waitFor(() => expect(screen.getByText(/^[A-Z2-9]{3}-[A-Z2-9]{3}$/)).toBeTruthy()); };
+  it('plays as a throwaway visitor: nothing is sent to the server and nothing is kept on the device', async () => {
+    await quietPlay();
+    const old = shownCode();
+    fireEvent.click(screen.getByRole('button', { name: 'Get a new random code' }));
+    await waitFor(() => expect(shownCode()).not.toBe(old));
+    typeCode('KMNPQR');
+    await waitFor(() => expect(shownCode()).toBe('KMN-PQR'));
+    await act(async () => { await new Promise(r => setTimeout(r, 3000)); }); // longer than one presence heartbeat and the quest save delay
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+  });
+  it('does not borrow the admin\'s own real code or touch the real device store', async () => {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ current: 'ABCDEF', profiles: {} }));
+    const before = localStorage.getItem(STORE_KEY);
+    await quietPlay();
+    expect(shownCode()).not.toBe('ABC-DEF');
+    expect(localStorage.getItem(STORE_KEY)).toBe(before);
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull(); // and no secret is made for this browser
+  });
+  it('control: the same flow without preview does talk to the server and keep a secret', async () => {
+    await quietPlay(false);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(localStorage.getItem(TOKEN_KEY)).toMatch(/^[a-f0-9]{32}$/);
+  });
+});
+
 describe('FairGame: the fair', () => {
   it('shows the default stalls, three quests and the code\'s promise to remember', async () => {
     await play(sampleFairData(), null); // no mela: the result must not depend on today's date

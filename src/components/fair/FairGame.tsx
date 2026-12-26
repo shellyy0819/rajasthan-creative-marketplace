@@ -2,8 +2,8 @@
 import { createFairLog, type FairLog } from './event-log';
 import { gaFairActivityStart, gaFairQuestComplete, gaFairShortlistAdd, gaFairStallOpen } from '@/lib/ga-events';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CODE_RE } from '@/lib/fair-constants';
-import { characterFor, formatCode, lookFor, normalizeCode } from '@/lib/fair-characters';
+import { CODE_ALPHABET, CODE_RE } from '@/lib/fair-constants';
+import { characterFor, randomCode, formatCode, lookFor, normalizeCode } from '@/lib/fair-characters';
 import type { LookId } from '@/lib/fair-constants';
 import { ACTIVITIES, dayFromSearch, melaOf, type ActivityId, type MelaSchedule } from '@/lib/fair-mela';
 import type { Emote, FairData, FairItem } from '@/lib/fair-types';
@@ -16,7 +16,7 @@ import { PHASE_LABEL, hourFromSearch, type DayPhase } from './daytime';
 import { createFairEngine, type EngineCallbacks, type FairEngine, type SelfiePose } from './engine';
 import { createSound, type Sfx, type Sound } from './sound';
 import { isWearable, wearFor } from './wear';
-import { claim, claimRandom, codeFromSearch, getToken, withCode } from './identity';
+import { claim, claimRandom, codeFromSearch, getToken, newToken, withCode } from './identity';
 import { LookSheet, MirrorSheet, ShortlistSheet, StallSheet, Sheet } from './FairSheets';
 import { MAX_NOTES, MAX_QTY, cartCount, cleanProfile, emptyProfile, loadStore, saveStore, type Profile, type Store } from './profile';
 import type { QuestDay } from '@/lib/fair-quest-days';
@@ -30,7 +30,7 @@ const PLACE_NOTE: Record<Place, string> = { lake: 'Holy dip on Kartik Purnima', 
 const EMOTE_LABEL: Record<Emote, string> = { wave: 'Wave', namaste: 'Namaste', hello: 'Say hello' };
 
 /** The walk-around exhibition: the canvas on the left, the maker you are nearest, your player code, quests and other visitors on the right. */
-export function FairGame({ data, diyas = true, schedule }: { data: FairData; diyas?: boolean; /** This year's mela dates; omitted means the built-in ones, null means no mela. */ schedule?: MelaSchedule | null }) {
+export function FairGame({ data, diyas = true, schedule, preview = false }: { data: FairData; diyas?: boolean; /** This year's mela dates; omitted means the built-in ones, null means no mela. */ schedule?: MelaSchedule | null; /** An admin's preview: nothing is sent to our server or kept on this device (no code claim, play log, presence, quests, notes), so real visitors never see it and the numbers stay clean. */ preview?: boolean }) {
   const real = data.source === 'real';
   const makerIds = useMemo(() => new Set(data.makers.map(m => m.id)), [data]);
   const items = useMemo(() => new Map<string, { item: FairItem; maker: typeof data.makers[number] }>(data.makers.flatMap(m => m.items.map(i => [i.key, { item: i, maker: m }] as const))), [data]);
@@ -89,10 +89,10 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
     return () => { UNLOCK_EVENTS.forEach(e => window.removeEventListener(e, unlock)); snd.destroy(); soundRef.current = null; };
   }, []);
   useEffect(() => { // what the player does, sent to our own server in small batches (fire and forget; the game never waits for it)
-    const log = createFairLog(events => { if (codeRef.current) return fetch('/api/fair/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: codeRef.current, token: tokenRef.current, events }), keepalive: true }); });
+    const log = createFairLog(events => { if (!preview && codeRef.current) return fetch('/api/fair/events', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: codeRef.current, token: tokenRef.current, events }), keepalive: true }); });
     logRef.current = log;
     return () => { log.destroy(); logRef.current = null; };
-  }, []);
+  }, [preview]);
   const toggleSound = () => { const snd = soundRef.current; if (!snd) return; snd.unlock(); const next = !snd.muted; snd.setMuted(next); setMuted(next); if (!next) snd.sfx('look'); };
 
   const character = useMemo(() => (code ? characterFor(code, look) : null), [code, look]);
@@ -107,6 +107,11 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
   useEffect(() => { // pick who is playing: the code in the link, else the one saved here, else a new one; it must be free or already ours
     let cancelled = false;
     (async () => {
+      if (preview) { // a throwaway player: a random code nobody claimed, a secret that lives only in this tab, and nothing read from or written to this device
+        const store: Store = { current: '', profiles: {} }; storeRef.current = store; tokenRef.current = newToken();
+        load(randomCode(CODE_ALPHABET), store); setReady(true);
+        return;
+      }
       const storage = typeof localStorage === 'undefined' ? null : localStorage;
       const store = loadStore(storage); storeRef.current = store;
       const token = getToken(storage); tokenRef.current = token;
@@ -122,18 +127,18 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
       if (linkTaken) notify('The code in this link is already taken, so you got a new one.', 'error');
     })();
     return () => { cancelled = true; };
-  }, [load, notify]);
+  }, [load, notify, preview]);
   useEffect(() => { // keep the code in the address bar, so the link can be saved or shared
     if (!ready || !code) return;
     try { window.history.replaceState(window.history.state, '', withCode(window.location.href, code)); } catch { /* some embedded views block it */ }
   }, [ready, code]);
   useEffect(() => { // remember this visitor on this device
-    if (!ready || !code) return;
+    if (!ready || !code || preview) return;
     storeRef.current = { current: code, profiles: { ...storeRef.current.profiles, [code]: { ...profile, quests: simulated ? storeRef.current.profiles[code]?.quests : qs } } };
     saveStore(typeof localStorage === 'undefined' ? null : localStorage, storeRef.current);
-  }, [ready, code, profile, qs, simulated]);
+  }, [ready, code, profile, qs, simulated, preview]);
   useEffect(() => { // this code's quests are kept on the server: bring back today's progress and the earlier days
-    if (!ready || !code || !tokenRef.current || simulated) return;
+    if (!ready || !code || !tokenRef.current || simulated || preview) return;
     let stale = false;
     (async () => {
       try {
@@ -147,17 +152,17 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
       } catch { /* offline: this device's copy is still there */ }
     })();
     return () => { stale = true; setHistory([]); };
-  }, [ready, code, day, simulated]);
+  }, [ready, code, day, simulated, preview]);
   useEffect(() => { // save today's progress under the code, a moment after it changes
-    if (!ready || !code || !tokenRef.current || simulated || !Object.keys(qs.progress).length) return;
+    if (!ready || !code || !tokenRef.current || simulated || preview || !Object.keys(qs.progress).length) return;
     const id = setTimeout(() => {
       fetch('/api/fair/quests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, token: tokenRef.current, day, quests: quests.map(q => ({ id: q.id, title: q.title, target: q.target })), progress: qs.progress }) }).catch(() => undefined);
     }, 800);
     return () => clearTimeout(id);
-  }, [ready, code, qs, quests, day, simulated]);
+  }, [ready, code, qs, quests, day, simulated, preview]);
   /** Becomes `c` if it is free (or already ours): a code is first come, first served. */
   const takeCode = async (c: string, announce: (name: string) => string): Promise<boolean> => {
-    if (await claim(c, tokenRef.current) === 'taken') return false;
+    if (!preview && await claim(c, tokenRef.current) === 'taken') return false;
     load(c, storeRef.current); notify(announce(characterFor(c).name)); return true;
   };
   const switchTo = async (raw: string): Promise<boolean> => {
@@ -174,7 +179,7 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
   };
   const newRandom = async () => {
     setClaiming(true);
-    const c = await claimRandom(tokenRef.current);
+    const c = preview ? randomCode(CODE_ALPHABET) : await claimRandom(tokenRef.current);
     load(c, storeRef.current); notify(`New code. You are now ${characterFor(c).name}, code ${formatCode(c)}.`); setClaiming(false);
   };
   /** Someone else got our code (it was released after 30 quiet days, say): carry on as someone new. */
@@ -262,6 +267,7 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
   /* ---------- other visitors ---------- */
   useEffect(() => {
     if (!ready) return;
+    if (preview) { setHere(1); return; } // alone in the preview: she is not announced to real visitors and sees none of them
     let stop = false, timer: ReturnType<typeof setTimeout> | undefined;
     const beat = async () => {
       const eng = engineRef.current;
@@ -278,7 +284,7 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
     };
     beat();
     return () => { stop = true; if (timer) clearTimeout(timer); };
-  }, [ready]);
+  }, [ready, preview]);
   const sendEmote = (e: Emote) => { engineRef.current?.emote(e); pendingEmote.current = e; play('emote'); };
 
   /* ---------- shortlist, notes, mirror ---------- */
@@ -294,6 +300,11 @@ export function FairGame({ data, diyas = true, schedule }: { data: FairData; diy
   }); };
   /** Sends the note to the Craftofy team; only when that worked is it pinned on the wall. Returns a message when it did not. */
   const addNote = async (text: string, rating: number): Promise<string | null> => {
+    if (preview) { // try the mirror flow without sending anything to the team or pinning it on the wall for others
+      setProfile(p => ({ ...p, notes: [...p.notes, { text, rating, t: Date.now() }].slice(-MAX_NOTES) }));
+      notify('Preview: this note was not sent to the team.'); play('note');
+      return null;
+    }
     try {
       const r = await fetch('/api/fair/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, token: tokenRef.current, stall: mirrorMaker?.name ?? 'The fair', text, rating, source: data.source }) });
       if (r.status === 409) { void lostCode(); return 'Your code is no longer yours. Open the mirror again to leave your note.'; }
