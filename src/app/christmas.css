@@ -154,11 +154,13 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   [data-festival="christmas"] #trending,
   [data-festival="christmas"] #trending-workshops { padding-top: calc(var(--star-gap) - 20px); padding-bottom: 20px; }
   [data-festival="christmas"] .maker-cta { margin-top: 24px; margin-bottom: 24px; }
-  [data-festival="christmas"] .place-groups { padding-bottom: 36px; }
   [data-festival="christmas"] #main { display: flex; flex-direction: column; }
   [data-festival="christmas"] .intro { order: 99; }
   [data-festival="christmas"] .why { order: 100; }   /* "Why choose Craftofy" is the last block of the page, below even the intro that moved to the foot */
 }
+/* Trending comes right after the intro band (on a phone the intro moves to the foot, so it follows the room). Every other block follows one that ends 32px of padding short of its content;
+   the band and the room end exactly at their edge, so Trending's top padding is the whole star gap: edge to star equals star to heading. */
+[data-festival="christmas"] .intro + #trending { padding-top: var(--star-gap); }
 [data-festival="christmas"] .why::before,
 [data-festival="christmas"] #shop::before,
 [data-festival="christmas"] #trending::before,
@@ -171,6 +173,36 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'%3E%3Cpolygon points='12,2 14.6,8.6 21.5,9.2 16.2,13.8 17.9,20.6 12,17 6.1,20.6 7.8,13.8 2.5,9.2 9.4,8.6' fill='%23b8924a'/%3E%3C/svg%3E") center / 22px 22px no-repeat,
     linear-gradient(var(--line), var(--line)) left center / calc(50% - 22px) 1px no-repeat,
     linear-gradient(var(--line), var(--line)) right center / calc(50% - 22px) 1px no-repeat;
+}
+
+/* The state cards get the same star above them. The star is placed in the list's own top padding (not a grid item, so it does not take a row or stretch to a card's height), with a star gap above and
+   below it like every other block. Under the cards the list ends a block padding short of its content, so the Why block's own star is one star gap below them. */
+[data-festival="christmas"] { --block-pad: 32px; }
+[data-festival="christmas"] .place-groups { position: relative; padding-top: calc(var(--star-gap) - var(--block-pad) + 22px + var(--star-gap)); padding-bottom: var(--block-pad); }
+[data-festival="christmas"] .place-groups {
+  --star-rule:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24'%3E%3Cpolygon points='12,2 14.6,8.6 21.5,9.2 16.2,13.8 17.9,20.6 12,17 6.1,20.6 7.8,13.8 2.5,9.2 9.4,8.6' fill='%23b8924a'/%3E%3C/svg%3E") center / 22px 22px no-repeat,
+    linear-gradient(var(--line), var(--line)) left center / calc(50% - 22px) 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) right center / calc(50% - 22px) 1px no-repeat;
+}
+[data-festival="christmas"] .place-groups::before,
+[data-festival="christmas"] .place-groups::after {
+  position: absolute;
+  left: 8.5%;
+  right: 8.5%;
+  height: 22px;
+  pointer-events: none;
+  background: var(--star-rule);
+}
+[data-festival="christmas"] .place-groups::before { content: ""; top: calc(var(--star-gap) - var(--block-pad)); }
+@media (max-width: 900px) {
+  [data-festival="christmas"] .place-groups::before,
+  [data-festival="christmas"] .place-groups::after { left: 5%; right: 5%; }
+}
+@media (max-width: 600px) {
+  [data-festival="christmas"] { --block-pad: 20px; }
+  [data-festival="christmas"] .place-groups { padding-bottom: calc(var(--star-gap) * 2 + 22px); }
+  [data-festival="christmas"] .place-groups::after { content: ""; bottom: var(--star-gap); }
 }
 
 /* ---- Maker call to action: a red and cream awning ---- */
