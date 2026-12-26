@@ -1,5 +1,6 @@
 import { auth } from '@/auth';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { ChristmasFindsForm } from '@/components/ChristmasFindsForm';
 import { ChristmasPaintingsRefresh } from '@/components/ChristmasPaintingsRefresh';
 import { EmailSettingsForm } from '@/components/EmailSettingsForm';
 import { ExtraAreasForm } from '@/components/ExtraAreasForm';
@@ -8,6 +9,8 @@ import { HomeSettingsForm } from '@/components/HomeSettingsForm';
 import { ShareSettingsForm } from '@/components/ShareSettingsForm';
 import { TrendSettingsForm } from '@/components/TrendSettingsForm';
 import { requireAdminPage } from '@/lib/admin-page';
+import { listCategories } from '@/lib/categories';
+import { listChristmasFinds } from '@/lib/christmas-finds';
 import { getExtraAreas } from '@/lib/extra-areas';
 import { getFairSettings } from '@/lib/fair-settings';
 import { getHomeSettings } from '@/lib/home-settings';
@@ -34,6 +37,10 @@ export default async function SettingsPage() {
         <TrendSettingsForm initial={await getTrendSettings()} />
         <FairSettingsForm initial={await getFairSettings()} />
         <HomeSettingsForm initial={await getHomeSettings()} />
+        <ChristmasFindsForm
+          initial={(await listChristmasFinds()).map(p => ({ id: p.id, name: p.name, category: p.category, pricePaise: p.pricePaise }))}
+          categories={await listCategories()}
+        />
         <ChristmasPaintingsRefresh />
         <ShareSettingsForm initial={await getShareSettings()} />
         <ExtraAreasForm initial={await getExtraAreas()} />
