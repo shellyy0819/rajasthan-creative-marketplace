@@ -12,10 +12,10 @@ const METRICS: { key: Metric; button: string; noun: string }[] = [
 ];
 const STEPS = [1, 2, 5];
 
-/** Four equal steps up to a round maximum, so the axis has 0 and four labelled lines. */
+/** Four equal whole-number steps up to a round maximum, so the axis has 0 and four distinct labelled lines (the step is never below 1). */
 export function niceAxis(max: number): { step: number; top: number } {
   const raw = Math.max(max, 1) / 4;
-  const pow = 10 ** Math.floor(Math.log10(raw));
+  const pow = Math.max(1, 10 ** Math.floor(Math.log10(raw)));
   const step = (STEPS.map(s => s * pow).find(s => s >= raw) ?? 10 * pow);
   return { step, top: step * 4 };
 }

@@ -11,6 +11,8 @@ vi.mock('next/navigation', () => ({
 }));
 import { SellerAnalytics } from '@/components/SellerAnalytics';
 import { AnalyticsPeriodSelect } from '@/components/AnalyticsPeriodSelect';
+import { niceAxis } from '@/components/AnalyticsTrend';
+import { fmtInt } from '@/lib/analytics-format';
 
 const TODAY = '2026-12-23';
 const totals = (visitors: number, contacts: number, likes: number): Totals => ({ visitors, contacts, likes, contactRate: visitors > 0 ? contacts / visitors : 0 });
@@ -206,5 +208,29 @@ describe('channels and totals', () => {
   });
   it('does not label listing rows as parts of the total', () => {
     expect(text(view(report()))).not.toMatch(/of the total|share of total/i);
+  });
+});
+
+describe('the trend chart axis uses whole, evenly spaced, distinct ticks', () => {
+  it.each([0, 1, 2, 3, 4, 5, 17, 100, 1234])('niceAxis(%i): integer, strictly increasing, even, distinct once formatted, top >= max', max => {
+    const { step, top } = niceAxis(max);
+    const t = [0, 1, 2, 3, 4].map(k => step * k);
+    expect(t.every(Number.isInteger)).toBe(true);
+    expect(t.every((v, i) => i === 0 || v > t[i - 1])).toBe(true);
+    expect(new Set(t.map(fmtInt)).size).toBe(5);
+    expect(top).toBe(t[4]);
+    expect(top).toBeGreaterThanOrEqual(max);
+  });
+  it('niceAxis(0) is 0 to 4 in steps of 1', () => expect(niceAxis(0)).toEqual({ step: 1, top: 4 }));
+  const axis = (h: string) => [...(/an-yaxis.*?<\/div>/s.exec(h)?.[0] ?? '').matchAll(/<span>(.*?)<\/span>/g)].map(m => m[1]);
+  it('a chart with no activity reads 4, 3, 2, 1, 0', () => {
+    const zero = days(14).map(d => ({ ...d, visitors: 0, contacts: 0, likes: 0 }));
+    expect(axis(view(report({ series: zero })))).toEqual(['4', '3', '2', '1', '0']);
+  });
+  it('a chart that peaks at 2 has five distinct labels', () => {
+    const two = days(14).map((d, i) => ({ ...d, visitors: i % 3, contacts: 0, likes: 0 }));
+    const labels = axis(view(report({ series: two })));
+    expect(labels).toHaveLength(5);
+    expect(new Set(labels).size).toBe(5);
   });
 });
