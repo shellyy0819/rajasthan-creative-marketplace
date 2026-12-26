@@ -22,6 +22,7 @@ import { GET as publicProducts } from '@/app/api/products/route';
 import { POST as postOrder } from '@/app/api/orders/route';
 import { eq } from 'drizzle-orm';
 import { users } from '@/db/schema';
+import { analyticsAccessFor } from '@/lib/seller-analytics-access';
 import { createProduct } from '@/lib/admin';
 import { admin } from './helpers/actors';
 import { getTestDb, giveRole, makeSeller, resetTestDb, snapshot } from './helpers/testdb';
@@ -242,5 +243,59 @@ describe('buyers keep read access and checkout', () => {
     const o = await postOrder(req('POST', { customerName: 'B', email: 'buyer@x.co', items: [{ productId: 'p1', quantity: 1 }] }));
     expect(o.status).toBe(201);
     expect((await o.json()).userEmail).toBe('buyer@x.co');
+  });
+});
+
+describe('analytics access (PATCH /api/admin/users/[id])', () => {
+  const enabled = async (id: string) => (await analyticsAccessFor(id)).enabled;
+  it('PATCH analyticsAccess:true turns the flag on for a seller and returns it', async () => {
+    asAdmin();
+    const res = await patchUser(req('PATCH', { analyticsAccess: true }), idCtx(A.id));
+    expect(res.status).toBe(200);
+    expect((await res.json()).analyticsAccess).toBe(true);
+    expect(await enabled(A.id)).toBe(true);
+  });
+  it('PATCH analyticsAccess:false turns it off again', async () => {
+    asAdmin();
+    await patchUser(req('PATCH', { analyticsAccess: true }), idCtx(A.id));
+    const res = await patchUser(req('PATCH', { analyticsAccess: false }), idCtx(A.id));
+    expect(res.status).toBe(200);
+    expect((await res.json()).analyticsAccess).toBe(false);
+    expect(await enabled(A.id)).toBe(false);
+  });
+  it('a seller cannot PATCH it, not even their own', async () => {
+    asSeller();
+    expect((await patchUser(req('PATCH', { analyticsAccess: true }), idCtx(A.id))).status).toBe(403);
+    expect(await enabled(A.id)).toBe(false);
+    as(null, '');
+    expect((await patchUser(req('PATCH', { analyticsAccess: true }), idCtx(A.id))).status).toBe(401);
+    expect(await enabled(A.id)).toBe(false);
+  });
+  it('analyticsAccess must be true or false', async () => {
+    asAdmin();
+    for (const bad of ['yes', 1, null]) {
+      expect((await patchUser(req('PATCH', { analyticsAccess: bad }), idCtx(A.id))).status).toBe(400);
+    }
+    expect(await enabled(A.id)).toBe(false);
+  });
+  it('is refused with 400 for a user without the seller role', async () => {
+    asAdmin();
+    const customer = await giveRole('buyer@x.co', 'customer');
+    for (const id of [customer.id, rootId]) {
+      const res = await patchUser(req('PATCH', { analyticsAccess: true }), idCtx(id));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe('Only sellers can have analytics access.');
+    }
+  });
+  it('listUsers shows analyticsAccess false by default and keeps it when other fields are patched', async () => {
+    asAdmin();
+    const find = async () => (await (await listUsersRoute()).json()).find((u: { id: string }) => u.id === A.id);
+    expect((await find()).analyticsAccess).toBe(false);
+    await patchUser(req('PATCH', { analyticsAccess: true }), idCtx(A.id));
+    expect((await find()).analyticsAccess).toBe(true);
+    await patchUser(req('PATCH', { name: 'Renamed' }), idCtx(A.id));
+    await patchUser(req('PATCH', { roles: ['seller', 'admin'] }), idCtx(A.id));
+    expect(await find()).toMatchObject({ name: 'Renamed', analyticsAccess: true });
+    expect((await (await listUsersRoute()).json()).find((u: { id: string }) => u.id === rootId).analyticsAccess).toBe(false);
   });
 });

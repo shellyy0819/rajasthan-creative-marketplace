@@ -1,8 +1,10 @@
 'use client';
+import Link from 'next/link';
 import { useCallback, useRef, useState } from 'react';
 import { PageLoader } from './PageLoader';
 import { ProfileDialog } from './ProfileDialog';
 import { Toast, type ToastState } from './Toast';
+import { ToggleSwitch } from './ToggleSwitch';
 import { UserActionDialog, type UserActionKind } from './UserActionDialog';
 import type { AdminUser, SellerProfile, UserImpact } from '@/lib/types';
 
@@ -88,6 +90,20 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
     return act(`roles-${u.id}`, () => call(`/api/admin/users/${u.id}`, 'PATCH', { roles }), `${u.email} updated.`, 'Updating roles…');
   };
 
+  // The admin's switch for a seller's Analytics tab. It waits for the server (disabled and aria-busy meanwhile) and only then shows the new state,
+  // so a refused change simply leaves the switch where it was and says why.
+  async function toggleAnalytics(u: AdminUser) {
+    if (busy) return;
+    setBusy(`analytics-${u.id}`);
+    const res = await call(`/api/admin/users/${u.id}`, 'PATCH', { analyticsAccess: !u.analyticsAccess });
+    if (res.error) notify('error', res.error);
+    else {
+      setUsers(list => list.map(x => (x.id === u.id ? { ...x, ...(res.data as AdminUser) } : x)));
+      notify('success', `Analytics ${u.analyticsAccess ? 'off' : 'on'} for ${u.email}.`);
+    }
+    setBusy(null);
+  }
+
   return (
     <section className="admin-posts">
       <div className="page-head">
@@ -137,6 +153,12 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
                         {r}
                       </label>
                     ))}
+                    {u.roles.includes('seller') && (
+                      <>
+                        <ToggleSwitch checked={u.analyticsAccess} busy={busy === `analytics-${u.id}`} disabled={!!busy} ariaLabel={`Analytics for ${u.email}`} onToggle={() => void toggleAnalytics(u)}>Analytics</ToggleSwitch>
+                        {u.analyticsAccess && <Link href={`/dashboard/analysis?seller=${u.id}`}>View analytics</Link>}
+                      </>
+                    )}
                   </p>
                 </div>
                 <div className="admin-row-actions">

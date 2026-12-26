@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { getDb } from '../db/client';
+import { getDb, type Q } from '../db/client';
 import { sellerProfiles, users } from '../db/schema';
 
 export type AnalyticsAccess = { enabled: boolean; hasListing: boolean; allowed: boolean };
@@ -18,7 +18,7 @@ export async function analyticsAccessFor(userId: string): Promise<AnalyticsAcces
   return { enabled: r.enabled, hasListing: r.hasListing, allowed: r.accountOk && r.enabled && r.hasListing };
 }
 
-/** Admin switch. Does nothing for a user without a seller profile. */
-export async function setAnalyticsEnabled(userId: string, on: boolean): Promise<void> {
-  await getDb().update(sellerProfiles).set({ analyticsEnabled: on }).where(eq(sellerProfiles.userId, userId));
+/** Admin switch. Does nothing for a user without a seller profile. Pass a transaction as q to make it part of one. */
+export async function setAnalyticsEnabled(userId: string, on: boolean, q: Q = getDb()): Promise<void> {
+  await q.update(sellerProfiles).set({ analyticsEnabled: on }).where(eq(sellerProfiles.userId, userId));
 }
