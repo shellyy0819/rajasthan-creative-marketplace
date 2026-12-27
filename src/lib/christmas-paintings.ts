@@ -27,7 +27,7 @@ export const TREE_CATEGORIES: readonly (readonly string[])[] = [
   ['resin-art'],
 ];
 
-const toPhoto = (p: Awaited<ReturnType<typeof listProducts>>[number], src: string): PaintingPhoto => ({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, category: p.category, pricePaise: p.pricePaise ?? null, city: p.city, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
+export const toPhoto = (p: Awaited<ReturnType<typeof listProducts>>[number], src: string): PaintingPhoto => ({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, category: p.category, pricePaise: p.pricePaise ?? null, city: p.city, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
 
 /**
  * The first photo of each approved product in the Paintings category, one per product and one per photo, in the shop's own order.

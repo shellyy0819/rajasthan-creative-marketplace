@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { rememberPreview } from '@/lib/product-preview';
 import { canResize, resizedUrl } from '@/lib/photo-sizes';
 import type { PaintingPhoto } from '@/lib/christmas-paintings';
-import { splitPaintings, WALL_ONLY } from '@/lib/christmas-wall';
+import { GIFT_SHOW_COUNT, splitPaintings, WALL_ONLY, WALL_SHOW_COUNT } from '@/lib/christmas-wall';
+import type { Showcase } from '@/lib/christmas-showcase';
 import { prefetchPhoto, setCacheVersion } from './photo-cache';
 
 /**
@@ -24,13 +25,16 @@ const textureUrl = (src: string) => (canResize(src) ? resizedUrl(src, 480) : src
 const CARDS = 12;
 const WALL_FRAMES = 9;
 
+/** A named product as the scene takes it. */
+const toShow = (p: PaintingPhoto) => ({ name: p.name, url: textureUrl(p.src) });
+
 const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
  * The Christmas hero's art: a living room with a tree hung with paintings from the shop. It starts when it is about to scroll into view,
  * and never starts for visitors who asked for less data; they keep the still image. Drag turns the room; hovering a painting shows its Click To Shop pill, and a click or tap opens the product.
  */
-export function ChristmasRoom({ paintings: all, tree = [], gifts = [], cacheVersion }: { paintings: PaintingPhoto[]; tree?: PaintingPhoto[]; gifts?: PaintingPhoto[]; cacheVersion?: string }) {
+export function ChristmasRoom({ paintings: all, tree = [], showcase, gifts = [], cacheVersion }: { paintings: PaintingPhoto[]; tree?: PaintingPhoto[]; showcase?: Showcase; gifts?: PaintingPhoto[]; cacheVersion?: string }) {
   // The tree's cards (and their Click To Shop pills) show `paintings`: the shop's mix of paintings, candles, crochet and more when it has one, its paintings otherwise.
   // The wall frames show paintings only: Krishna paintings first (they hang on the wall only), then the rest.
   const { paintings, wall } = useMemo(() => {
@@ -57,6 +61,7 @@ export function ChristmasRoom({ paintings: all, tree = [], gifts = [], cacheVers
     setCacheVersion(cacheVersion ?? '');
     paintings.slice(0, CARDS).forEach(p => { prefetchPhoto(textureUrl(p.src), false); if (p.sellerLogo) prefetchPhoto(textureUrl(p.sellerLogo), true); });
     wall.slice(0, WALL_FRAMES).forEach(p => prefetchPhoto(textureUrl(p.src), false));
+    [...(showcase?.wall ?? []), ...(showcase?.gifts ?? []), ...(showcase?.table ? [showcase.table] : [])].forEach(p => prefetchPhoto(textureUrl(p.src), false));
     let api: { dispose(): void } | null = null;
     // Only the card under the pointer shows its pill. The first time, the page is fetched ahead and its preview kept, so a click opens at once.
     const onHover = (hovered: number) => {
@@ -76,6 +81,13 @@ export function ChristmasRoom({ paintings: all, tree = [], gifts = [], cacheVers
       rememberPreview(p.href, { name: p.name, category: p.category, pricePaise: p.pricePaise, imageUrl: p.src, seller: p.seller, city: p.city, variant: 0 });
       router.push(p.href);
     };
+    // A tap on a named product (a wall picture, a gift box's product, the cake): the wall's are numbered 0 to 4, the gift boxes' 5 to 8 and the table's 9 (the scene's own numbering).
+    const onShow = (n: number) => {
+      const p = n < WALL_SHOW_COUNT ? showcase?.wall[n] : n < WALL_SHOW_COUNT + GIFT_SHOW_COUNT ? showcase?.gifts[n - WALL_SHOW_COUNT] : showcase?.table;
+      if (!p) return;
+      rememberPreview(p.href, { name: p.name, category: p.category, pricePaise: p.pricePaise, imageUrl: p.src, seller: p.seller, city: p.city, variant: 0 });
+      router.push(p.href);
+    };
     // Called every frame by the scene: move each pill onto its card and hide it while the card faces away. Straight onto the elements, so React does not re-render 60 times a second.
     const onLabels = (cards: { x: number; y: number; on: boolean }[]) => cards.forEach((c, i) => {
       const el = pills.current[i];
@@ -89,12 +101,12 @@ export function ChristmasRoom({ paintings: all, tree = [], gifts = [], cacheVers
       io.disconnect();
       void import('./scene').then(({ createChristmasRoom }) => {
         if (cancelled) return;
-        api = createChristmasRoom(canvas, root, { paintings: paintings.map(p => ({ name: p.name, url: textureUrl(p.src), seller: p.seller, logo: p.sellerLogo ? textureUrl(p.sellerLogo) : undefined })), wall: wall.map(p => ({ name: p.name, url: textureUrl(p.src) })), cacheVersion, cover: COVER, onLabels, onOpen, onHover, onGift, onReady: () => { if (!cancelled) setLive(true); } });
+        api = createChristmasRoom(canvas, root, { paintings: paintings.map(p => ({ name: p.name, url: textureUrl(p.src), seller: p.seller, logo: p.sellerLogo ? textureUrl(p.sellerLogo) : undefined })), wall: wall.map(p => ({ name: p.name, url: textureUrl(p.src) })), showcase: showcase && { wall: showcase.wall.map(toShow), gifts: showcase.gifts.map(toShow), table: showcase.table ? toShow(showcase.table) : null }, cacheVersion, cover: COVER, onLabels, onOpen, onHover, onGift, onShow, onReady: () => { if (!cancelled) setLive(true); } });
       }).catch(() => { /* the still image stays */ });
     }, { rootMargin: '200px' });
     io.observe(root);
     return () => { cancelled = true; io.disconnect(); api?.dispose(); };
-  }, [paintings, wall, gifts, cacheVersion, router, remember]);
+  }, [paintings, wall, showcase, gifts, cacheVersion, router, remember]);
 
   return (
     <div ref={rootRef} className={`xmas-room${live ? ' is-live' : ''}`}>

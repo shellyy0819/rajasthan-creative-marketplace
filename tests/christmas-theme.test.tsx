@@ -225,7 +225,7 @@ describe('christmas.css', () => {
     expect(scene).toMatch(/loadPhoto\(a\.l, true,/);              // a logo from a host that does not allow it must not spoil the card's texture: it is asked for anonymously
     expect(fs.readFileSync('src/components/christmas/photo-cache.ts', 'utf8')).toMatch(/img\.crossOrigin = 'anonymous'/);
     expect(scene).toMatch(/charAt\(0\)\.toUpperCase\(\)/);
-    expect(scene).toMatch(/if \(onOpen\) \{ if \(k === GIFT\) onGift\(\); else if \(k >= 0\) onOpen\(k\); return; \}/);
+    expect(scene).toMatch(/if \(onOpen\) \{ if \(k >= SHOWN\) onShow\(k - SHOWN\); else if \(k === GIFT\) onGift\(\); else if \(k >= 0\) onOpen\(k\); return; \}/);
     expect(scene).toMatch(/if \(o\.isMesh\) giftMeshes\.push\(o\)/);   // every part of a gift box can be tapped
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
     expect(room).toMatch(/seller: p\.seller,\s*logo: p\.sellerLogo/);
