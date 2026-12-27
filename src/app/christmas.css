@@ -143,6 +143,8 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   padding-top: calc(var(--star-gap) - 32px);
   padding-bottom: 32px;
 }
+/* The places list is not a star block, but the space above its cards is the same star gap, so it sits like every other block. */
+[data-festival="christmas"] .place-groups { padding-top: calc(var(--star-gap) - 32px); }
 /* On a phone the blocks sit closer: 20px of padding at the top and bottom of each (32px otherwise) and a 24px star gap (48px otherwise), so the space above the star is still the space below it
    (20px of the block above + 4px of this block's top padding = 24px). The maker call to action and the places list tighten the same way, and the intro moves to the foot of the page, just above the footer. */
 @media (max-width: 600px) {
@@ -154,7 +156,7 @@ html[data-festival="christmas"][data-theme="dark"] { --xm-garland: url("data:ima
   [data-festival="christmas"] #trending,
   [data-festival="christmas"] #trending-workshops { padding-top: calc(var(--star-gap) - 20px); padding-bottom: 20px; }
   [data-festival="christmas"] .maker-cta { margin-top: 24px; margin-bottom: 24px; }
-  [data-festival="christmas"] .place-groups { padding-bottom: 36px; }
+  [data-festival="christmas"] .place-groups { padding-top: calc(var(--star-gap) - 20px); padding-bottom: 36px; }
   [data-festival="christmas"] #main { display: flex; flex-direction: column; }
   [data-festival="christmas"] .intro { order: 99; }
   [data-festival="christmas"] .why { order: 100; }   /* "Why choose Craftofy" is the last block of the page, below even the intro that moved to the foot */
