@@ -12,23 +12,13 @@ import { SHOP_PAGE_SIZE } from '@/lib/catalog-shared';
 import { loadCategoryEntry, loadCategoryFacts, loadCategoryPage } from '@/lib/category-cache';
 import { categoryIntro } from '@/lib/category-pages';
 import { breadcrumbJsonLd, categoryJsonLd } from '@/lib/jsonld';
+import { filtered, pageOf, type SearchParams } from '@/lib/list-page-params';
 import { pageMetadata } from '@/lib/meta';
 import '../categories.css';
 
 export const dynamic = 'force-dynamic';
-type SP = Record<string, string | string[] | undefined>;
+type SP = SearchParams;
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SP> };
-
-/** The page number: absent means 1; only a plain positive whole number is accepted (anything else is null, which becomes a 404). */
-function pageOf(sp: SP): number | null {
-  const v = Array.isArray(sp.page) ? sp.page[0] : sp.page;
-  if (v === undefined) return 1;
-  return /^[1-9]\d{0,5}$/.test(v) ? Number(v) : null;
-}
-/** Parameters that only say where a visitor came from. They do not change the list, so they must not make the page `noindex`. */
-const TRACKING = /^(utm_[a-z0-9_]+|fbclid|gclid|gbraid|wbraid|msclkid|igshid|igsh|mc_cid|mc_eid|_ga|_gl)$/i;
-/** Any other parameter besides `page` (city, sort, source, search) makes this a filtered view, which search engines should not index. */
-const filtered = (sp: SP) => Object.keys(sp).some(k => k !== 'page' && !TRACKING.test(k));
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);

@@ -36,8 +36,8 @@ import { admin } from './helpers/actors';
 let sellerId: string;
 const add = (name: string, category: string, city = 'Jaipur', status = 'APPROVED') =>
   createProduct({ name, category, cityRef: cityRef(city), pricePaise: 45000, description: 'A hand-poured candle.', stock: 1, status, sellerId }, admin);
-const props = (city: string, category: string) => ({ params: Promise.resolve({ city, category }) });
-const html = async (city: string, category: string) => renderToStaticMarkup(await PlaceCategoryPage(props(city, category)));
+const props = (city: string, category: string, sp: Record<string, string> = {}) => ({ params: Promise.resolve({ city, category }), searchParams: Promise.resolve(sp) });
+const html = async (city: string, category: string, sp: Record<string, string> = {}) => renderToStaticMarkup(await PlaceCategoryPage(props(city, category, sp)));
 const setType = async (productId: string, name: string) => {
   const db = await getTestDb();
   const [t] = await db.select().from(sourcingTypes).where(eq(sourcingTypes.name, name));
@@ -90,6 +90,55 @@ describe('a category in a city', () => {
   });
   it('sends a city address that was merged into another to the same category there', async () => {
     await expect(html('mumbai-maharashtra', 'brass-work')).rejects.toThrow('REDIRECT:/cities/mumbai/brass-work');
+  });
+});
+
+describe('pages of a long list', () => {
+  beforeEach(async () => { for (let i = 3; i <= 14; i++) await add(`Diya ${i}`, 'Brass Work'); });   // Jaipur now has 14 in Brass Work: 12 on page 1, 2 on page 2
+
+  it('page 1 shows the first 12 and counts all of them; page 2 shows the rest; ?page=1 is page 1', async () => {
+    const p1 = await html('jaipur', 'brass-work'), p2 = await html('jaipur', 'brass-work', { page: '2' });
+    expect(await html('jaipur', 'brass-work', { page: '1' })).toBe(p1);
+    const shown = (h: string) => h.match(/<ul class="grid">([\s\S]*?)<\/ul>/)![1].match(/<li>/g)!.length;
+    expect(p1).toContain('14 finds'); expect(p2).toContain('14 finds');
+    expect(shown(p1)).toBe(12);
+    expect(shown(p2)).toBe(2);
+    expect(p2).toContain('<li>Diya 13</li><li>Diya 14</li>'); expect(p2).not.toContain('<li>Lotus Diya</li>');   // (the description names the first product of all)
+  });
+  it('the previous and next links are real links, only where there is a page to go to', async () => {
+    const p1 = await html('jaipur', 'brass-work'), p2 = await html('jaipur', 'brass-work', { page: '2' });
+    expect(p1).toMatch(/<a[^>]*href="\/cities\/jaipur\/brass-work\?page=2"[^>]*rel="next"/);
+    expect(p1).not.toContain('rel="prev"');
+    expect(p2).toMatch(/<a[^>]*href="\/cities\/jaipur\/brass-work"[^>]*rel="prev"/);
+    expect(p2).not.toContain('rel="next"');
+  });
+  it('a short list has no pagination', async () => {
+    expect(await html('udaipur', 'brass-work')).not.toContain('aria-label="Pages"');
+  });
+  it('page N is its own canonical address, says which page it is, and stays indexable', async () => {
+    const m = await generateMetadata(props('jaipur', 'brass-work', { page: '2' }));
+    expect(m.alternates?.canonical).toBe('/cities/jaipur/brass-work?page=2');
+    expect(String(m.title)).toBe('Handmade Brass Work in Jaipur (page 2)');
+    expect(m.robots).toBeUndefined();
+    expect((await generateMetadata(props('jaipur', 'brass-work'))).description).toMatch(/^Shop 14 handmade products/);   // from all of them, not the 12 shown
+  });
+  it('a page that will 404 (too high, 0, abc, 1.5) is never indexed and does 404', async () => {
+    for (const page of ['3', '99', '0', 'abc', '1.5', '-1', '']) {
+      expect((await generateMetadata(props('jaipur', 'brass-work', { page }))).robots).toEqual({ index: false });
+      await expect(html('jaipur', 'brass-work', { page })).rejects.toThrow('NOT_FOUND');
+    }
+  });
+  it('tracking parameters keep it indexable with the same canonical; any other parameter gives noindex, follow and a canonical to the base', async () => {
+    for (const sp of [{ utm_source: 'insta' }, { fbclid: 'abc' }, { page: '1', gclid: '1' }] as Record<string, string>[]) {
+      const m = await generateMetadata(props('jaipur', 'brass-work', sp));
+      expect(m.robots).toBeUndefined();
+      expect(m.alternates?.canonical).toBe('/cities/jaipur/brass-work');
+    }
+    for (const sp of [{ sort: 'new' }, { q: 'x' }, { page: '2', sort: 'new' }] as Record<string, string>[]) {
+      const m = await generateMetadata(props('jaipur', 'brass-work', sp));
+      expect(m.robots).toEqual({ index: false, follow: true });
+      expect(m.alternates?.canonical).toBe('/cities/jaipur/brass-work');
+    }
   });
 });
 
