@@ -1,4 +1,4 @@
-import { abs, contactEmail, siteUrl, INSTAGRAM_HANDLE, SITE } from './site';
+import { abs, contactEmail, siteUrl, socialProfileUrls, INSTAGRAM_HANDLE, SITE } from './site';
 import { productSlug, workshopSlug } from './catalog';
 import { isHandmade } from './handmade';
 import type { Product, Workshop } from './types';
@@ -14,7 +14,7 @@ export const organizationJsonLd = (description: string = SITE.description) => ({
   '@context': CTX, '@type': 'Organization',
   name: SITE.name, alternateName: ALTERNATE_NAMES, url: siteUrl(), description, email: contactEmail(),
   logo: abs('/icons/icon-512.png'),
-  sameAs: [`https://www.instagram.com/${INSTAGRAM_HANDLE}`],
+  sameAs: [`https://www.instagram.com/${INSTAGRAM_HANDLE}`, ...socialProfileUrls()],
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: contactEmail(), areaServed: 'IN', availableLanguage: ['en'] },
   areaServed: { '@type': 'AdministrativeArea', name: 'India' },
 });

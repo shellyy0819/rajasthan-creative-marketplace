@@ -144,6 +144,22 @@ describe('organizationJsonLd', () => {
   });
 });
 
+describe('organization sameAs from SOCIAL_PROFILE_URLS', () => {
+  const sameAs = () => (organizationJsonLd() as any).sameAs;
+  beforeEach(() => { delete process.env.SOCIAL_PROFILE_URLS; });
+  it('adds the configured profiles after Instagram', () => {
+    process.env.SOCIAL_PROFILE_URLS = 'https://www.facebook.com/craftofy, https://www.linkedin.com/company/craftofy/\nhttps://g.page/craftofy';
+    expect(sameAs()).toEqual(['https://www.instagram.com/craftofy_official', 'https://www.facebook.com/craftofy', 'https://www.linkedin.com/company/craftofy/', 'https://g.page/craftofy']);
+  });
+  it('leaves out anything that is not an https address, and repeats', () => {
+    process.env.SOCIAL_PROFILE_URLS = 'facebook.com/craftofy, http://insecure.example/x, javascript:alert(1), https://www.pinterest.com/craftofy/, https://www.pinterest.com/craftofy/';
+    expect(sameAs()).toEqual(['https://www.instagram.com/craftofy_official', 'https://www.pinterest.com/craftofy/']);
+  });
+  it('is just Instagram when nothing is set', () => {
+    expect(sameAs()).toEqual(['https://www.instagram.com/craftofy_official']);
+  });
+});
+
 describe('brand alternate names', () => {
   it('organization and website carry the same alternate names, never Craftify', () => {
     const org = organizationJsonLd() as any;
