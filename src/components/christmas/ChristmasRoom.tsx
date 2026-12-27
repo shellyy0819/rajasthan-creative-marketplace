@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { rememberPreview } from '@/lib/product-preview';
 import { canResize, resizedUrl } from '@/lib/photo-sizes';
 import type { PaintingPhoto } from '@/lib/christmas-paintings';
-import { splitPaintings } from '@/lib/christmas-wall';
+import { splitPaintings, WALL_ONLY } from '@/lib/christmas-wall';
 import { prefetchPhoto, setCacheVersion } from './photo-cache';
 
 /**
@@ -30,9 +30,13 @@ const saveData = () => (navigator as Navigator & { connection?: { saveData?: boo
  * The Christmas hero's art: a living room with a tree hung with paintings from the shop. It starts when it is about to scroll into view,
  * and never starts for visitors who asked for less data; they keep the still image. Drag turns the room; hovering a painting shows its Click To Shop pill, and a click or tap opens the product.
  */
-export function ChristmasRoom({ paintings: all, gifts = [], cacheVersion }: { paintings: PaintingPhoto[]; gifts?: PaintingPhoto[]; cacheVersion?: string }) {
-  // Krishna paintings hang on the wall only; `paintings` is what the tree's cards (and their Click To Shop pills) show.
-  const { tree: paintings, wall } = useMemo(() => splitPaintings(all), [all]);
+export function ChristmasRoom({ paintings: all, tree = [], gifts = [], cacheVersion }: { paintings: PaintingPhoto[]; tree?: PaintingPhoto[]; gifts?: PaintingPhoto[]; cacheVersion?: string }) {
+  // The tree's cards (and their Click To Shop pills) show `paintings`: the shop's mix of paintings, candles, crochet and more when it has one, its paintings otherwise.
+  // The wall frames show paintings only: Krishna paintings first (they hang on the wall only), then the rest.
+  const { paintings, wall } = useMemo(() => {
+    const split = splitPaintings(all);
+    return { paintings: tree.length ? tree : split.tree, wall: [...all.filter(p => WALL_ONLY.test(p.name)), ...all.filter(p => !WALL_ONLY.test(p.name))] };
+  }, [all, tree]);
   preload(POSTER, { as: 'image', fetchPriority: 'high' });
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

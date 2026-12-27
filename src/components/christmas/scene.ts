@@ -29,16 +29,23 @@ function fadeInSlot(run: (done: () => void) => void) {
   slotAt = Math.max(slotAt, now) + FADE_GAP_MS;
   setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
 }
-/** The wall frames' photos: the wall-only paintings first, in the biggest frames first, then the tree's paintings in turn. */
+/** The wall frames' photos: the wall's paintings in turn, the biggest frames first (the tree's cards only when the wall was given none). */
 let WALL = [] as { u: string }[];
 /** The room's wall frames in order of size, biggest first (the indices frameArt is called with). */
 const WALL_FRAMES_BY_SIZE = [4, 0, 3, 1, 2, 5, 6, 7, 8];
 /** Twelve cards in all: the photos given are used in turn, and with none the cards are left as empty mats. */
 function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[], wallOnly: { url: string }[] = []) {
   ART = Array.from({ length: CARD_COUNT }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
-  const pool = [...wallOnly.map(w => w.url), ...paintings.map(p => p.url)];
+  const pool = (wallOnly.length ? wallOnly : paintings).map(w => w.url);
   WALL = [];
   WALL_FRAMES_BY_SIZE.forEach((frame, k) => { WALL[frame] = { u: pool.length ? pool[k % pool.length] : '' }; });
+}
+/** Draws the photo to fill the box, cropped from the middle instead of squeezed: a candle or a crochet photo is rarely square. */
+function drawCover(g, img, x, y, w, h) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) { g.drawImage(img, x, y, w, h); return; }
+  const k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k;
+  g.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
 }
 /** What pick() answers for a gift box (cards are 0 to 11). */
 const GIFT = 100;
@@ -85,7 +92,7 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
     const redraw = () => {
       drawMat();
       if (shown && img) {
-        g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
+        g.globalAlpha = alpha; drawCover(g, img, 24, 24, 160, 160); g.globalAlpha = 1;
         const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
       }
       tex.needsUpdate = true;
@@ -797,7 +804,7 @@ return api;
 export type RoomOptions = {
   /** Photos for the twelve hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
   paintings: { name: string; url: string; seller?: string; logo?: string }[];
-  /** Paintings that hang on the wall frames only, not on the tree (the biggest frames first). */
+  /** The paintings of the wall frames (the biggest frames first); with none, the wall shows the tree's photos. */
   wall?: { name: string; url: string }[];
   /** The admin's "refresh paintings" counter: photos loaded under another value are dropped, so a change shows at once. */
   cacheVersion?: string;
