@@ -64,7 +64,7 @@ describe('category description: page and meta description', () => {
     await setCategoryDescription('brass-work', TEXT);
     const h = await html('brass-work');
     expect(h).toContain(TEXT);
-    expect(h).not.toMatch(/Browse 1 products in Brass Work/);
+    expect(h).not.toMatch(/Shop 1 product in Brass Work/);
     const meta = await generateMetadata(props('brass-work'));
     expect(TEXT.length).toBeGreaterThan(160);
     expect(meta.description).toBe(TEXT.slice(0, 159).trimEnd() + '…');   // cut to 160 characters like every other page
@@ -78,9 +78,9 @@ describe('category description: page and meta description', () => {
     expect(await html('brass-work')).not.toContain('Glass beads.');
     expect((await generateMetadata(props('glass-art'))).description).toBe('Glass beads.');
   });
-  it('without a description the page keeps today\'s generic intro and meta description', async () => {
-    expect(await html('brass-work')).toMatch(/Browse 1 products in Brass Work/);
-    expect((await generateMetadata(props('brass-work'))).description).toMatch(/^Browse 1 products in Brass Work/);
+  it('without a description the page uses a generic intro and meta description, counted correctly and naming the city', async () => {
+    expect(await html('brass-work')).toMatch(/Shop 1 product in Brass Work from an independent maker in Jaipur\./);
+    expect((await generateMetadata(props('brass-work'))).description).toMatch(/^Shop 1 product in Brass Work from an independent maker in Jaipur\./);
   });
   it('HTML in a description is escaped, never rendered', async () => {
     await setCategoryDescription('brass-work', '<img src=x onerror=alert(1)> bells');

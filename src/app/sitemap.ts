@@ -12,6 +12,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const abs = (p: string) => origin + p;
   const [products, workshops, cities, states, cats, catChanged, changed] = await Promise.all([listProducts(), listWorkshops(), listActiveCities(), listActiveStates(), listCategoryIndex(), listCategoryLastModified(), listListingModified()]);
   const lastmod = (d: Date | undefined) => (d ? { lastModified: d } : {});
+  // A city and a category together ("Scented candles & soaps in Mumbai"): one page for each pair that has an approved product, dated by its newest product.
+  const categorySlug = new Map(cats.map(c => [c.name, c.slug]));
+  const pairs = new Map<string, (Date | undefined)[]>();
+  for (const p of products) {
+    const cat = categorySlug.get(p.category);
+    if (cat) pairs.set(`${p.citySlug}/${cat}`, [...(pairs.get(`${p.citySlug}/${cat}`) ?? []), changed.products.get(p.id)]);
+  }
   return [
     { url: abs('/'), changeFrequency: 'weekly', priority: 1 },
     // An empty list page is a soft 404 to search engines: list /shop and /workshops only while they have something.
@@ -23,6 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...['/about', '/blogs', '/contact', '/help'].map(path => ({ url: abs(path), changeFrequency: 'monthly' as const, priority: 0.4 })),
     ...states.map(s => ({ url: abs(`/states/${s.slug}`), changeFrequency: 'weekly' as const, priority: 0.7 })),
     ...cities.map(c => ({ url: abs(`/cities/${c.slug}`), changeFrequency: 'weekly' as const, priority: 0.7 })),
+    ...[...pairs].map(([path, dates]) => ({ url: abs(`/cities/${path}`), changeFrequency: 'weekly' as const, priority: 0.7, ...lastmod(latest(dates)) })),
     ...products.map(p => ({ url: abs(`/products/${productSlug(p)}`), changeFrequency: 'weekly' as const, priority: 0.8, ...lastmod(changed.products.get(p.id)) })),
     // One profile per person: makers with products and hosts with a published class or workshop.
     // A profile changed when its newest piece or class did.

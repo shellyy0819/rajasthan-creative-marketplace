@@ -5626,3 +5626,24 @@ button.fair-opt:hover { background: var(--cream); }
     display: none;
   }
 }
+
+/* Links from a broader page to narrower ones (a category's cities, a city's categories) */
+.browse-links {
+  margin: 8px 8.5% 40px;
+}
+.browse-links h2 {
+  font-size: 1.05rem;
+  margin: 0 0 10px;
+}
+.browse-links ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.detail-more {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
