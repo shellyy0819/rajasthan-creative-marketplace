@@ -4,6 +4,9 @@ import type { PaintingPhoto } from './christmas-paintings';
 /** How many named products the wall frames and the half-open gift boxes hold (the table holds one): the room's own numbers, see scene.ts. */
 export const WALL_SHOW_COUNT = 5, GIFT_SHOW_COUNT = 4;
 
+/** Which product a gift box shows as a 3D model (see giftModel in scene.ts) instead of its photo. */
+export type GiftModel = 'candle' | 'rose' | 'hat';
+
 /** A painting whose name matches is kept off the tree and shown on the wall frames only (the biggest frames first). */
 export const WALL_ONLY = /krishna/i;
 

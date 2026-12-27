@@ -11,7 +11,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 
 import { loadPhoto, setCacheVersion } from './photo-cache';
-import { GIFT_SHOW_COUNT, WALL_SHOW_COUNT } from '@/lib/christmas-wall';
+import { GIFT_SHOW_COUNT, WALL_SHOW_COUNT, type GiftModel } from '@/lib/christmas-wall';
 
 // ---------- paintings (shared) ----------
 /** The page's font stack, for the lettering drawn on the cards. */
@@ -20,7 +20,7 @@ let ART = [] as { n: string; u: string; s: string; l: string }[];
 /** How many cards hang on the tree (the room shows the same number of Click To Shop pills, see CARDS in ChristmasRoom.tsx). */
 const CARD_COUNT = 12;
 /** The products shown around the room besides the tree's cards: `url` is the photo (on this site, or sending CORS headers). */
-export type Showcase = { wall?: { name: string; url: string }[]; gifts?: { name: string; url: string }[]; table?: { name: string; url: string } | null };
+export type Showcase = { wall?: { name: string; url: string }[]; gifts?: { name: string; url: string; model?: GiftModel }[]; table?: { name: string; url: string } | null };
 const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = CARD_COUNT * FADE_GAP_MS + 200;
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
@@ -35,7 +35,7 @@ function fadeInSlot(run: (done: () => void) => void) {
 /** The wall frames' photos: the shop's named products in the frames of SHOW_FRAMES, the wall's paintings in turn (biggest frames first) in the rest. `show` is the frame's product number when it holds one. */
 let WALL = [] as { u: string; show?: number }[];
 /** The products shown outside the tree: on the wall (up to WALL_SHOW_COUNT), half out of gift boxes (up to GIFT_SHOW_COUNT) and on the table. Their numbers are the ones onShow is called with: the wall's 0 to 4, the gifts' 5 to 8, the table's 9. */
-let SHOW_GIFTS = [] as { name: string; url: string }[];
+let SHOW_GIFTS = [] as { name: string; url: string; model?: GiftModel }[];
 let SHOW_TABLE = null as { name: string; url: string } | null;
 const SHOW_GIFT_AT = WALL_SHOW_COUNT, SHOW_TABLE_AT = WALL_SHOW_COUNT + GIFT_SHOW_COUNT;
 /** The wall frames that hold the named products, in order: the big one over the fireplace first, then the cluster beside it. */
@@ -66,7 +66,61 @@ const GIFT = 100;
 /** What pick() answers for a named product outside the tree: this plus its number. */
 const SHOWN = 1000;
 /** The gift boxes (by their place in the `gifts` list below) that are left half open to show a product, in the order the products are given. */
-const OPEN_GIFTS = [0, 2, 4, 3];
+const OPEN_GIFTS = [0, 2, 3, 4];
+/** Which side of each of those boxes its lid leans on (-1 left, 1 right): the outer side, away from the neighbouring boxes. */
+const LID_SIDES = [-1, 1, 1, -1];
+/**
+ * Small hand-built 3D models of the products shown in the gift boxes (not their photos): `obj` stands on y = 0, `height` is how tall it is, and `sunk` is how much of its
+ * foot goes down into the box. A product with no model here is shown as a photo card instead.
+ */
+function giftModel(THREE, kind){
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .8, ...o });
+  const obj = new THREE.Group();
+  if (kind === 'candle') {
+    // A candle moulded as a bridal gown: a fluted skirt, a fitted bodice with shoulders and a collar, and a wick.
+    const pts = [[0, 0], [.3, 0], [.31, .03], [.28, .3], [.22, .55], [.12, .66], [.1, .72], [.13, .78], [.09, .86], [.05, .9], [0, .91]].map(([r, y]) => new THREE.Vector2(r, y));
+    const geo = new THREE.LatheGeometry(pts, 56), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i); if (y < .62 && y > .02) { const k = 1 + .045 * Math.cos(Math.atan2(z, x) * 22); pos.setX(i, x * k); pos.setZ(i, z * k); } }
+    geo.computeVertexNormals();
+    const pink = mat(0xe98a9c, { roughness: .4, emissive: 0x3a0f16, emissiveIntensity: .5 });
+    obj.add(new THREE.Mesh(geo, pink));
+    for (const sx of [-1, 1]) { const sh = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), pink); sh.position.set(sx * .12, .77, 0); obj.add(sh); }
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(.118, .016, 8, 32), mat(0xf6e6dc, { roughness: .4 })); belt.rotation.x = Math.PI / 2; belt.position.y = .63; obj.add(belt);
+    const wick = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .1, 6), mat(0xf4efe6)); wick.position.y = .95; obj.add(wick);
+    return { obj, height: .98, sunk: .3 };
+  }
+  if (kind === 'rose') {
+    // A red crochet rose on a long green stem, with a small green calyx under the bloom.
+    const red = mat(0xc8102e, { roughness: 1, side: THREE.DoubleSide }), green = mat(0x6b8f3a, { roughness: 1, side: THREE.DoubleSide });
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .7, 8), green); stem.position.y = .35; obj.add(stem);
+    const head = new THREE.Group(); head.position.y = .78; obj.add(head);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 10), mat(0x8f0b20, { roughness: 1 })); core.scale.y = 1.15; head.add(core);
+    [[4, .13, .55, .2], [5, .19, .95, .02], [6, .25, 1.25, -.08]].forEach(([count, r, tilt, y], ring) => {
+      for (let i = 0; i < count; i++) {
+        const a = i / count * Math.PI * 2 + ring * .5, petal = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5), red);
+        petal.scale.set(1, .7, .5); petal.position.set(Math.cos(a) * r * .5, y, Math.sin(a) * r * .5); petal.rotation.set(Math.sin(a) * tilt, -a, -Math.cos(a) * tilt * .0); petal.lookAt(Math.cos(a) * 2, y + .6 + (2 - tilt) * .15, Math.sin(a) * 2);
+        petal.rotateX(-Math.PI / 2); head.add(petal);
+      }
+    });
+    for (let i = 0; i < 3; i++) { const a = i * 2.1, lf = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), green); lf.scale.set(1, .35, 1.5); lf.position.set(Math.cos(a) * .1, .68, Math.sin(a) * .1); lf.rotation.y = -a; lf.rotation.z = .5; obj.add(lf); }
+    return { obj, height: 1.02, sunk: .4 };
+  }
+  if (kind === 'hat') {
+    // A yellow crochet sun hat: a rounded crown with a small green top, a ruffled brim, and two ties. It leans on the box's rim, tilted back to face the room.
+    const yellow = mat(0xf0d676, { roughness: 1, side: THREE.DoubleSide });
+    const tilt = new THREE.Group(); tilt.rotation.x = -.6; tilt.position.y = .34; obj.add(tilt);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(.22, 24, 12, 0, Math.PI * 2, 0, Math.PI * .5), yellow); crown.scale.y = .8; tilt.add(crown);
+    const brim = new THREE.RingGeometry(.2, .42, 64, 1), bp = brim.attributes.position;
+    for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), r = Math.hypot(x, y), k = (r - .2) / .22; bp.setZ(i, -.02 * k + .045 * k * Math.sin(Math.atan2(y, x) * 9)); }
+    brim.computeVertexNormals(); const bm = new THREE.Mesh(brim, yellow); bm.rotation.x = -Math.PI / 2; tilt.add(bm);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), mat(0x7aa83a, { roughness: 1 })); top.scale.y = .5; top.position.y = .18; tilt.add(top);
+    for (const sx of [-1, 1]) {
+      const tie = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(sx * .3, -.01, .1), new THREE.Vector3(sx * .36, -.12, .2), new THREE.Vector3(sx * .3, -.3, .3), new THREE.Vector3(sx * .38, -.42, .36)]), 16, .012, 6), yellow); tilt.add(tie);
+    }
+    return { obj, height: .84, sunk: .12 };
+  }
+  return null;
+}
 /**
  * Turns a tied box into a half-open one: a dark inside with tissue paper, the product's photo standing in it two thirds out (a tap opens the product),
  * and the lid leaning against the box on `side` (-1 left, 1 right).
@@ -75,11 +129,19 @@ function openGift(THREE, grp, g, item, n, boxMat, ribbonMat, side){
   const m = Math.min(g.w, g.d);
   const inside = new THREE.Mesh(new THREE.PlaneGeometry(g.w * .9, g.d * .9), new THREE.MeshStandardMaterial({ color: 0x24090f, roughness: 1 }));
   inside.rotation.x = -Math.PI / 2; inside.position.y = g.h * 1.012; grp.add(inside);
-  const tissue = new THREE.MeshStandardMaterial({ color: 0xf6efe1, roughness: 1, side: THREE.DoubleSide });
+  const tissue = new THREE.MeshStandardMaterial({ color: 0xe6dcc6, roughness: 1, side: THREE.DoubleSide });
   [[-.28, .18, .45], [.3, -.1, -.5]].forEach(([dx, dz, rz]) => {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(g.w * .42, .3), tissue);
     t.position.set(dx * g.w, g.h + .09, dz * g.d); t.rotation.set(-.4 - dz, rz, rz * .5); grp.add(t);
   });
+  const model = giftModel(THREE, item.model);
+  if (model) {
+    // A 3D model of the product itself, standing in the box about a third of the way down (the hat leans on its rim); a tap on any part of it opens the product.
+    const { obj, height, sunk } = model, s = m * (item.model === 'hat' ? .95 : 1.25) / (item.model === 'hat' ? .84 : height);
+    obj.scale.setScalar(s); obj.position.set(0, g.h * 1.01 - sunk * s, 0); obj.rotation.y = -g.ry + (n % 2 ? .3 : -.3);   // faces the room whichever way the box is turned
+    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.userData.show = n; showMeshes.push(o); } });
+    grp.add(obj);
+  } else {
   const pw = m * .8, ph = pw * 1.15;
   const card = new THREE.Group();
   const back = new THREE.Mesh(new THREE.BoxGeometry(pw + .05, ph + .05, .02), new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: .9 }));
@@ -88,6 +150,7 @@ function openGift(THREE, grp, g, item, n, boxMat, ribbonMat, side){
   card.add(back, pic);
   card.position.set(0, g.h + ph * .12, 0); card.rotation.order = 'YXZ'; card.rotation.y = -g.ry + (n % 2 ? .22 : -.22); card.rotation.x = -.12;   // faces the room whichever way the box is turned
   grp.add(card);
+  }
   const L = g.w * 1.04, t = g.h * .22, pivot = new THREE.Group();
   const lid = new THREE.Mesh(new THREE.BoxGeometry(L, t, g.d * 1.04), boxMat); lid.position.set(side * L / 2, t / 2, 0); lid.castShadow = true;
   const rib = new THREE.Mesh(new THREE.BoxGeometry(L * .14, t * 1.05, g.d * 1.06), ribbonMat); rib.position.set(side * L / 2, t / 2, 0);
@@ -418,32 +481,47 @@ function buildRoom(C){
     for (const [lx, lz] of [[-.6, .5], [.6, .5], [-.6, -.5], [.6, -.5]]) bx(g, .07, .3, .07, woodM, lx, .15, lz);
     rb(g, .5, .5, .2, .08, std({ color: 0xb3182b, roughness: 1 }), .1, .95, -.3, true).rotation.set(-.25, .2, .1);
   }
-  // A console table against the back wall with the shop's cake on a stand and its photo standing beside it (only when there is a cake to show; a tap on either opens it).
-  function cakeTable(x, z, item){
+  // A console table against the back wall with the shop's cake: a vanilla cake with pineapple on the left and, like it, the cake of the photo (white with pink rosettes on a gold board) on the right.
+  // Only when there is a cake to show; a tap on either cake opens it.
+  function cakeTable(x, z){
     const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(1.3); room.add(g);
     rb(g, 2.9, .12, 1.0, .05, woodM, 0, 1.1, 0, true);
     for (const [lx, lz] of [[-1.3, -.4], [1.3, -.4], [-1.3, .4], [1.3, .4]]) bx(g, .1, 1.05, .1, woodM, lx, .55, lz, true);
-    bx(g, 1.9, .015, .85, std({ color: 0x8a1a2b, roughness: 1 }), -.2, 1.168, 0);
+    bx(g, 2.7, .015, .85, std({ color: 0x8a1a2b, roughness: 1 }), 0, 1.168, 0);
     const cake = [];
     const part = (geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.castShadow = true; g.add(o); cake.push(o); return o; };
+    const cyl = (r, h, mat, cx, y) => part(new THREE.CylinderGeometry(r, r, h, 40), mat, cx, y, 0);
     const plate = std({ color: 0xf1e8d6, roughness: .35 });
-    part(new THREE.CylinderGeometry(.3, .32, .03, 32), plate, -.2, 1.19, 0);
-    part(new THREE.CylinderGeometry(.04, .05, .2, 12), plate, -.2, 1.3, 0);
-    part(new THREE.CylinderGeometry(.5, .5, .03, 40), plate, -.2, 1.42, 0);
-    part(new THREE.CylinderGeometry(.38, .38, .34, 40), std({ color: 0xf4e3b8, roughness: .9 }), -.2, 1.605, 0);
-    part(new THREE.CylinderGeometry(.385, .385, .035, 40), std({ color: 0xe3c27a, roughness: .9 }), -.2, 1.6, 0);
-    part(new THREE.CylinderGeometry(.39, .39, .05, 40), std({ color: 0xfff8e6, roughness: .7 }), -.2, 1.79, 0);
+    const stand = cx => {
+      part(new THREE.CylinderGeometry(.3, .32, .03, 32), plate, cx, 1.19, 0);
+      part(new THREE.CylinderGeometry(.04, .05, .2, 12), plate, cx, 1.3, 0);
+      part(new THREE.CylinderGeometry(.5, .5, .03, 40), plate, cx, 1.42, 0);
+    };
+    // left: vanilla sponge, a cream layer, white frosting and pineapple pieces with a cherry
+    stand(-.7);
+    cyl(.38, .34, std({ color: 0xf4e3b8, roughness: .9 }), -.7, 1.605);
+    cyl(.385, .035, std({ color: 0xe3c27a, roughness: .9 }), -.7, 1.6);
+    cyl(.39, .05, std({ color: 0xfff8e6, roughness: .7 }), -.7, 1.79);
     const pine = std({ color: 0xf2c230, roughness: .6 });
-    for (let i = 0; i < 9; i++){ const a = i / 9 * Math.PI * 2; part(new THREE.BoxGeometry(.09, .06, .09), pine, -.2 + Math.cos(a) * .28, 1.84, Math.sin(a) * .28).rotation.y = a; }
-    part(new THREE.SphereGeometry(.05, 12, 10), std({ color: 0xb3182b, roughness: .4 }), -.2, 1.86, 0);
-    const pw = .66, ph = .84, card = new THREE.Group();
-    const back = new THREE.Mesh(new THREE.BoxGeometry(pw + .06, ph + .06, .025), std({ color: 0xc9c3b8, roughness: .9 }));
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: artTex(THREE, item.url, pw / ph, true), color: 0xa8a39a }));
-    pic.position.z = .0135; cake.push(pic);
-    card.add(back, pic); card.position.set(.95, 1.16 + ph / 2 + .02, .12); card.rotation.set(-.14, -.18, 0); g.add(card);
+    for (let i = 0; i < 9; i++){ const a = i / 9 * Math.PI * 2; part(new THREE.BoxGeometry(.09, .06, .09), pine, -.7 + Math.cos(a) * .28, 1.84, Math.sin(a) * .28).rotation.y = a; }
+    part(new THREE.SphereGeometry(.05, 12, 10), std({ color: 0xb3182b, roughness: .4 }), -.7, 1.86, 0);
+    // right: white buttercream on a gold board, pink rosettes with green leaves round the top edge and a dotted pink border at the foot
+    stand(.7);
+    cyl(.47, .02, std({ color: 0xd9b25a, metalness: .6, roughness: .35 }), .7, 1.445);
+    cyl(.38, .34, std({ color: 0xfff6ea, roughness: .8 }), .7, 1.625);
+    cyl(.385, .03, std({ color: 0xfffaf2, roughness: .7 }), .7, 1.8);
+    const pink = std({ color: 0xe8809a, roughness: .6 }), leaf = std({ color: 0x5e9a4a, roughness: .8 });
+    for (let i = 0; i < 10; i++){
+      const a = i / 10 * Math.PI * 2, rx = .7 + Math.cos(a) * .3, rz = Math.sin(a) * .3;
+      part(new THREE.SphereGeometry(.05, 10, 8), pink, rx, 1.83, rz).scale.y = .8;
+      const lf = part(new THREE.SphereGeometry(.035, 8, 6), leaf, .7 + Math.cos(a + .16) * .3, 1.82, Math.sin(a + .16) * .3); lf.scale.set(1.4, .4, .8); lf.rotation.y = -a;
+    }
+    for (let i = 0; i < 3; i++) part(new THREE.SphereGeometry(.045, 10, 8), pink, .7 + Math.cos(i * 2.1) * .06, 1.83, Math.sin(i * 2.1) * .06).scale.y = .8;
+    for (let i = 0; i < 24; i++){ const a = i / 24 * Math.PI * 2; part(new THREE.SphereGeometry(.028, 8, 6), pink, .7 + Math.cos(a) * .385, 1.47, Math.sin(a) * .385); }
+    for (let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2 + .2; part(new THREE.SphereGeometry(.035, 8, 6), pink, .7 + Math.cos(a) * .385, 1.68, Math.sin(a) * .385).scale.y = .8; }
     cake.forEach(o => { o.userData.show = SHOW_TABLE_AT; showMeshes.push(o); });
   }
-  if (SHOW_TABLE) cakeTable(-7.6, -13.3, SHOW_TABLE);
+  if (SHOW_TABLE) cakeTable(-7.6, -13.3);
   sofa(-11.9, 1.5, Math.PI / 2); chair(10.2, -9.2, -0.5);
   return { update(t){
     tw.forEach(o => { o.m.opacity = .4 + .3 * Math.sin(t * o.sp + o.ph); });
@@ -768,7 +846,7 @@ const gifts = [
   { x: -.4, z: 2.2, w: .6, h: .5, d: .6, ry: -.3, base: '#1f5a3c', pat: 'dots', acc: '#f1e6c9', rib: 0xb8242f },
   { x: 1.3, z: 1.9, w: .95, h: .6, d: .95, ry: .5, base: '#efe6d3', pat: 'stripe', acc: '#c8283b', rib: 0xb8242f },
   { x: 2.3, z: .7, w: .7, h: .9, d: .7, ry: -.4, base: '#27468a', pat: 'star', acc: '#cfd8ef', rib: 0xd9ae55 },
-  { x: -2.4, z: .2, w: .75, h: .55, d: .75, ry: .7, base: '#c8283b', pat: 'dots', acc: '#f5ebd3', rib: 0xefe6d3 },
+  { x: -2.7, z: .6, w: .75, h: .55, d: .75, ry: .7, base: '#c8283b', pat: 'dots', acc: '#f5ebd3', rib: 0xefe6d3 },
   { x: .6, z: 2.8, w: .5, h: .4, d: .5, ry: .2, base: '#d9ae55', pat: 'stripe', acc: '#8a1a2b', rib: 0x8a1a2b },
   { x: -2.0, z: -1.5, w: 1.1, h: .8, d: 1.0, ry: -.5, base: '#2f6b57', pat: 'stripe', acc: '#e8dcc0', rib: 0xd9ae55 }
 ];
@@ -782,7 +860,7 @@ gifts.forEach((g, gi) => {
   const r2 = new THREE.Mesh(new THREE.BoxGeometry(g.w * 1.02, g.h * 1.01, g.d * 0.14), rm); r2.position.y = g.h / 2; r2.castShadow = true;
   grp.add(r1, r2);
   const openAt = OPEN_GIFTS.indexOf(gi), openItem = SHOW_GIFTS[openAt];   // a box in OPEN_GIFTS with a product to show is left half open instead of tied
-  if (openItem) openGift(THREE, grp, g, openItem, SHOW_GIFT_AT + openAt, box.material, rm, openAt % 3 === 1 ? 1 : -1);
+  if (openItem) openGift(THREE, grp, g, openItem, SHOW_GIFT_AT + openAt, box.material, rm, LID_SIDES[openAt]);
   else for (const sgn of [-1, 1]){
     const loop = new THREE.Mesh(new THREE.TorusGeometry(Math.min(g.w, g.d) * 0.17, Math.min(g.w, g.d) * 0.04, 8, 24), rm);
     loop.scale.set(1, 1.35, 0.6); loop.rotation.set(Math.PI / 2 * 0.2, 0, sgn * 0.9); loop.position.set(sgn * Math.min(g.w, g.d) * 0.17, g.h + Math.min(g.w, g.d) * 0.13, 0); loop.castShadow = true; grp.add(loop);

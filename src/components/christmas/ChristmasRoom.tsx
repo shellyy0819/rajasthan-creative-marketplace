@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { rememberPreview } from '@/lib/product-preview';
 import { canResize, resizedUrl } from '@/lib/photo-sizes';
 import type { PaintingPhoto } from '@/lib/christmas-paintings';
-import { GIFT_SHOW_COUNT, splitPaintings, WALL_ONLY, WALL_SHOW_COUNT } from '@/lib/christmas-wall';
+import { GIFT_SHOW_COUNT, type GiftModel, splitPaintings, WALL_ONLY, WALL_SHOW_COUNT } from '@/lib/christmas-wall';
 import type { Showcase } from '@/lib/christmas-showcase';
 import { prefetchPhoto, setCacheVersion } from './photo-cache';
 
@@ -26,7 +26,7 @@ const CARDS = 12;
 const WALL_FRAMES = 9;
 
 /** A named product as the scene takes it. */
-const toShow = (p: PaintingPhoto) => ({ name: p.name, url: textureUrl(p.src) });
+const toShow = (p: PaintingPhoto & { model?: GiftModel }) => ({ name: p.name, url: textureUrl(p.src), ...(p.model ? { model: p.model } : {}) });
 
 const saveData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
@@ -61,7 +61,7 @@ export function ChristmasRoom({ paintings: all, tree = [], showcase, gifts = [],
     setCacheVersion(cacheVersion ?? '');
     paintings.slice(0, CARDS).forEach(p => { prefetchPhoto(textureUrl(p.src), false); if (p.sellerLogo) prefetchPhoto(textureUrl(p.sellerLogo), true); });
     wall.slice(0, WALL_FRAMES).forEach(p => prefetchPhoto(textureUrl(p.src), false));
-    [...(showcase?.wall ?? []), ...(showcase?.gifts ?? []), ...(showcase?.table ? [showcase.table] : [])].forEach(p => prefetchPhoto(textureUrl(p.src), false));
+    [...(showcase?.wall ?? []), ...(showcase?.gifts ?? []).filter(p => !p.model)].forEach(p => prefetchPhoto(textureUrl(p.src), false));
     let api: { dispose(): void } | null = null;
     // Only the card under the pointer shows its pill. The first time, the page is fetched ahead and its preview kept, so a click opens at once.
     const onHover = (hovered: number) => {
