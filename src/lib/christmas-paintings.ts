@@ -21,10 +21,11 @@ const CATEGORY_SLUGS = ['painting', 'paintings'];
  */
 export const TREE_CATEGORIES: readonly (readonly string[])[] = [
   CATEGORY_SLUGS,
-  ['candles', 'candle'],
-  ['crochet-and-textiles', 'crochet'],
-  ['pottery'],
+  ['scented-candles-and-soaps', 'candles', 'candle'],
+  ['crochet', 'crochet-and-textiles'],
   ['resin-art'],
+  ['thread-art'],
+  ['pottery'],
 ];
 
 export const toPhoto = (p: Awaited<ReturnType<typeof listProducts>>[number], src: string): PaintingPhoto => ({ name: p.name, src, href: `/products/${productSlug(p)}`, seller: p.seller, category: p.category, pricePaise: p.pricePaise ?? null, city: p.city, ...(p.sellerLogo ? { sellerLogo: p.sellerLogo } : {}) });
