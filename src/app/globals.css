@@ -1721,10 +1721,11 @@ a.maker-head:hover .maker-name {
 }
 .lr-in { text-transform: capitalize; }
 /* The home page's places: each state is a heading with its cities as pills under it */
+/* The top padding is a section's own (64px), so the space above the places is the same as above any other block on the page: the block above ends 32px short of its content. */
 .place-groups {
   display: grid;
   gap: 22px;
-  padding: 0 8.5% 60px;
+  padding: 64px 8.5% 60px;
 }
 .place-group .link-row { padding: 0; }
 .place-group-title {
