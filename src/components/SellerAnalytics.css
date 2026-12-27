@@ -3,7 +3,10 @@
 /* The tab row slot: the SellerTabs nav on the left, the Compare select on the right. The select drops under the tabs on a phone. */
 .an-tabrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 16px; padding-right: 8.5%; }
 .an-tabrow .admin-tabs { flex: 1 1 auto; min-width: 0; padding-right: 0; }
-.an-tabrow .an-compare { padding-top: 18px; }
+.an-tabrow .an-compare { padding-top: 18px; margin-left: auto; }
+
+/* The admin preview's one line: whose analytics these are. Lines up with the tab row and the body. */
+.an-viewing { margin: 0; padding: 14px 8.5% 0; font-size: 12px; color: var(--muted); }
 
 .an-compare { display: inline-flex; align-items: center; gap: 10px; }
 .an-compare select {
@@ -107,6 +110,7 @@
   .an-tabrow { padding-right: 0; }
   .an-tabrow .admin-tabs { flex: 1 1 100%; }
   .an-tabrow .an-compare { padding: 0 5% 10px; }
+  .an-viewing { padding: 14px 5% 0; }
   .an-metrics button { min-height: 44px; }
   .an-yaxis { min-width: 24px; }
   .an-xaxis { margin-left: 32px; }

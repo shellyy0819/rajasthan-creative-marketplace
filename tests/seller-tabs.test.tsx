@@ -18,4 +18,16 @@ describe('seller dashboard tabs', () => {
     expect(h).toMatch(/<a href="\/dashboard\/posts">My Products/);
     expect(renderToStaticMarkup(<SellerTabs current="products" />)).toMatch(/<a aria-current="page" href="\/dashboard\/posts">My Products/);
   });
+  it('C4 shows Analysis only when analysis is true, marked current on the analysis page', () => {
+    const off = renderToStaticMarkup(<SellerTabs current="products" />);
+    expect(off).not.toContain('Analysis');
+    expect(renderToStaticMarkup(<SellerTabs current="products" analysis={false} />)).not.toContain('Analysis');
+    const on = renderToStaticMarkup(<SellerTabs current="products" analysis />);
+    expect(on).toMatch(/<a href="\/dashboard\/analysis">Analysis<\/a>/);
+    expect(on).toMatch(/<a aria-current="page" href="\/dashboard\/posts">My Products/);
+    expect(on).toMatch(/<a href="\/dashboard\/posts\?tab=workshops">My Workshops/);
+    const cur = renderToStaticMarkup(<SellerTabs current="analysis" analysis />);
+    expect(cur).toMatch(/<a aria-current="page" href="\/dashboard\/analysis">Analysis<\/a>/);
+    expect(cur).not.toContain('aria-current="page" href="/dashboard/posts');
+  });
 });

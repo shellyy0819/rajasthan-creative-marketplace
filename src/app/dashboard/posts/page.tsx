@@ -2,6 +2,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PostsAdmin } from '@/components/PostsAdmin';
 import { SellerTabs } from '@/components/SellerTabs';
 import { SellerWorkshops } from '@/components/SellerWorkshops';
+import { showAnalysisTab } from '@/lib/seller-analytics-access';
 import { requireStaffPage } from '@/lib/admin-page';
 import { listArtists, listProductsForAdmin, listSellerOptions, listWorkshopOptions, scopeFor } from '@/lib/admin-posts';
 import { listCategories } from '@/lib/categories';
@@ -29,6 +30,7 @@ export default async function AdminPostsPage({ searchParams }: { searchParams: P
     // A seller sees and edits their own workshops here too; an admin manages every listing on the Workshops tab.
     isAdmin ? Promise.resolve([]) : listSellerWorkshops(user.email), isAdmin ? Promise.resolve([]) : listActiveTopics(),
   ]);
+  const analysis = await showAnalysisTab(user); // the Analysis tab link: a seller with the role, the admin's switch on and a live listing
   // "Home" leads to the public shop, which is another host when the dashboard has its own subdomain.
   const home = hostConfig().publicOrigin ?? '/';
   // A seller has one level (Home > My products); an admin sees Home > Dashboard > Artists' posts.
@@ -38,7 +40,7 @@ export default async function AdminPostsPage({ searchParams }: { searchParams: P
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      {!isAdmin && <SellerTabs current={tab} />}
+      {!isAdmin && <SellerTabs current={tab} analysis={analysis} />}
       {tab === 'workshops'
         ? <SellerWorkshops initial={myWorkshops} topics={topics} contactEmail={contactEmail()} />
         : <PostsAdmin initialProducts={products} initialArtists={artists} role={user.role} categories={categories} sourcingTypes={sourcingTypes} workshops={workshops} sellers={sellers} me={{ id: profile.userId, name: profile.displayName, email: user.email, phone: profile.publicPhone }} profile={profile} openNew={openNew} openProfile={openProfile} />}
