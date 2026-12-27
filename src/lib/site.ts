@@ -9,6 +9,21 @@ export const SITE = {
 /** Craftofy's own Instagram account. */
 export const INSTAGRAM_HANDLE = 'craftofy_official';
 
+/**
+ * Other public profiles that are Craftofy's own (Facebook, Pinterest, LinkedIn, a Google Business Profile...), from SOCIAL_PROFILE_URLS: https addresses separated by commas or spaces.
+ * They go in the Organization markup's sameAs so search engines can tie "Craftofy" to real accounts. Anything that is not an https address is left out, and so is a repeat.
+ */
+export function socialProfileUrls(): string[] {
+  const out: string[] = [];
+  for (const raw of (process.env.SOCIAL_PROFILE_URLS ?? '').split(/[\s,]+/)) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === 'https:' && !out.includes(u.href)) out.push(u.href);
+    } catch { /* not an address */ }
+  }
+  return out;
+}
+
 /** Verification codes (OTP) always come from this address when sending through Resend. Any address on the verified domain works; it needs no setup in Resend and no mailbox. */
 export const OTP_FROM = 'Craftofy <no-reply@craftofy.online>';
 

@@ -15,8 +15,10 @@ import { visualIndex } from "@/components/ProductCard";
 import { ProductPlaceholder } from "@/components/ProductPlaceholder";
 import { RelatedProducts } from "@/components/RelatedProducts";
 import { getProductBySlug, productSlug } from "@/lib/catalog";
+import { slugForCategory } from "@/lib/category-pages";
 import { breadcrumbJsonLd, productJsonLd } from "@/lib/jsonld";
 import { isHandmade, madeByPhrase } from "@/lib/handmade";
+import { productMeta } from "@/lib/product-seo";
 import { pageMetadata } from "@/lib/meta";
 import { hasSharePhoto } from "@/lib/share-image";
 import { money } from "@/lib/money";
@@ -31,8 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await loadProduct((await params).slug);
   if (!p) return { title: "Product not found", robots: { index: false } };
   return pageMetadata({
-    title: isHandmade(p) ? `${p.name} — handmade in ${p.city}` : `${p.name} — from ${p.city}`,
-    description: `${p.description} ${madeByPhrase(p)} ${p.seller} in ${p.city}. ${money(p.pricePaise)}.`,
+    ...productMeta(p),
     path: `/products/${productSlug(p)}`,
     // A small copy of the first photo when there is one (so WhatsApp and others show the real product); otherwise the generated card.
     image: hasSharePhoto(p) ? `/products/${productSlug(p)}/share-image` : false,
@@ -48,6 +49,7 @@ export default async function ProductPage({ params }: Props) {
     { name: "Shop", path: "/shop" },
     { name: p.name, path: `/products/${productSlug(p)}` },
   ];
+  const categorySlug = await slugForCategory(p.category);
   const share = await Share({ path: `/products/${productSlug(p)}`, title: p.name, kind: "product", by: p.seller, subtitle: `${p.seller} · ${p.city}`, itemId: p.id, image: p.images?.[0] ?? p.imageUrl });
   return (
     <>
@@ -133,6 +135,11 @@ export default async function ProductPage({ params }: Props) {
               </b>
             </dd>
           </dl>
+          {categorySlug && (
+            <p className="detail-more">
+              <Link href={`/cities/${p.citySlug}/${categorySlug}`}>More {p.category} in {p.city}</Link>
+            </p>
+          )}
           {isHandmade(p) && (
             <ul className="detail-pills">
               <li>Direct from the maker</li>

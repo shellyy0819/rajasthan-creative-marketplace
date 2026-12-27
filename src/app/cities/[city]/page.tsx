@@ -2,10 +2,12 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { BrowseLinks } from '@/components/BrowseLinks';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
 import { listProducts, listWorkshops } from '@/lib/catalog';
+import { listCategoryIndex } from '@/lib/category-pages';
 import { getCityWithListings, RETIRED_CITY_SLUGS, stateSlug } from '@/lib/cities';
 import { isHandmade } from '@/lib/handmade';
 import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
@@ -51,6 +53,12 @@ export default async function CityPage({ params }: Props) {
   }
   const { city: c, products, workshops } = found;
   const city = c.name;
+  // The categories this city has products in, each linking to its own page ("Scented candles & soaps in Mumbai").
+  const slugOf = new Map((await listCategoryIndex()).map(e => [e.name, e.slug]));
+  const perCategory = new Map<string, number>();
+  for (const p of products) perCategory.set(p.category, (perCategory.get(p.category) ?? 0) + 1);
+  const categoryLinks = [...perCategory].filter(([name]) => slugOf.has(name)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({ href: `/cities/${c.slug}/${slugOf.get(name)}`, label: name, count }));
   // "Handmade" is claimed only when every product shown counts as handmade (same rule as the artist page).
   const allHandmade = products.length > 0 && products.every(isHandmade);
   // The state is a step in the trail only while its page exists (it has an active city), so a crumb never leads to "not found".
@@ -81,6 +89,7 @@ export default async function CityPage({ params }: Props) {
           <WorkshopList workshops={workshops} emptyMessage="No workshops here yet." />
         </section>
       )}
+      <BrowseLinks title={`Browse ${city} by category`} links={categoryLinks} />
     </>
   );
 }

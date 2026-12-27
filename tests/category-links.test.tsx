@@ -38,7 +38,7 @@ describe('sitemap', () => {
     const entry = (await sitemap()).find(e => e.url.endsWith('/categories/brass-work'));
     expect(entry?.lastModified).toBeInstanceOf(Date);
     expect(Date.now() - (entry!.lastModified as Date).getTime()).toBeLessThan(60_000);
-    expect((await sitemap()).find(e => e.url.endsWith('/categories'))?.lastModified).toBeUndefined();
+    expect((await sitemap()).find(e => e.url.endsWith('/categories'))?.lastModified).toEqual(entry!.lastModified);     // the index is as new as its newest category
   });
 });
 

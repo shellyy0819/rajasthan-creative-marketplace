@@ -164,7 +164,7 @@ describe('city listings come from active cities', () => {
   it('the city page renders an active city with its products and workshops', async () => {
     render(await cityPage('udaipur'));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Handmade products & workshops in Udaipur');
-    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Handmade', 'Workshops']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual(['Handmade', 'Workshops', 'Browse Udaipur by category']);
     expect(document.querySelectorAll('.product-card')).toHaveLength(2);
   });
   it('the city page for a city with only archived products calls notFound', async () => {
@@ -208,7 +208,7 @@ describe('city listings come from active cities', () => {
   });
   it('sitemap lists only active cities', async () => {
     const sitemap = (await import('@/app/sitemap')).default;
-    const cityUrls = async () => (await sitemap()).map(e => e.url).filter(u => u.includes('/cities/')).map(u => u.replace(/^.*\/cities\//, ''));
+    const cityUrls = async () => (await sitemap()).map(e => e.url).filter(u => /\/cities\/[^/]+$/.test(u)).map(u => u.replace(/^.*\/cities\//, ''));
     expect(await cityUrls()).toEqual(['jaipur', 'jodhpur', 'udaipur']);
     await archiveJaipur();
     expect(await cityUrls()).toEqual(['jodhpur', 'udaipur']);

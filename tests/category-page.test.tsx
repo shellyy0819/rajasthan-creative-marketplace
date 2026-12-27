@@ -12,7 +12,10 @@ vi.mock('@/lib/catalog-wording', async orig => ({ ...(await orig<typeof import('
 import CategoryPage, { generateMetadata } from '@/app/categories/[slug]/page';
 import { createProduct } from '@/lib/admin';
 import { createCategory } from '@/lib/categories';
-import { makeSeller, resetTestDb } from './helpers/testdb';
+import { eq } from 'drizzle-orm';
+import { products as productsT, sourcingTypes } from '@/db/schema';
+import { listProducts } from '@/lib/catalog';
+import { getTestDb, makeSeller, resetTestDb } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
 import { admin } from './helpers/actors';
 
@@ -38,7 +41,7 @@ describe('category page', () => {
     expect(h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)![1]).not.toContain('<svg');    // no picture in the heading, only the name
     expect(h).toContain('T-B1'); expect(h).toContain('T-B2');
     expect(h).toMatch(/aria-label="Breadcrumb"[\s\S]*href="\/"[^>]*>Home[\s\S]*href="\/categories"[^>]*>Categories[\s\S]*aria-current="page">Brass Work/);
-    expect(h).toMatch(/Browse 2 products in Brass Work/);
+    expect(h).toMatch(/Shop 2 products in Brass Work from independent makers in Jaipur\./);
   });
   it('404s for an unknown slug and for a category with no approved products', async () => {
     await expect(html('nope')).rejects.toThrow('NOT_FOUND');
@@ -81,7 +84,7 @@ describe('category page metadata', () => {
     const m = await generateMetadata(props('brass-work'));
     expect(m.alternates?.canonical).toBe('/categories/brass-work');
     expect(m.robots).toBeUndefined();
-    expect(String(m.title)).toBe('Brass Work: Products from Indian Artisans');
+    expect(String(m.title)).toBe('Handmade Brass Work online');    // the test products default to a handmade sourcing type
   });
   it('page N is its own canonical address and says which page it is', async () => {
     for (let i = 3; i <= 14; i++) await add(`T-B${i}`, 'Brass Work');
@@ -113,7 +116,22 @@ describe('category page metadata', () => {
   });
   it('the wording follows what the catalogue may claim: handmade only when true', async () => {
     wording.products = 'handmade products';
-    expect(String((await generateMetadata(props('brass-work'))).title)).toBe('Brass Work: Handmade products from Indian Artisans');
-    expect(await html('brass-work')).toMatch(/Browse 2 handmade products in Brass Work/);
+    expect(await html('brass-work')).toMatch(/Shop 2 handmade products in Brass Work/);
+  });
+  it('the title says "Handmade" only while every product in the category counts as handmade', async () => {
+    const db = await getTestDb();
+    const [curated] = await db.select().from(sourcingTypes).where(eq(sourcingTypes.name, 'Curated'));
+    const [first] = await listProducts({ category: 'Brass Work' });
+    await db.update(productsT).set({ sourcingTypeId: curated.id }).where(eq(productsT.id, first.id));
+    expect(String((await generateMetadata(props('brass-work'))).title)).toBe('Brass Work online');
+  });
+  it('the description counts correctly and names the cities, most products first', async () => {
+    const other = (name: string, city: string) => createProduct({ name, category: 'Brass Work', cityRef: cityRef(city), pricePaise: 100, description: 'd', stock: 1, status: 'APPROVED', sellerId }, admin);
+    await other('T-U1', 'Udaipur');
+    expect((await generateMetadata(props('brass-work'))).description).toBe('Shop 3 products in Brass Work from independent makers in Jaipur and Udaipur. Contact the maker directly to order.');
+  });
+  it('links to the page of each city that has this category, with how many products it has', async () => {
+    const h = await html('brass-work');
+    expect(h).toMatch(/<a href="\/cities\/jaipur\/brass-work">Jaipur<\/a> <span class="muted">\(2\)<\/span>/);
   });
 });

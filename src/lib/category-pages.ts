@@ -4,6 +4,8 @@ import { categories, products } from '../db/schema';
 import { countProducts, listProducts } from './catalog';
 import { SHOP_PAGE_SIZE } from './catalog-shared';
 import { ApiError } from './errors';
+import { isHandmade } from './handmade';
+import { cityList } from './place-category-seo';
 import type { Product } from './types';
 import { bad, obj } from './validate';
 
@@ -46,9 +48,33 @@ export async function listCategoryPage(entry: CategoryEntry, page: number): Prom
   return { products: list, total, pages: Math.max(1, Math.ceil(total / SHOP_PAGE_SIZE)) };
 }
 
-/** The text shown above a category's products and used as its meta description: its own description when an admin wrote one, a generic line otherwise. */
-export function categoryIntro(entry: CategoryEntry, productsWord: string): string {
-  return entry.description || `Browse ${entry.count} ${productsWord} in ${entry.name} from independent makers across India. Contact the maker directly to order.`;
+/** What a category page says about its products, read from all of them: which cities they come from (most products first) and whether every one counts as handmade. */
+export type CategoryFacts = { allHandmade: boolean; cities: { name: string; slug: string; count: number }[] };
+
+export async function getCategoryFacts(name: string): Promise<CategoryFacts> {
+  const list = await listProducts({ category: name });
+  const byCity = new Map<string, { name: string; slug: string; count: number }>();
+  for (const p of list) {
+    const c = byCity.get(p.citySlug) ?? { name: p.city, slug: p.citySlug, count: 0 };
+    c.count++;
+    byCity.set(p.citySlug, c);
+  }
+  return {
+    allHandmade: list.length > 0 && list.every(isHandmade),
+    cities: [...byCity.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+  };
+}
+
+/**
+ * The text shown above a category's products and used as its meta description: its own description when an admin wrote one, a generic line otherwise.
+ * The generic line counts correctly ("1 product", "2 products") and names the cities the makers are in when `facts` is given.
+ */
+export function categoryIntro(entry: CategoryEntry, productsWord: string, facts?: Pick<CategoryFacts, 'cities'>): string {
+  if (entry.description) return entry.description;
+  const noun = entry.count === 1 ? productsWord.replace(/s$/, '') : productsWord;
+  const names = facts?.cities.map(c => c.name) ?? [];
+  const makers = entry.count === 1 ? 'an independent maker' : 'independent makers';
+  return `Shop ${entry.count} ${noun} in ${entry.name} from ${makers} ${names.length ? `in ${cityList(names)}` : 'across India'}. Contact the maker directly to order.`;
 }
 
 /** Admin: set (or, with an empty text, clear) a category's description. 400 for a non-text, a control character or a text over the limit; 404 for an unknown slug. */

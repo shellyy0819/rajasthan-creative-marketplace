@@ -1,5 +1,6 @@
-import { abs, contactEmail, siteUrl, INSTAGRAM_HANDLE, SITE } from './site';
+import { abs, contactEmail, siteUrl, socialProfileUrls, INSTAGRAM_HANDLE, SITE } from './site';
 import { productSlug, workshopSlug } from './catalog';
+import { isHandmade } from './handmade';
 import type { Product, Workshop } from './types';
 
 const CTX = 'https://schema.org';
@@ -13,7 +14,7 @@ export const organizationJsonLd = (description: string = SITE.description) => ({
   '@context': CTX, '@type': 'Organization',
   name: SITE.name, alternateName: ALTERNATE_NAMES, url: siteUrl(), description, email: contactEmail(),
   logo: abs('/icons/icon-512.png'),
-  sameAs: [`https://www.instagram.com/${INSTAGRAM_HANDLE}`],
+  sameAs: [`https://www.instagram.com/${INSTAGRAM_HANDLE}`, ...socialProfileUrls()],
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: contactEmail(), areaServed: 'IN', availableLanguage: ['en'] },
   areaServed: { '@type': 'AdministrativeArea', name: 'India' },
 });
@@ -30,7 +31,9 @@ export const websiteJsonLd = () => ({
 
 export function productJsonLd(p: Product) {
   const path = `/products/${productSlug(p)}`;
-  const image = [...(p.images?.length ? p.images : p.imageUrl ? [p.imageUrl] : []), abs(`${path}/opengraph-image`)];
+  // The product's own photos; the generated card is only the picture of last resort (it is a title card, not the product).
+  const photos = p.images?.length ? p.images : p.imageUrl ? [p.imageUrl] : [];
+  const image = photos.length ? photos : [abs(`${path}/opengraph-image`)];
   // Google only accepts a Product with a price (offers), reviews or ratings. A "price on request" product has none of them and we never invent one,
   // so it is described as a plain page about the item instead of a Product (which would be a critical error in Search Console).
   if (p.pricePaise == null) {
@@ -43,10 +46,12 @@ export function productJsonLd(p: Product) {
   }
   return {
     '@context': CTX, '@type': 'Product',
-    name: p.name, description: p.description, sku: p.id, category: p.category, image,
+    name: p.name, description: p.description, url: abs(path), sku: p.id, category: p.category, image,
+    // Only a product that counts as handmade is claimed to be new and made in the maker's (Indian) city; curated and resold items say nothing about either.
+    ...(isHandmade(p) ? { countryOfOrigin: 'IN' } : {}),
     brand: { '@type': 'Brand', name: p.seller },
     offers: {
-      '@type': 'Offer', url: abs(path), price: (p.pricePaise / 100).toFixed(2), priceCurrency: 'INR',
+      '@type': 'Offer', url: abs(path), ...(isHandmade(p) ? { itemCondition: 'https://schema.org/NewCondition' } : {}), price: (p.pricePaise / 100).toFixed(2), priceCurrency: 'INR',
       availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       seller: { '@type': 'Organization', name: p.seller },
     },

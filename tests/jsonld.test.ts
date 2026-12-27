@@ -33,11 +33,24 @@ describe('productJsonLd', () => {
     expect(j.about).toMatchObject({ '@type': 'Thing', name: 'Crochet Lily Bouquet' });
     expect(j.url).toBe('https://rr.test/products/crochet-lily-bouquet-p1');
   });
-  it('lists every photo, then the generated share image', () => {
+  it('lists every photo; the generated share image only when there is no photo', () => {
     const og = 'https://rr.test/products/crochet-lily-bouquet-p1/opengraph-image';
-    expect((productJsonLd({ ...product, images: ['https://c.example/a.jpg', 'https://c.example/b.jpg'], imageUrl: 'https://c.example/a.jpg' }) as any).image).toEqual(['https://c.example/a.jpg', 'https://c.example/b.jpg', og]);
-    expect((productJsonLd({ ...product, imageUrl: 'https://c.example/only.jpg' }) as any).image).toEqual(['https://c.example/only.jpg', og]);
+    expect((productJsonLd({ ...product, images: ['https://c.example/a.jpg', 'https://c.example/b.jpg'], imageUrl: 'https://c.example/a.jpg' }) as any).image).toEqual(['https://c.example/a.jpg', 'https://c.example/b.jpg']);
+    expect((productJsonLd({ ...product, imageUrl: 'https://c.example/only.jpg' }) as any).image).toEqual(['https://c.example/only.jpg']);
     expect((productJsonLd({ ...product, images: undefined, imageUrl: undefined }) as any).image).toEqual([og]);
+  });
+  it('names the product page itself', () => {
+    expect((productJsonLd(product) as any).url).toBe('https://rr.test/products/crochet-lily-bouquet-p1');
+  });
+  it('says new and made in India only for a product that counts as handmade', () => {
+    const handmade = productJsonLd({ ...product, sourcing: { id: 1, name: 'Handmade', countsAsHandmade: true, showBadge: false } }) as any;
+    expect(handmade.countryOfOrigin).toBe('IN');
+    expect(handmade.offers.itemCondition).toBe('https://schema.org/NewCondition');
+    for (const sourcing of [undefined, { id: 2, name: 'Resold', countsAsHandmade: false, showBadge: true }]) {
+      const other = productJsonLd({ ...product, sourcing }) as any;
+      expect(other).not.toHaveProperty('countryOfOrigin');
+      expect(other.offers).not.toHaveProperty('itemCondition');
+    }
   });
 });
 
@@ -113,10 +126,9 @@ describe('breadcrumb + org', () => {
 });
 
 describe('productJsonLd imageUrl', () => {
-  it('lists the admin-provided image first, then the generated OG image', () => {
+  it('lists the admin-provided image, and not the generated card beside it', () => {
     const j = productJsonLd({ ...product, imageUrl: 'https://cdn.example.com/a.jpg' }) as any;
-    expect(j.image[0]).toBe('https://cdn.example.com/a.jpg');
-    expect(j.image[1]).toBe('https://rr.test/products/crochet-lily-bouquet-p1/opengraph-image');
+    expect(j.image).toEqual(['https://cdn.example.com/a.jpg']);
   });
 });
 
@@ -129,6 +141,22 @@ describe('organizationJsonLd', () => {
     expect(j.logo).toBe('https://rr.test/icons/icon-512.png');
     expect(j.sameAs).toEqual(['https://www.instagram.com/craftofy_official']);
     expect(j.contactPoint).toMatchObject({ '@type': 'ContactPoint', email: 'hello.craftofy@gmail.com' });
+  });
+});
+
+describe('organization sameAs from SOCIAL_PROFILE_URLS', () => {
+  const sameAs = () => (organizationJsonLd() as any).sameAs;
+  beforeEach(() => { delete process.env.SOCIAL_PROFILE_URLS; });
+  it('adds the configured profiles after Instagram', () => {
+    process.env.SOCIAL_PROFILE_URLS = 'https://www.facebook.com/craftofy, https://www.linkedin.com/company/craftofy/\nhttps://g.page/craftofy';
+    expect(sameAs()).toEqual(['https://www.instagram.com/craftofy_official', 'https://www.facebook.com/craftofy', 'https://www.linkedin.com/company/craftofy/', 'https://g.page/craftofy']);
+  });
+  it('leaves out anything that is not an https address, and repeats', () => {
+    process.env.SOCIAL_PROFILE_URLS = 'facebook.com/craftofy, http://insecure.example/x, javascript:alert(1), https://www.pinterest.com/craftofy/, https://www.pinterest.com/craftofy/';
+    expect(sameAs()).toEqual(['https://www.instagram.com/craftofy_official', 'https://www.pinterest.com/craftofy/']);
+  });
+  it('is just Instagram when nothing is set', () => {
+    expect(sameAs()).toEqual(['https://www.instagram.com/craftofy_official']);
   });
 });
 
