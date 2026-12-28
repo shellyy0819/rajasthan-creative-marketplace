@@ -20,15 +20,29 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Krishna paintings hang on the wall only', () => {
-  it('the tree gets the other paintings, the wall gets the Krishna ones, and the pills open the tree\'s own products', async () => {
+  it('the tree gets the other paintings, the wall gets the Krishna ones first and then the rest, and the pills open the tree\'s own products', async () => {
     const view = render(<ChristmasRoom cacheVersion="3" paintings={[paint('Sunset', 1), paint('Radha Krishna', 2), paint('Boat', 3)]} />);
     await vi.waitFor(() => expect(scene.opts).not.toBeNull());
     expect(scene.opts.paintings.map((p: { name: string }) => p.name)).toEqual(['Sunset', 'Boat']);
-    expect(scene.opts.wall.map((p: { name: string }) => p.name)).toEqual(['Radha Krishna']);
+    expect(scene.opts.wall.map((p: { name: string }) => p.name)).toEqual(['Radha Krishna', 'Sunset', 'Boat']);   // the wall shows paintings only, whatever hangs on the tree
     expect(scene.opts.cacheVersion).toBe('3');
     const hrefs = [...view.container.querySelectorAll<HTMLAnchorElement>('a.xmas-shop')].map(a => a.getAttribute('href'));
     expect(hrefs).toHaveLength(12);
     expect(hrefs.slice(0, 3)).toEqual(['/products/p1', '/products/p3', '/products/p1']);
     expect(hrefs).not.toContain('/products/p2');
+  });
+
+  it('hangs the tree with the mix it is given, while the wall keeps to paintings, and hands the named products to the scene', async () => {
+    const mix = [paint('Rose Candle', 4), paint('Crochet Bag', 5)];
+    const showcase = { wall: [paint('Plate', 6)], gifts: [paint('Cap', 7)], table: paint('Cake', 8) };
+    const view = render(<ChristmasRoom paintings={[paint('Sunset', 1), paint('Radha Krishna', 2)]} tree={mix} showcase={showcase} />);
+    await vi.waitFor(() => expect(scene.opts).not.toBeNull());
+    expect(scene.opts.paintings.map((p: { name: string }) => p.name)).toEqual(['Rose Candle', 'Crochet Bag']);
+    expect(scene.opts.wall.map((p: { name: string }) => p.name)).toEqual(['Radha Krishna', 'Sunset']);
+    expect(scene.opts.showcase.wall.map((p: { name: string }) => p.name)).toEqual(['Plate']);
+    expect(scene.opts.showcase.gifts.map((p: { name: string }) => p.name)).toEqual(['Cap']);
+    expect(scene.opts.showcase.table.name).toBe('Cake');
+    const hrefs = [...view.container.querySelectorAll<HTMLAnchorElement>('a.xmas-shop')].map(a => a.getAttribute('href'));
+    expect(hrefs.slice(0, 2)).toEqual(['/products/p4', '/products/p5']);
   });
 });

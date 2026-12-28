@@ -10,7 +10,7 @@ vi.mock('@/lib/catalog', () => ({ listProducts: mocks.listProducts }));
 const prefetch = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ prefetch, push: vi.fn(), refresh: vi.fn() }) }));
 
-import { listPaintingPhotos, PAINTING_COUNT } from '@/lib/christmas-paintings';
+import { listPaintingPhotos, listTreeProducts, PAINTING_COUNT } from '@/lib/christmas-paintings';
 import { ChristmasRoom } from '@/components/christmas/ChristmasRoom';
 import { ChristmasSnow } from '@/components/christmas/ChristmasSnow';
 
@@ -59,6 +59,32 @@ describe('listPaintingPhotos', () => {
     expect(await listPaintingPhotos()).toEqual([]);
     mocks.getCategoryEntry.mockRejectedValue(new Error('db down'));
     expect(await listPaintingPhotos()).toEqual([]);
+  });
+});
+
+describe('listTreeProducts', () => {
+  beforeEach(() => { mocks.getCategoryEntry.mockReset(); mocks.listProducts.mockReset(); });
+  const kinds: Record<string, string[]> = { paintings: ['Sunset', 'Krishna study', 'Boat'], candles: ['Rose Candle', 'Soy Candle'], 'crochet-and-textiles': ['Crochet Bag'] };
+  const setup = () => {
+    mocks.getCategoryEntry.mockImplementation(async (slug: string) => (kinds[slug] ? { name: slug } : undefined));
+    mocks.listProducts.mockImplementation(async ({ category }: { category: string }) => (kinds[category] ?? []).map(n => product(n, { category })));
+  };
+
+  it('takes one product from each kind in turn, so candles and crochet hang beside the paintings', async () => {
+    setup();
+    expect((await listTreeProducts()).map(p => p.name)).toEqual(['Sunset', 'Rose Candle', 'Crochet Bag', 'Boat', 'Soy Candle']);
+  });
+  it('leaves wall-only paintings off the tree and skips kinds the shop has none of', async () => {
+    setup();
+    expect((await listTreeProducts()).map(p => p.name)).not.toContain('Krishna study');
+  });
+  it('stops at the limit', async () => {
+    setup();
+    expect(await listTreeProducts(2)).toHaveLength(2);
+  });
+  it('gives an empty list, never an error, when the database fails', async () => {
+    mocks.getCategoryEntry.mockRejectedValue(new Error('db down'));
+    expect(await listTreeProducts()).toEqual([]);
   });
 });
 
@@ -199,7 +225,7 @@ describe('christmas.css', () => {
     expect(scene).toMatch(/loadPhoto\(a\.l, true,/);              // a logo from a host that does not allow it must not spoil the card's texture: it is asked for anonymously
     expect(fs.readFileSync('src/components/christmas/photo-cache.ts', 'utf8')).toMatch(/img\.crossOrigin = 'anonymous'/);
     expect(scene).toMatch(/charAt\(0\)\.toUpperCase\(\)/);
-    expect(scene).toMatch(/if \(onOpen\) \{ if \(k === GIFT\) onGift\(\); else if \(k >= 0\) onOpen\(k\); return; \}/);
+    expect(scene).toMatch(/if \(onOpen\) \{ if \(k >= SHOWN\) onShow\(k - SHOWN\); else if \(k === GIFT\) onGift\(\); else if \(k >= 0\) onOpen\(k\); return; \}/);
     expect(scene).toMatch(/if \(o\.isMesh\) giftMeshes\.push\(o\)/);   // every part of a gift box can be tapped
     const room = fs.readFileSync('src/components/christmas/ChristmasRoom.tsx', 'utf8');
     expect(room).toMatch(/seller: p\.seller,\s*logo: p\.sellerLogo/);

@@ -11,6 +11,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 
 import { loadPhoto, setCacheVersion } from './photo-cache';
+import { GIFT_SHOW_COUNT, WALL_SHOW_COUNT } from '@/lib/christmas-wall';
+import { GIFT_CUTOUTS, type CutoutName } from './gift-cutouts';
 
 // ---------- paintings (shared) ----------
 /** The page's font stack, for the lettering drawn on the cards. */
@@ -18,6 +20,8 @@ let FONT = 'system-ui, sans-serif';
 let ART = [] as { n: string; u: string; s: string; l: string }[];
 /** How many cards hang on the tree (the room shows the same number of Click To Shop pills, see CARDS in ChristmasRoom.tsx). */
 const CARD_COUNT = 12;
+/** The products shown around the room besides the tree's cards: `url` is the photo (on this site, or sending CORS headers). */
+export type Showcase = { wall?: { name: string; url: string }[]; gifts?: { name: string; url: string; cutout?: CutoutName }[]; table?: { name: string; url: string } | null };
 const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = CARD_COUNT * FADE_GAP_MS + 200;
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
@@ -29,20 +33,98 @@ function fadeInSlot(run: (done: () => void) => void) {
   slotAt = Math.max(slotAt, now) + FADE_GAP_MS;
   setTimeout(() => run(() => {}), slotAt - FADE_GAP_MS - now);
 }
-/** The wall frames' photos: the wall-only paintings first, in the biggest frames first, then the tree's paintings in turn. */
-let WALL = [] as { u: string }[];
-/** The room's wall frames in order of size, biggest first (the indices frameArt is called with). */
-const WALL_FRAMES_BY_SIZE = [4, 0, 3, 1, 2, 5, 6, 7, 8];
+/** The wall frames' photos: the shop's named products in the frames of SHOW_FRAMES, the wall's paintings in turn (biggest frames first) in the rest. `show` is the frame's product number when it holds one. */
+let WALL = [] as { u: string; show?: number }[];
+/** The products shown outside the tree: on the wall (up to WALL_SHOW_COUNT), half out of gift boxes (up to GIFT_SHOW_COUNT) and on the table. Their numbers are the ones onShow is called with: the wall's 0 to 4, the gifts' 5 to 8, the table's 9. */
+let SHOW_GIFTS = [] as { name: string; url: string; cutout?: CutoutName }[];
+let SHOW_TABLE = null as { name: string; url: string } | null;
+const SHOW_GIFT_AT = WALL_SHOW_COUNT, SHOW_TABLE_AT = WALL_SHOW_COUNT + GIFT_SHOW_COUNT;
+/** The wall frames that hold the named products, in order: the big one over the fireplace first, then the cluster beside it. */
+const SHOW_FRAMES = [4, 1, 2, 7, 9];
+/** Every wall frame, biggest first; the ones that hold no named product get the paintings in this order. */
+const ALL_FRAMES = [4, 0, 3, 1, 2, 5, 6, 7, 8, 9, 10];
+/** Every part of the named products that a tap opens (wall pictures, the cards in the gifts, the cake and its card), each with `userData.show` = its number. */
+let showMeshes = [] as any[];
 /** Twelve cards in all: the photos given are used in turn, and with none the cards are left as empty mats. */
-function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[], wallOnly: { url: string }[] = []) {
+function setArt(paintings: { name: string; url: string; seller?: string; logo?: string }[], wallOnly: { url: string }[] = [], showcase: Showcase = {}) {
   ART = Array.from({ length: CARD_COUNT }, (_, i) => { const p = paintings[i % Math.max(paintings.length, 1)]; return p ? { n: p.name, u: p.url, s: p.seller ?? '', l: p.logo ?? '' } : { n: 'Painting', u: '', s: '', l: '' }; });
-  const pool = [...wallOnly.map(w => w.url), ...paintings.map(p => p.url)];
+  const pool = (wallOnly.length ? wallOnly : paintings).map(w => w.url);
   WALL = [];
-  WALL_FRAMES_BY_SIZE.forEach((frame, k) => { WALL[frame] = { u: pool.length ? pool[k % pool.length] : '' }; });
+  (showcase.wall ?? []).slice(0, WALL_SHOW_COUNT).forEach((w, n) => { WALL[SHOW_FRAMES[n]] = { u: w.url, show: n }; });
+  ALL_FRAMES.filter(frame => !WALL[frame]).forEach((frame, k) => { WALL[frame] = { u: pool.length ? pool[k % pool.length] : '' }; });
+  SHOW_GIFTS = (showcase.gifts ?? []).slice(0, GIFT_SHOW_COUNT);
+  SHOW_TABLE = showcase.table ?? null;
+}
+/** Draws the photo to fill the box, cropped from the middle instead of squeezed: a candle or a crochet photo is rarely square. */
+function drawCover(g, img, x, y, w, h) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) { g.drawImage(img, x, y, w, h); return; }
+  const k = Math.max(w / iw, h / ih), sw = w / k, sh = h / k;
+  g.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
 }
 /** What pick() answers for a gift box (cards are 0 to 11). */
 const GIFT = 100;
-function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, onGift, giftMeshes){
+/** What pick() answers for a named product outside the tree: this plus its number. */
+const SHOWN = 1000;
+/** The gift boxes (by their place in the `gifts` list below) that are left half open to show a product, in the order the products are given. */
+const OPEN_GIFTS = [0, 2, 4, 3];
+/** Which side of each of those boxes its lid leans on (-1 left, 1 right). */
+const LID_SIDES = [-1, 1, -1, 1];
+/**
+ * The product itself, cut out of its photo, standing in a gift box: the outline of the cut-out extruded into a thick standee, with the picture on its front, back and edges
+ * (every vertex takes its picture position from where it is, so the sides show the product's own edge colour). `m` is the box's smaller side; `fit` says how wide and tall the
+ * standee may be (in boxes' sides) and how much of its height goes down into the box.
+ */
+const CUT_FIT = { candle: { w: .95, h: 1.35, sink: .32 }, rose: { w: .95, h: 1.55, sink: .45 }, bloom: { w: .95, h: 1.0, sink: .4 }, hat: { w: 1.2, h: .9, sink: .5 } };
+function productStandee(THREE, cut, fit, m, n){
+  const h = Math.min(m * fit.h, m * fit.w / cut.aspect), w = h * cut.aspect, t = Math.max(.03, h * .045);
+  const shape = new THREE.Shape(cut.poly.map(([x, y]) => new THREE.Vector2(x * w, (1 - y) * h)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: true, bevelThickness: t * .3, bevelSize: t * .25, bevelSegments: 2, curveSegments: 4 });
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, Math.min(1, Math.max(0, pos.getX(i) / w)), Math.min(1, Math.max(0, pos.getY(i) / h)));
+  const mat = new THREE.MeshBasicMaterial({ color: 0xcfcac0 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-w / 2, 0, -t / 2); mesh.visible = false;   // drawn once its picture has arrived
+  loadPhoto(cut.src, false, img => { const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true; mat.map = tex; mat.needsUpdate = true; mesh.visible = true; });
+  mesh.userData.show = n; showMeshes.push(mesh);
+  const obj = new THREE.Group(); obj.add(mesh);
+  return { obj, height: h };
+}
+/**
+ * Turns a tied box into a half-open one: a dark inside with tissue paper, the product's photo standing in it two thirds out (a tap opens the product),
+ * and the lid leaning against the box on `side` (-1 left, 1 right).
+ */
+function openGift(THREE, grp, g, item, n, boxMat, ribbonMat, side){
+  const m = Math.min(g.w, g.d);
+  const inside = new THREE.Mesh(new THREE.PlaneGeometry(g.w * .9, g.d * .9), new THREE.MeshStandardMaterial({ color: 0x24090f, roughness: 1 }));
+  inside.rotation.x = -Math.PI / 2; inside.position.y = g.h * 1.012; grp.add(inside);
+  const tissue = new THREE.MeshStandardMaterial({ color: 0xf6efe1, roughness: 1, side: THREE.DoubleSide });
+  [[-.28, -.3, .45], [.3, -.32, -.5]].forEach(([dx, dz, rz]) => {   // behind the product, not in front of it
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(g.w * .42, .3), tissue);
+    t.position.set(dx * g.w, g.h + .09, dz * g.d); t.rotation.set(-.4 - dz, rz, rz * .5); grp.add(t);
+  });
+  const cut = item.cutout && GIFT_CUTOUTS[item.cutout];
+  if (cut) {
+    // The product itself, standing in the box about a third of the way down, leaning back a little and facing the room whichever way the box is turned.
+    const fit = CUT_FIT[item.cutout], { obj, height } = productStandee(THREE, cut, fit, m, n);
+    obj.position.set(0, g.h * 1.01 - height * fit.sink, 0); obj.rotation.order = 'YXZ'; obj.rotation.y = -g.ry + (n % 2 ? .2 : -.2); obj.rotation.x = -.08;
+    grp.add(obj);
+  } else {
+  const pw = m * .8, ph = pw * 1.15;
+  const card = new THREE.Group();
+  const back = new THREE.Mesh(new THREE.BoxGeometry(pw + .05, ph + .05, .02), new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: .9 }));
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: artTex(THREE, item.url, pw / ph, true), color: 0xa8a39a }));
+  pic.position.z = .0115; pic.userData.show = n; showMeshes.push(pic);
+  card.add(back, pic);
+  card.position.set(0, g.h + ph * .12, 0); card.rotation.order = 'YXZ'; card.rotation.y = -g.ry + (n % 2 ? .22 : -.22); card.rotation.x = -.12;   // faces the room whichever way the box is turned
+  grp.add(card);
+  }
+  const L = g.w * 1.04, t = g.h * .22, pivot = new THREE.Group();
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(L, t, g.d * 1.04), boxMat); lid.position.set(side * L / 2, t / 2, 0); lid.castShadow = true;
+  const rib = new THREE.Mesh(new THREE.BoxGeometry(L * .14, t * 1.05, g.d * 1.06), ribbonMat); rib.position.set(side * L / 2, t / 2, 0);
+  pivot.add(lid, rib); pivot.position.set(side * (g.w / 2 + .35), 0, 0); pivot.rotation.z = Math.PI / 2 + side * .3; grp.add(pivot);
+}
+function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, onGift, giftMeshes, onShow){
   const W = 0.62, H = 0.78, DROP = 0.2, LEAN = 0.4, items = [], halos = [];   // LEAN: how far the card's foot swings out from its hook, about the slope of the tree's side
   const gold = new THREE.MeshStandardMaterial({ color: 0xd8b160, metalness: 1, roughness: 0.3 });
   const paper = new THREE.MeshBasicMaterial({ color: 0x8a857a });
@@ -85,7 +167,7 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
     const redraw = () => {
       drawMat();
       if (shown && img) {
-        g.globalAlpha = alpha; g.drawImage(img, 24, 24, 160, 160); g.globalAlpha = 1;
+        g.globalAlpha = alpha; drawCover(g, img, 24, 24, 160, 160); g.globalAlpha = 1;
         const pool = g.createRadialGradient(104, 18, 2, 104, 18, 120); pool.addColorStop(0, 'rgba(255,214,150,.30)'); pool.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = pool; g.fillRect(0, 0, 208, 264);
       }
       tex.needsUpdate = true;
@@ -120,14 +202,15 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
   const meshes = items.map(o => o.card);
   function pick(e){
     const r = domEl.getBoundingClientRect(); v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-    ray.setFromCamera(v, camera); const h = ray.intersectObjects(onGift ? meshes.concat(giftMeshes) : meshes, false)[0];   // the nearest thing hit: a card in front of a gift hides it
-    return h ? (h.object.userData.p ? h.object.userData.p.userData.i : GIFT) : -1;
+    ray.setFromCamera(v, camera); const h = ray.intersectObjects(meshes.concat(onGift ? giftMeshes : [], onShow ? showMeshes : []), false)[0];   // the nearest thing hit: a card in front of a gift hides it
+    if (!h) return -1;
+    return h.object.userData.show !== undefined ? SHOWN + h.object.userData.show : h.object.userData.p ? h.object.userData.p.userData.i : GIFT;
   }
   domEl.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   domEl.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) { down = null; return; }
     down = null; const k = pick(e);
-    if (onOpen) { if (k === GIFT) onGift(); else if (k >= 0) onOpen(k); return; }   // a tap on a card opens its product page; a tap on a gift box opens a random product
+    if (onOpen) { if (k >= SHOWN) onShow(k - SHOWN); else if (k === GIFT) onGift(); else if (k >= 0) onOpen(k); return; }   // a tap on a card opens its product page; a tap on a named product (wall, gift box, table) opens that one; a tap on a gift box opens a random product
     sel = k === sel ? -1 : k;
     items.forEach((o, j) => { o.grp.userData.tgt = j === sel ? 1.22 : 1; });
     if (capEl) { capEl.textContent = sel >= 0 ? ART[sel].n : ''; capEl.style.display = sel >= 0 ? 'block' : 'none'; }
@@ -140,7 +223,7 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
     if (e.pointerType === 'touch') return;
     if (e.buttons) { setHover(-1); return; }
     const n = performance.now(); if (n - lastMove < 40) return; lastMove = n;
-    const k = pick(e); domEl.style.cursor = k >= 0 ? 'pointer' : 'grab'; setHover(k === GIFT ? -1 : k);   // a gift has no pill
+    const k = pick(e); domEl.style.cursor = k >= 0 ? 'pointer' : 'grab'; setHover(k === GIFT || k >= SHOWN ? -1 : k);   // a gift, and a product outside the tree, has no pill
   });
   (domEl.parentElement || domEl).addEventListener('pointerleave', () => setHover(-1));
   // Where each hanging card is on screen (pixels from the top left of the box), and whether its picture faces the visitor, so a label can sit over it.
@@ -163,18 +246,22 @@ function addPaintings(THREE, tree, envR, domEl, camera, capEl, onOpen, onHover, 
 }
 
 // ---------- living room (shared) ----------
-function artSquare(THREE, i){
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const g = cv.getContext('2d'); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256);
+/** The picture of wall frame `i`, `aspect` wide for its height: a painting is stretched to fit as before, a named product is cropped to fit. */
+const artSquare = (THREE, i, aspect = 1) => artTex(THREE, WALL[i]?.u, aspect, WALL[i]?.show !== undefined);
+/** A texture that starts as an empty mat and fades the photo at `url` in once the scene is on screen, after the tree's own cards. */
+function artTex(THREE, url, aspect, cover){
+  const cw = 256, ch = Math.round(256 / aspect);
+  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+  const g = cv.getContext('2d'); g.fillStyle = '#efe6d6'; g.fillRect(0, 0, cw, ch);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   // The wall frames come after the cards on the tree: the tree is what the visitor is looking at. A photo this tab already has is drawn at once.
-  const draw = (img, k) => { g.fillStyle = '#efe6d6'; g.fillRect(0, 0, 256, 256); g.globalAlpha = k; g.drawImage(img, 0, 0, 256, 256); g.globalAlpha = 1; tex.needsUpdate = true; };
+  const draw = (img, k) => { g.fillStyle = '#efe6d6'; g.fillRect(0, 0, cw, ch); g.globalAlpha = k; if (cover) drawCover(g, img, 0, 0, cw, ch); else g.drawImage(img, 0, 0, cw, ch); g.globalAlpha = 1; tex.needsUpdate = true; };
   const fadeIn = img => whenReadyP.then(() => setTimeout(() => fadeInSlot(done => {
     const t0 = performance.now();
     const step = () => { const k = Math.min(1, (performance.now() - t0) / FADE_MS); draw(img, reducedMotion ? 1 : k); if (k < 1 && !reducedMotion) requestAnimationFrame(step); else done(); };
     step();
   }), WALL_AFTER_MS));
-  if (WALL[i]?.u) loadPhoto(WALL[i].u, false, (img, warm) => { if (warm) draw(img, 1); else fadeIn(img); });
+  if (url) loadPhoto(url, false, (img, warm) => { if (warm) draw(img, 1); else fadeIn(img); });
   return tex;
 }
 function buildRoom(C){
@@ -267,7 +354,8 @@ function buildRoom(C){
     const g = new THREE.Group(); g.position.set(x, y, z);
     bx(g, w + .3, h + .3, .08, goldM, 0, 0, .04, false);
     bx(g, w + .12, h + .12, .09, std({ color: 0xf3ead8, roughness: .8 }), 0, 0, .045, false);
-    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: artSquare(THREE, i), roughness: .6 })); pic.position.z = .095; pic.receiveShadow = true; g.add(pic);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: artSquare(THREE, i, w / h), roughness: .6 })); pic.position.z = .095; pic.receiveShadow = true; g.add(pic);
+    if (WALL[i]?.show !== undefined) { pic.userData.show = WALL[i].show; showMeshes.push(pic); }   // a named product: a tap on the picture opens it
     p.add(g); return g;
   }
   function wreath(p, x, y, z, s){
@@ -291,6 +379,7 @@ function buildRoom(C){
     bx(g, 6.0, .12, 1.5, std({ color: 0x6b6258, roughness: .6 }), FX, .06, .75, false);
     bx(g, 6.4, .24, 1.1, woodM, FX, 3.55, .55, true); bx(g, 6.0, .14, .9, woodM, FX, 3.38, .52);
     frameArt(g, 4, 2.0, 2.0, FX, 5.7, .52).scale.setScalar(1);
+    frameArt(g, 9, 1.0, 1.0, -9.4, 4.6, 0);
     swag(g, FX - 3.0, FX + 3.0, 3.6, .55, 1.12, 9);
     [[FX - 2.3], [FX - .6], [FX + 1.5]].forEach(([sx], k) => {
       const st = new THREE.Group(); st.position.set(sx, 3.35, 1.1);
@@ -300,7 +389,7 @@ function buildRoom(C){
       g.add(st);
     });
     for (const cx of [FX + 2.6, FX + 2.95, FX - 2.7]){ const ch = [.55, .7, .6][Math.abs(Math.round(cx)) % 3]; const c = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, ch, 12), std({ color: 0xf3ead0, roughness: .6, emissive: 0x442200, emissiveIntensity: .25 })); c.position.set(cx, 3.67 + ch / 2, .6); g.add(c); flame(g, cx, 3.67 + ch + .16, .6, .3); }
-    frameArt(g, 1, .9, 1.2, -3.2, 5.0, 0); frameArt(g, 2, .9, 1.2, -5.0, 5.0, 0); frameArt(g, 7, .9, 1.2, -4.1, 3.5, 0);
+    frameArt(g, 1, .9, 1.2, -5.6, 5.0, 0); frameArt(g, 2, .9, 1.2, -7.4, 5.0, 0); frameArt(g, 7, .9, 1.2, -6.5, 3.5, 0);   // left of the tree, which hides the wall just behind it
     swag(g, -7.5, -1.5, 8.0, .5, .12, 8);
   }
   // ---- LEFT wall: window, curtains, sofa ----
@@ -338,7 +427,7 @@ function buildRoom(C){
     for (const [y, h] of [[1.6, 1.8], [4.6, 2.0]]){ bx(g, 2.0, h, .05, std({ color: 0x17302a, roughness: .6 }), -3.5, y, .27); }
     const kn = new THREE.Mesh(new THREE.SphereGeometry(.09, 14, 10), goldM); kn.position.set(-2.4, 3.2, .3); g.add(kn);
     wreath(g, -3.5, 5.0, .34, 1.15);
-    frameArt(g, 5, 1.3, 1.3, 2.0, 5.0, 0); frameArt(g, 2, 1.0, 1.4, 4.2, 5.0, 0); frameArt(g, 8, 1.3, 1.3, 6.5, 5.0, 0);
+    frameArt(g, 5, 1.3, 1.3, 2.0, 5.0, 0); frameArt(g, 10, 1.0, 1.4, 4.2, 5.0, 0); frameArt(g, 8, 1.3, 1.3, 6.5, 5.0, 0);
     swag(g, -9, -6, 7.9, .4, .15, 5);
   }
   // furniture
@@ -360,6 +449,47 @@ function buildRoom(C){
     for (const [lx, lz] of [[-.6, .5], [.6, .5], [-.6, -.5], [.6, -.5]]) bx(g, .07, .3, .07, woodM, lx, .15, lz);
     rb(g, .5, .5, .2, .08, std({ color: 0xb3182b, roughness: 1 }), .1, .95, -.3, true).rotation.set(-.25, .2, .1);
   }
+  // A console table against the back wall with the shop's cake: a vanilla cake with pineapple on the left and, like it, the cake of the photo (white with pink rosettes on a gold board) on the right.
+  // Only when there is a cake to show; a tap on either cake opens it.
+  function cakeTable(x, z){
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(1.3); room.add(g);
+    rb(g, 2.9, .12, 1.0, .05, woodM, 0, 1.1, 0, true);
+    for (const [lx, lz] of [[-1.3, -.4], [1.3, -.4], [-1.3, .4], [1.3, .4]]) bx(g, .1, 1.05, .1, woodM, lx, .55, lz, true);
+    bx(g, 2.7, .015, .85, std({ color: 0x8a1a2b, roughness: 1 }), 0, 1.168, 0);
+    const cake = [];
+    const part = (geo, mat, px, py, pz) => { const o = new THREE.Mesh(geo, mat); o.position.set(px, py, pz); o.castShadow = true; g.add(o); cake.push(o); return o; };
+    const cyl = (r, h, mat, cx, y) => part(new THREE.CylinderGeometry(r, r, h, 40), mat, cx, y, 0);
+    const plate = std({ color: 0xf1e8d6, roughness: .35 });
+    const stand = cx => {
+      part(new THREE.CylinderGeometry(.3, .32, .03, 32), plate, cx, 1.19, 0);
+      part(new THREE.CylinderGeometry(.04, .05, .2, 12), plate, cx, 1.3, 0);
+      part(new THREE.CylinderGeometry(.5, .5, .03, 40), plate, cx, 1.42, 0);
+    };
+    // left: vanilla sponge, a cream layer, white frosting and pineapple pieces with a cherry
+    stand(-.7);
+    cyl(.38, .34, std({ color: 0xf4e3b8, roughness: .9 }), -.7, 1.605);
+    cyl(.385, .035, std({ color: 0xe3c27a, roughness: .9 }), -.7, 1.6);
+    cyl(.39, .05, std({ color: 0xfff8e6, roughness: .7 }), -.7, 1.79);
+    const pine = std({ color: 0xf2c230, roughness: .6 });
+    for (let i = 0; i < 9; i++){ const a = i / 9 * Math.PI * 2; part(new THREE.BoxGeometry(.09, .06, .09), pine, -.7 + Math.cos(a) * .28, 1.84, Math.sin(a) * .28).rotation.y = a; }
+    part(new THREE.SphereGeometry(.05, 12, 10), std({ color: 0xb3182b, roughness: .4 }), -.7, 1.86, 0);
+    // right: white buttercream on a gold board, pink rosettes with green leaves round the top edge and a dotted pink border at the foot
+    stand(.7);
+    cyl(.47, .02, std({ color: 0xd9b25a, metalness: .6, roughness: .35 }), .7, 1.445);
+    cyl(.38, .34, std({ color: 0xfff6ea, roughness: .8 }), .7, 1.625);
+    cyl(.385, .03, std({ color: 0xfffaf2, roughness: .7 }), .7, 1.8);
+    const pink = std({ color: 0xe8809a, roughness: .6 }), leaf = std({ color: 0x5e9a4a, roughness: .8 });
+    for (let i = 0; i < 10; i++){
+      const a = i / 10 * Math.PI * 2, rx = .7 + Math.cos(a) * .3, rz = Math.sin(a) * .3;
+      part(new THREE.SphereGeometry(.05, 10, 8), pink, rx, 1.83, rz).scale.y = .8;
+      const lf = part(new THREE.SphereGeometry(.035, 8, 6), leaf, .7 + Math.cos(a + .16) * .3, 1.82, Math.sin(a + .16) * .3); lf.scale.set(1.4, .4, .8); lf.rotation.y = -a;
+    }
+    for (let i = 0; i < 3; i++) part(new THREE.SphereGeometry(.045, 10, 8), pink, .7 + Math.cos(i * 2.1) * .06, 1.83, Math.sin(i * 2.1) * .06).scale.y = .8;
+    for (let i = 0; i < 24; i++){ const a = i / 24 * Math.PI * 2; part(new THREE.SphereGeometry(.028, 8, 6), pink, .7 + Math.cos(a) * .385, 1.47, Math.sin(a) * .385); }
+    for (let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2 + .2; part(new THREE.SphereGeometry(.035, 8, 6), pink, .7 + Math.cos(a) * .385, 1.68, Math.sin(a) * .385).scale.y = .8; }
+    cake.forEach(o => { o.userData.show = SHOW_TABLE_AT; showMeshes.push(o); });
+  }
+  if (SHOW_TABLE) cakeTable(-7.6, -13.3);
   sofa(-11.9, 1.5, Math.PI / 2); chair(10.2, -9.2, -0.5);
   return { update(t){
     tw.forEach(o => { o.m.opacity = .4 + .3 * Math.sin(t * o.sp + o.ph); });
@@ -370,7 +500,8 @@ function buildRoom(C){
 
 export function createChristmasRoom(canvas: HTMLCanvasElement, root: HTMLElement, opts: RoomOptions): RoomApi | null {
   setCacheVersion(opts.cacheVersion ?? '');
-  setArt(opts.paintings, opts.wall);
+  showMeshes = [];
+  setArt(opts.paintings, opts.wall, opts.showcase);
   let markReady: () => void = () => {};
   slotAt = 0; whenReadyP = new Promise<void>(res => { markReady = res; });
 
@@ -674,7 +805,7 @@ function setBaubles(k){
 }
 
 const giftMeshes = [];   // every part of every gift box, filled below, so a tap on one can be told from a tap on the room
-const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen, k => { controls.autoRotate = k < 0 && !reduce && opts.spin !== false; opts.onHover && opts.onHover(k); }, opts.onGift, giftMeshes); // the room holds still while a card is hovered, so its pill stays under the pointer
+const paint = addPaintings(THREE, tree, envR, canvas, camera, root.querySelector('[data-t3cap]'), opts.onOpen, k => { controls.autoRotate = k < 0 && !reduce && opts.spin !== false; opts.onHover && opts.onHover(k); }, opts.onGift, giftMeshes, opts.onShow); // the room holds still while a card is hovered, so its pill stays under the pointer
 // ---------- presents ----------
 const presents = new THREE.Group(); scene.add(presents);
 const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xd9ae55, metalness: 0.7, roughness: 0.3 });
@@ -683,11 +814,11 @@ const gifts = [
   { x: -.4, z: 2.2, w: .6, h: .5, d: .6, ry: -.3, base: '#1f5a3c', pat: 'dots', acc: '#f1e6c9', rib: 0xb8242f },
   { x: 1.3, z: 1.9, w: .95, h: .6, d: .95, ry: .5, base: '#efe6d3', pat: 'stripe', acc: '#c8283b', rib: 0xb8242f },
   { x: 2.3, z: .7, w: .7, h: .9, d: .7, ry: -.4, base: '#27468a', pat: 'star', acc: '#cfd8ef', rib: 0xd9ae55 },
-  { x: -2.4, z: .2, w: .75, h: .55, d: .75, ry: .7, base: '#c8283b', pat: 'dots', acc: '#f5ebd3', rib: 0xefe6d3 },
+  { x: -2.7, z: .6, w: .75, h: .55, d: .75, ry: .7, base: '#c8283b', pat: 'dots', acc: '#f5ebd3', rib: 0xefe6d3 },
   { x: .6, z: 2.8, w: .5, h: .4, d: .5, ry: .2, base: '#d9ae55', pat: 'stripe', acc: '#8a1a2b', rib: 0x8a1a2b },
   { x: -2.0, z: -1.5, w: 1.1, h: .8, d: 1.0, ry: -.5, base: '#2f6b57', pat: 'stripe', acc: '#e8dcc0', rib: 0xd9ae55 }
 ];
-gifts.forEach(g => {
+gifts.forEach((g, gi) => {
   const grp = new THREE.Group();
   const tex = paperTex(g.base, g.pat, g.acc); tex.repeat.set(g.w * 1.4, g.h * 1.4);
   const box = new THREE.Mesh(new THREE.BoxGeometry(g.w, g.h, g.d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.05 }));
@@ -696,11 +827,13 @@ gifts.forEach(g => {
   const r1 = new THREE.Mesh(new THREE.BoxGeometry(g.w * 0.14, g.h * 1.01, g.d * 1.02), rm); r1.position.y = g.h / 2; r1.castShadow = true;
   const r2 = new THREE.Mesh(new THREE.BoxGeometry(g.w * 1.02, g.h * 1.01, g.d * 0.14), rm); r2.position.y = g.h / 2; r2.castShadow = true;
   grp.add(r1, r2);
-  for (const sgn of [-1, 1]){
+  const openAt = OPEN_GIFTS.indexOf(gi), openItem = SHOW_GIFTS[openAt];   // a box in OPEN_GIFTS with a product to show is left half open instead of tied
+  if (openItem) openGift(THREE, grp, g, openItem, SHOW_GIFT_AT + openAt, box.material, rm, LID_SIDES[openAt]);
+  else for (const sgn of [-1, 1]){
     const loop = new THREE.Mesh(new THREE.TorusGeometry(Math.min(g.w, g.d) * 0.17, Math.min(g.w, g.d) * 0.04, 8, 24), rm);
     loop.scale.set(1, 1.35, 0.6); loop.rotation.set(Math.PI / 2 * 0.2, 0, sgn * 0.9); loop.position.set(sgn * Math.min(g.w, g.d) * 0.17, g.h + Math.min(g.w, g.d) * 0.13, 0); loop.castShadow = true; grp.add(loop);
   }
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(Math.min(g.w, g.d) * 0.07, 12, 10), rm); knot.position.y = g.h + Math.min(g.w, g.d) * 0.06; grp.add(knot);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(Math.min(g.w, g.d) * 0.07, 12, 10), rm); knot.position.y = g.h + Math.min(g.w, g.d) * 0.06; knot.visible = !openItem; grp.add(knot);
   grp.position.set(g.x, 0.008, g.z); grp.rotation.y = g.ry; presents.add(grp);
   grp.traverse(o => { if (o.isMesh) giftMeshes.push(o); });
 });
@@ -797,7 +930,7 @@ return api;
 export type RoomOptions = {
   /** Photos for the twelve hanging cards and the wall frames; `url` must be on this site (or send CORS headers) so WebGL may read it. */
   paintings: { name: string; url: string; seller?: string; logo?: string }[];
-  /** Paintings that hang on the wall frames only, not on the tree (the biggest frames first). */
+  /** The paintings of the wall frames (the biggest frames first); with none, the wall shows the tree's photos. */
   wall?: { name: string; url: string }[];
   /** The admin's "refresh paintings" counter: photos loaded under another value are dropped, so a change shows at once. */
   cacheVersion?: string;
@@ -817,6 +950,10 @@ export type RoomOptions = {
   onHover?: (card: number) => void;
   /** A tap on a gift box under the tree: the room opens a random product. */
   onGift?: () => void;
+  /** The named products around the room: on the wall frames, half out of gift boxes, on the table (see Showcase). */
+  showcase?: Showcase;
+  /** A tap on one of them, by its number: the wall's are 0 to 4, the gift boxes' 5 to 8, the table's 9. */
+  onShow?: (n: number) => void;
   onLabels?: (cards: { x: number; y: number; on: boolean }[]) => void;
 };
 export type RoomApi = { setLights(v: string): void; setBaubles(v: string): void; setSnow(on: boolean): void; setSpin(on: boolean): void; resize(): void; dispose(): void };
