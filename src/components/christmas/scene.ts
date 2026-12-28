@@ -12,6 +12,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 import { loadPhoto, setCacheVersion } from './photo-cache';
 import { GIFT_SHOW_COUNT, WALL_SHOW_COUNT } from '@/lib/christmas-wall';
+import { GIFT_CUTOUTS, type CutoutName } from './gift-cutouts';
 
 // ---------- paintings (shared) ----------
 /** The page's font stack, for the lettering drawn on the cards. */
@@ -20,7 +21,7 @@ let ART = [] as { n: string; u: string; s: string; l: string }[];
 /** How many cards hang on the tree (the room shows the same number of Click To Shop pills, see CARDS in ChristmasRoom.tsx). */
 const CARD_COUNT = 12;
 /** The products shown around the room besides the tree's cards: `url` is the photo (on this site, or sending CORS headers). */
-export type Showcase = { wall?: { name: string; url: string }[]; gifts?: { name: string; url: string }[]; table?: { name: string; url: string } | null };
+export type Showcase = { wall?: { name: string; url: string }[]; gifts?: { name: string; url: string; cutout?: CutoutName }[]; table?: { name: string; url: string } | null };
 const FADE_MS = 520, FADE_GAP_MS = 230, WALL_AFTER_MS = CARD_COUNT * FADE_GAP_MS + 200;
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Starts photo fades one after another, FADE_GAP_MS apart, in the order the photos arrive. */
@@ -35,7 +36,7 @@ function fadeInSlot(run: (done: () => void) => void) {
 /** The wall frames' photos: the shop's named products in the frames of SHOW_FRAMES, the wall's paintings in turn (biggest frames first) in the rest. `show` is the frame's product number when it holds one. */
 let WALL = [] as { u: string; show?: number }[];
 /** The products shown outside the tree: on the wall (up to WALL_SHOW_COUNT), half out of gift boxes (up to GIFT_SHOW_COUNT) and on the table. Their numbers are the ones onShow is called with: the wall's 0 to 4, the gifts' 5 to 8, the table's 9. */
-let SHOW_GIFTS = [] as { name: string; url: string }[];
+let SHOW_GIFTS = [] as { name: string; url: string; cutout?: CutoutName }[];
 let SHOW_TABLE = null as { name: string; url: string } | null;
 const SHOW_GIFT_AT = WALL_SHOW_COUNT, SHOW_TABLE_AT = WALL_SHOW_COUNT + GIFT_SHOW_COUNT;
 /** The wall frames that hold the named products, in order: the big one over the fireplace first, then the cluster beside it. */
@@ -67,6 +68,28 @@ const GIFT = 100;
 const SHOWN = 1000;
 /** The gift boxes (by their place in the `gifts` list below) that are left half open to show a product, in the order the products are given. */
 const OPEN_GIFTS = [0, 2, 4, 3];
+/** Which side of each of those boxes its lid leans on (-1 left, 1 right). */
+const LID_SIDES = [-1, 1, -1, 1];
+/**
+ * The product itself, cut out of its photo, standing in a gift box: the outline of the cut-out extruded into a thick standee, with the picture on its front, back and edges
+ * (every vertex takes its picture position from where it is, so the sides show the product's own edge colour). `m` is the box's smaller side; `fit` says how wide and tall the
+ * standee may be (in boxes' sides) and how much of its height goes down into the box.
+ */
+const CUT_FIT = { candle: { w: .95, h: 1.35, sink: .32 }, rose: { w: .95, h: 1.55, sink: .45 }, bloom: { w: .95, h: 1.0, sink: .4 }, hat: { w: 1.35, h: 1.0, sink: .1 } };
+function productStandee(THREE, cut, fit, m, n){
+  const h = Math.min(m * fit.h, m * fit.w / cut.aspect), w = h * cut.aspect, t = Math.max(.03, h * .045);
+  const shape = new THREE.Shape(cut.poly.map(([x, y]) => new THREE.Vector2(x * w, (1 - y) * h)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: true, bevelThickness: t * .3, bevelSize: t * .25, bevelSegments: 2, curveSegments: 4 });
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, Math.min(1, Math.max(0, pos.getX(i) / w)), Math.min(1, Math.max(0, pos.getY(i) / h)));
+  const mat = new THREE.MeshBasicMaterial({ color: 0xcfcac0 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(-w / 2, 0, -t / 2); mesh.visible = false;   // drawn once its picture has arrived
+  loadPhoto(cut.src, false, img => { const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true; mat.map = tex; mat.needsUpdate = true; mesh.visible = true; });
+  mesh.userData.show = n; showMeshes.push(mesh);
+  const obj = new THREE.Group(); obj.add(mesh);
+  return { obj, height: h };
+}
 /**
  * Turns a tied box into a half-open one: a dark inside with tissue paper, the product's photo standing in it two thirds out (a tap opens the product),
  * and the lid leaning against the box on `side` (-1 left, 1 right).
@@ -76,10 +99,17 @@ function openGift(THREE, grp, g, item, n, boxMat, ribbonMat, side){
   const inside = new THREE.Mesh(new THREE.PlaneGeometry(g.w * .9, g.d * .9), new THREE.MeshStandardMaterial({ color: 0x24090f, roughness: 1 }));
   inside.rotation.x = -Math.PI / 2; inside.position.y = g.h * 1.012; grp.add(inside);
   const tissue = new THREE.MeshStandardMaterial({ color: 0xf6efe1, roughness: 1, side: THREE.DoubleSide });
-  [[-.28, .18, .45], [.3, -.1, -.5]].forEach(([dx, dz, rz]) => {
+  [[-.28, -.3, .45], [.3, -.32, -.5]].forEach(([dx, dz, rz]) => {   // behind the product, not in front of it
     const t = new THREE.Mesh(new THREE.PlaneGeometry(g.w * .42, .3), tissue);
     t.position.set(dx * g.w, g.h + .09, dz * g.d); t.rotation.set(-.4 - dz, rz, rz * .5); grp.add(t);
   });
+  const cut = item.cutout && GIFT_CUTOUTS[item.cutout];
+  if (cut) {
+    // The product itself, standing in the box about a third of the way down, leaning back a little and facing the room whichever way the box is turned.
+    const fit = CUT_FIT[item.cutout], { obj, height } = productStandee(THREE, cut, fit, m, n);
+    obj.position.set(0, g.h * 1.01 - height * fit.sink, 0); obj.rotation.order = 'YXZ'; obj.rotation.y = -g.ry + (n % 2 ? .2 : -.2); obj.rotation.x = -.08;
+    grp.add(obj);
+  } else {
   const pw = m * .8, ph = pw * 1.15;
   const card = new THREE.Group();
   const back = new THREE.Mesh(new THREE.BoxGeometry(pw + .05, ph + .05, .02), new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: .9 }));
@@ -88,6 +118,7 @@ function openGift(THREE, grp, g, item, n, boxMat, ribbonMat, side){
   card.add(back, pic);
   card.position.set(0, g.h + ph * .12, 0); card.rotation.order = 'YXZ'; card.rotation.y = -g.ry + (n % 2 ? .22 : -.22); card.rotation.x = -.12;   // faces the room whichever way the box is turned
   grp.add(card);
+  }
   const L = g.w * 1.04, t = g.h * .22, pivot = new THREE.Group();
   const lid = new THREE.Mesh(new THREE.BoxGeometry(L, t, g.d * 1.04), boxMat); lid.position.set(side * L / 2, t / 2, 0); lid.castShadow = true;
   const rib = new THREE.Mesh(new THREE.BoxGeometry(L * .14, t * 1.05, g.d * 1.06), ribbonMat); rib.position.set(side * L / 2, t / 2, 0);
@@ -783,7 +814,7 @@ const gifts = [
   { x: -.4, z: 2.2, w: .6, h: .5, d: .6, ry: -.3, base: '#1f5a3c', pat: 'dots', acc: '#f1e6c9', rib: 0xb8242f },
   { x: 1.3, z: 1.9, w: .95, h: .6, d: .95, ry: .5, base: '#efe6d3', pat: 'stripe', acc: '#c8283b', rib: 0xb8242f },
   { x: 2.3, z: .7, w: .7, h: .9, d: .7, ry: -.4, base: '#27468a', pat: 'star', acc: '#cfd8ef', rib: 0xd9ae55 },
-  { x: -2.4, z: .2, w: .75, h: .55, d: .75, ry: .7, base: '#c8283b', pat: 'dots', acc: '#f5ebd3', rib: 0xefe6d3 },
+  { x: -2.7, z: .6, w: .75, h: .55, d: .75, ry: .7, base: '#c8283b', pat: 'dots', acc: '#f5ebd3', rib: 0xefe6d3 },
   { x: .6, z: 2.8, w: .5, h: .4, d: .5, ry: .2, base: '#d9ae55', pat: 'stripe', acc: '#8a1a2b', rib: 0x8a1a2b },
   { x: -2.0, z: -1.5, w: 1.1, h: .8, d: 1.0, ry: -.5, base: '#2f6b57', pat: 'stripe', acc: '#e8dcc0', rib: 0xd9ae55 }
 ];
@@ -797,7 +828,7 @@ gifts.forEach((g, gi) => {
   const r2 = new THREE.Mesh(new THREE.BoxGeometry(g.w * 1.02, g.h * 1.01, g.d * 0.14), rm); r2.position.y = g.h / 2; r2.castShadow = true;
   grp.add(r1, r2);
   const openAt = OPEN_GIFTS.indexOf(gi), openItem = SHOW_GIFTS[openAt];   // a box in OPEN_GIFTS with a product to show is left half open instead of tied
-  if (openItem) openGift(THREE, grp, g, openItem, SHOW_GIFT_AT + openAt, box.material, rm, openAt % 3 === 1 ? 1 : -1);
+  if (openItem) openGift(THREE, grp, g, openItem, SHOW_GIFT_AT + openAt, box.material, rm, LID_SIDES[openAt]);
   else for (const sgn of [-1, 1]){
     const loop = new THREE.Mesh(new THREE.TorusGeometry(Math.min(g.w, g.d) * 0.17, Math.min(g.w, g.d) * 0.04, 8, 24), rm);
     loop.scale.set(1, 1.35, 0.6); loop.rotation.set(Math.PI / 2 * 0.2, 0, sgn * 0.9); loop.position.set(sgn * Math.min(g.w, g.d) * 0.17, g.h + Math.min(g.w, g.d) * 0.13, 0); loop.castShadow = true; grp.add(loop);

@@ -7,6 +7,7 @@ import { getCategoryEntry } from './category-pages';
 import { listProducts } from './catalog';
 import { PAINTINGS_TAG } from './christmas-cache';
 import { toPhoto, type PaintingPhoto } from './christmas-paintings';
+import type { CutoutName } from '../components/christmas/gift-cutouts';
 import type { Product } from './types';
 
 /**
@@ -21,15 +22,17 @@ export const SHOWCASE_WALL: readonly ({ id: string; image?: number } | { categor
   { id: 'p64' },                          // zenitsu-in-infinity-castle
   { id: 'p35' },                          // chandrika
 ];
-export const SHOWCASE_GIFTS: readonly { id: string; image?: number }[] = [
-  { id: 'p68' },                          // bridal-gown-candle
-  { id: 'p30' },                          // handmade-crocheted-wine-rose
-  { id: 'p54' },                          // bloom
-  { id: 'p44', image: 1 },                // cutest-animal-s-cap, its second photo (the cap)
+/** `cutout`: the gift box shows the product itself, cut out of its photo (see gift-cutouts.ts), instead of the photo on a card. */
+export const SHOWCASE_GIFTS: readonly { id: string; image?: number; cutout?: CutoutName }[] = [
+  { id: 'p68', cutout: 'candle' },         // bridal-gown-candle
+  { id: 'p30', cutout: 'rose' },           // handmade-crocheted-wine-rose
+  { id: 'p54', cutout: 'bloom' },          // bloom (a painting)
+  { id: 'p44', image: 1, cutout: 'hat' },  // cutest-animal-s-cap, its second photo (the cap)
 ];
 export const SHOWCASE_TABLE: { id: string; image?: number } = { id: 'p61' };   // vanilla-pineapple-cake-1-2-kg
 
-export type Showcase = { wall: PaintingPhoto[]; gifts: PaintingPhoto[]; table: PaintingPhoto | null };
+export type ShowPhoto = PaintingPhoto & { cutout?: CutoutName };
+export type Showcase = { wall: PaintingPhoto[]; gifts: ShowPhoto[]; table: PaintingPhoto | null };
 
 const photoOf = (p: Product, image = 0): string | undefined => p.images?.[image] ?? p.images?.[0] ?? p.imageUrl;
 
@@ -61,7 +64,7 @@ export async function listShowcase(): Promise<Showcase> {
       return p && src ? toPhoto(p, src) : undefined;
     };
     const wall = (await Promise.all(SHOWCASE_WALL.map(async w => ('id' in w ? one(w) : await categoryPhoto(w.category).catch(() => undefined))))).filter((x): x is PaintingPhoto => !!x);
-    return { wall, gifts: SHOWCASE_GIFTS.map(one).filter((x): x is PaintingPhoto => !!x), table: one(SHOWCASE_TABLE) ?? null };
+    return { wall, gifts: SHOWCASE_GIFTS.flatMap(g => { const x = one(g); return x ? [{ ...x, ...(g.cutout ? { cutout: g.cutout } : {}) }] : []; }), table: one(SHOWCASE_TABLE) ?? null };
   } catch {
     return { wall: [], gifts: [], table: null };
   }
