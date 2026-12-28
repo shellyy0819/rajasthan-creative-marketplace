@@ -7,7 +7,6 @@ import { getCategoryEntry } from './category-pages';
 import { listProducts } from './catalog';
 import { PAINTINGS_TAG } from './christmas-cache';
 import { toPhoto, type PaintingPhoto } from './christmas-paintings';
-import type { GiftModel } from './christmas-wall';
 import type { Product } from './types';
 
 /**
@@ -22,17 +21,15 @@ export const SHOWCASE_WALL: readonly ({ id: string; image?: number } | { categor
   { id: 'p64' },                          // zenitsu-in-infinity-castle
   { id: 'p35' },                          // chandrika
 ];
-/** `model`: the gift box shows a 3D model of the product instead of its photo (the painting has none: it stands in the box as a canvas). */
-export const SHOWCASE_GIFTS: readonly { id: string; image?: number; model?: GiftModel }[] = [
-  { id: 'p68', model: 'candle' },         // bridal-gown-candle
-  { id: 'p30', model: 'rose' },           // handmade-crocheted-wine-rose
-  { id: 'p54' },                          // bloom (a painting)
-  { id: 'p44', image: 1, model: 'hat' },  // cutest-animal-s-cap, its second photo (the cap)
+export const SHOWCASE_GIFTS: readonly { id: string; image?: number }[] = [
+  { id: 'p68' },                          // bridal-gown-candle
+  { id: 'p30' },                          // handmade-crocheted-wine-rose
+  { id: 'p54' },                          // bloom
+  { id: 'p44', image: 1 },                // cutest-animal-s-cap, its second photo (the cap)
 ];
 export const SHOWCASE_TABLE: { id: string; image?: number } = { id: 'p61' };   // vanilla-pineapple-cake-1-2-kg
 
-export type ShowPhoto = PaintingPhoto & { model?: GiftModel };
-export type Showcase = { wall: PaintingPhoto[]; gifts: ShowPhoto[]; table: PaintingPhoto | null };
+export type Showcase = { wall: PaintingPhoto[]; gifts: PaintingPhoto[]; table: PaintingPhoto | null };
 
 const photoOf = (p: Product, image = 0): string | undefined => p.images?.[image] ?? p.images?.[0] ?? p.imageUrl;
 
@@ -64,7 +61,7 @@ export async function listShowcase(): Promise<Showcase> {
       return p && src ? toPhoto(p, src) : undefined;
     };
     const wall = (await Promise.all(SHOWCASE_WALL.map(async w => ('id' in w ? one(w) : await categoryPhoto(w.category).catch(() => undefined))))).filter((x): x is PaintingPhoto => !!x);
-    return { wall, gifts: SHOWCASE_GIFTS.flatMap(g => { const x = one(g); return x ? [{ ...x, ...(g.model ? { model: g.model } : {}) }] : []; }), table: one(SHOWCASE_TABLE) ?? null };
+    return { wall, gifts: SHOWCASE_GIFTS.map(one).filter((x): x is PaintingPhoto => !!x), table: one(SHOWCASE_TABLE) ?? null };
   } catch {
     return { wall: [], gifts: [], table: null };
   }

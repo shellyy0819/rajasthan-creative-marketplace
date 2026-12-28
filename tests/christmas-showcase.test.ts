@@ -16,7 +16,6 @@ describe('the Christmas room\'s named products', () => {
     expect(new Set(ids).size).toBe(ids.length);            // no product is shown twice
     ids.forEach(id => expect(id).toMatch(/^p\d+$/));
     expect(SHOWCASE_GIFTS.find(g => g.image === 1)?.id).toBe('p44');   // the cap: its second photo
-    expect(SHOWCASE_GIFTS.map(g => g.model)).toEqual(['candle', 'rose', undefined, 'hat']);   // the painting has no model: it stands in its box as a canvas
   });
 
   it('gives empty lists, never an error, when none of them is published here', async () => {
