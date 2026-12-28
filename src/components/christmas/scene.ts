@@ -75,7 +75,7 @@ const LID_SIDES = [-1, 1, -1, 1];
  * (every vertex takes its picture position from where it is, so the sides show the product's own edge colour). `m` is the box's smaller side; `fit` says how wide and tall the
  * standee may be (in boxes' sides) and how much of its height goes down into the box.
  */
-const CUT_FIT = { candle: { w: .95, h: 1.35, sink: .32 }, rose: { w: .95, h: 1.55, sink: .45 }, bloom: { w: .95, h: 1.0, sink: .4 }, hat: { w: 1.35, h: 1.0, sink: .1 } };
+const CUT_FIT = { candle: { w: .95, h: 1.35, sink: .32 }, rose: { w: .95, h: 1.55, sink: .45 }, bloom: { w: .95, h: 1.0, sink: .4 }, hat: { w: 1.2, h: .9, sink: .5 } };
 function productStandee(THREE, cut, fit, m, n){
   const h = Math.min(m * fit.h, m * fit.w / cut.aspect), w = h * cut.aspect, t = Math.max(.03, h * .045);
   const shape = new THREE.Shape(cut.poly.map(([x, y]) => new THREE.Vector2(x * w, (1 - y) * h)));
