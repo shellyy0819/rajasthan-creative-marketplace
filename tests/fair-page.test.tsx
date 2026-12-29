@@ -5,16 +5,21 @@ import { render, screen, cleanup, within } from '@testing-library/react';
 
 const getFairData = vi.hoisted(() => vi.fn());
 const isFairOpen = vi.hoisted(() => vi.fn());
+const auth = vi.hoisted(() => vi.fn());
+const savedSettings = vi.hoisted(() => ({ enabled: true, source: 'sample', mela: null as unknown }));
 vi.mock('@/lib/catalog-wording', async orig => ({ ...(await orig<typeof import('@/lib/catalog-wording')>()), getCatalogWording: async () => ({ adjective: 'handmade', products: 'handmade products', finds: 'handmade finds', handmadeType: 'Handmade', stats: { products: 3, makers: 2, cities: 1 } }) })); // the real one reads the database
 vi.mock('@/lib/fair-data', () => ({ getFairData }));
-vi.mock('@/lib/fair-settings', () => ({ isFairOpen, getFairSettings: async () => ({ enabled: true, source: 'sample', mela: null }) }));
-vi.mock('@/components/fair/FairGame', () => ({ FairGame: ({ data }: { data: { source: string } }) => <div data-testid="game">{data.source}</div> }));
+vi.mock('@/lib/fair-settings', () => ({ isFairOpen, getFairSettings: async () => savedSettings }));
+vi.mock('@/auth', () => ({ auth }));
+vi.mock('@/components/fair/FairGame', () => ({ FairGame: ({ data, preview }: { data: { source: string }; preview?: boolean }) => <div data-testid="game" data-preview={String(!!preview)}>{data.source}</div> }));
+const viewFair = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/ga-events', async orig => ({ ...(await orig<typeof import('@/lib/ga-events')>()), gaViewFair: viewFair }));
 
 import FairPage, { generateMetadata } from '@/app/fair/page';
 import { SAMPLE_MAKERS, sampleFairData } from '@/lib/fair-sample';
 
 afterEach(cleanup);
-beforeEach(() => { isFairOpen.mockReset(); isFairOpen.mockResolvedValue(true); });
+beforeEach(() => { isFairOpen.mockReset(); isFairOpen.mockResolvedValue(true); auth.mockReset(); viewFair.mockReset(); });
 const ld = () => [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => JSON.parse(s.textContent!));
 
 describe('/fair metadata', () => {
@@ -101,5 +106,43 @@ describe('/fair while an admin has closed it', () => {
     const back = screen.getByRole('link', { name: 'Browse the shop' });
     expect(back.getAttribute('href')).toBe('/shop');
     expect(back.className).toContain('primary');
+  });
+});
+
+describe('/fair admin preview', () => {
+  const admin = { user: { email: 'a@x.test', role: 'admin', active: true } };
+  const q = (o: Record<string, string>) => ({ searchParams: Promise.resolve({ preview: '1', ...o }) });
+  it('sends a signed-out visitor, a seller and a deactivated admin to the plain fair', async () => {
+    for (const session of [null, { user: { email: 's@x.test', role: 'seller', active: true } }, { user: { ...admin.user, active: false } }]) {
+      auth.mockResolvedValue(session);
+      await expect(FairPage(q({}))).rejects.toThrow(/NEXT_REDIRECT/);
+    }
+    expect(getFairData).not.toHaveBeenCalled();
+  });
+  it('an admin sees the unsaved choices: live sellers, with a banner, and nothing is tracked', async () => {
+    auth.mockResolvedValue(admin);
+    getFairData.mockResolvedValue({ ...sampleFairData(), source: 'real' });
+    render(await FairPage(q({ open: '1', source: 'real', mela: 'off' })));
+    expect(getFairData).toHaveBeenCalledWith('real');
+    expect(screen.getByRole('note', { name: '' }).textContent).toMatch(/Admin preview/);
+    expect(screen.getByRole('note', { name: '' }).textContent).toMatch(/live sellers.*no Pushkar week/);
+    expect(screen.getByTestId('game').getAttribute('data-preview')).toBe('true');
+    expect(viewFair).not.toHaveBeenCalled();
+  });
+  it('previews the closed notice before the fair is closed for real', async () => {
+    auth.mockResolvedValue(admin);
+    render(await FairPage(q({ open: '0' })));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/closed for now/);
+    expect(screen.getByRole('note').textContent).toMatch(/fair closed/);
+    expect(viewFair).not.toHaveBeenCalled();
+    expect(isFairOpen).not.toHaveBeenCalled();
+  });
+  it('the normal page is unchanged: no auth lookup, view tracked, game not in preview', async () => {
+    getFairData.mockResolvedValue(sampleFairData());
+    render(await FairPage());
+    expect(auth).not.toHaveBeenCalled();
+    expect(viewFair).toHaveBeenCalledWith('open');
+    expect(screen.getByTestId('game').getAttribute('data-preview')).toBe('false');
+    expect(screen.queryByText(/Admin preview/)).toBeNull();
   });
 });

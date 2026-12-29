@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { auth } from '@/auth';
+import { adminGate } from '@/lib/admin-gate';
+import { hostConfig } from '@/lib/hosts';
+import { settingsFromPreview, PREVIEW_PARAM } from '@/lib/fair-preview';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { FairGame } from '@/components/fair/FairGame';
+import { FairPreviewBar } from '@/components/fair/FairPreviewBar';
 import { TrackFairView } from '@/components/fair/TrackFairView';
 import { JsonLd } from '@/components/JsonLd';
 import { diwaliOver } from '@/lib/fair-festival';
@@ -19,15 +25,26 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({ title: 'Craftofy Fair: a walk-around exhibition', description: describe((await getCatalogWording()).products), path: '/fair', noindex: true }); // an interactive walk-through with no text of its own worth ranking: search engines skip it, always
 }
 
-export default async function FairPage() {
+type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function FairPage({ searchParams }: Props = {}) {
+  // An admin's preview (?preview=1): the settings form's unsaved values, with nothing tracked or saved. Anyone else is sent to the plain fair.
+  const sp = (await searchParams) ?? {};
+  let preview: ReturnType<typeof settingsFromPreview> | null = null;
+  if (sp[PREVIEW_PARAM] === '1') {
+    if (adminGate(await auth()) !== 'ok') redirect('/fair');
+    preview = settingsFromPreview(sp, await getFairSettings());
+  }
   const wording = await getCatalogWording();
   const DESCRIPTION = describe(wording.products);
   const crumbs = [{ name: 'Home', path: '/' }, { name: 'Fair', path: '/fair' }];
-  if (!(await isFairOpen())) {
+  const bar = preview && <FairPreviewBar settings={preview} settingsUrl={`${hostConfig().dashboardOrigin ?? ''}/dashboard/settings`} />;
+  if (preview ? !preview.enabled : !(await isFairOpen())) {
     // An admin has closed the exhibition: say so plainly. (The page is never indexed: see generateMetadata.)
     return (
       <>
-        <TrackFairView status="closed" />
+        {!preview && <TrackFairView status="closed" />}
+        {bar}
         <Breadcrumbs items={crumbs} />
         <div className="page-head">
           <span className="eyebrow">WALK THE EXHIBITION</span>
@@ -38,10 +55,11 @@ export default async function FairPage() {
       </>
     );
   }
-  const [data, { mela }] = await Promise.all([getFairData(), getFairSettings()]);
+  const [data, mela] = preview ? [await getFairData(preview.source), preview.mela] as const : await Promise.all([getFairData(), getFairSettings().then(s => s.mela)]);
   return (
     <>
-      <TrackFairView status="open" />
+      {!preview && <TrackFairView status="open" />}
+      {bar}
       <JsonLd data={breadcrumbJsonLd(crumbs)} />
       <JsonLd data={fairJsonLd(DESCRIPTION, `${capitalize(wording.products)} and creative workshops from independent makers in India`)} />
       <Breadcrumbs items={crumbs} />
@@ -54,7 +72,7 @@ export default async function FairPage() {
         <p className="fair-sample-note" role="note"><b>This is a game, and a sample exhibition.</b> The makers, stalls, products and prices you see here are made up for the game. They are not real sellers or listings, and nothing can be ordered. To shop from real makers, <Link href="/shop">browse the shop</Link>.</p>
       )}
       <section className="section">
-        <FairGame data={data} diyas={!diwaliOver(new Date())} schedule={mela} />
+        <FairGame data={data} diyas={!diwaliOver(new Date())} schedule={mela} preview={!!preview} />
       </section>
       <section className="section fair-index" aria-labelledby="fair-index-h">
         <h2 id="fair-index-h">Stalls in the fair</h2>

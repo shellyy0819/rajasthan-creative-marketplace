@@ -44,6 +44,20 @@ describe('cleanQuery: private params never reach Google', () => {
   });
 });
 
+describe('preview mode', () => {
+  it('pageView and gaEvent send nothing even if GA was already loaded in this tab', () => {
+    loadGa('G-ABC123XYZ9');
+    window.history.replaceState(null, '', '/fair?preview=1');
+    const layer = (window as never as { dataLayer: unknown[] }).dataLayer, before = layer.length;
+    pageView('G-ABC123XYZ9', '/fair'); gaEvent('fair_stall_open', { a: 1 });
+    expect(layer.length).toBe(before);
+    window.history.replaceState(null, '', '/fair');
+    gaEvent('fair_stall_open', { a: 1 });
+    expect(layer.length).toBe(before + 1);
+    window.history.replaceState(null, '', '/');
+  });
+});
+
 describe('shouldTrack', () => {
   it('tracks shop pages and nothing on the dashboard host or dashboard paths', () => {
     expect(shouldTrack('www.example.com', '/shop', 'dashboard.example.com')).toBe(true);
