@@ -84,27 +84,29 @@ function Listings({ listings, withChange }: { listings: ListingStat[]; withChang
       {listings.length === 0
         ? <p className="an-empty-line">No listings to show yet.</p>
         : (
+          // The roles repeat what the elements already mean on purpose: on a phone the CSS turns each row into a block (see SellerAnalytics.css) and
+          // some browsers then stop treating the table as a table. data-label is the cell's name on a phone, where the header row is hidden.
           <div className="an-table-wrap">
-            <table aria-label="Listing performance">
-              <thead>
-                <tr>
-                  <th scope="col">Listing</th>
-                  <th scope="col">Visitors</th>
-                  {withChange && <th scope="col">Change</th>}
-                  <th scope="col">Contacts</th>
-                  <th scope="col">Likes</th>
-                  <th scope="col">Time on page</th>
+            <table aria-label="Listing performance" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Listing</th>
+                  <th scope="col" role="columnheader">Visitors</th>
+                  {withChange && <th scope="col" role="columnheader">Change</th>}
+                  <th scope="col" role="columnheader">Contacts</th>
+                  <th scope="col" role="columnheader">Likes</th>
+                  <th scope="col" role="columnheader">Time on page</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {listings.map(l => (
-                  <tr key={`${l.kind}-${l.id}`}>
-                    <td><span className="an-row-name">{l.name}</span><span className="an-kind">{l.kind === 'workshop' ? 'Workshop' : 'Product'}</span></td>
-                    <td>{fmtInt(l.visitors)}</td>
-                    {withChange && <td>{l.visitorsPrev === null ? '—' : <Chg c={changeOf(l.visitors, l.visitorsPrev)} />}</td>}
-                    <td>{fmtInt(l.contacts)}</td>
-                    <td>{l.likes === null ? '—' : fmtInt(l.likes)}</td>
-                    <td>{fmtSeconds(l.avgSeconds)}</td>
+                  <tr key={`${l.kind}-${l.id}`} role="row">
+                    <td role="cell"><span className="an-row-name">{l.name}</span><span className="an-kind">{l.kind === 'workshop' ? 'Workshop' : 'Product'}</span></td>
+                    <td role="cell" data-label="Visitors">{fmtInt(l.visitors)}</td>
+                    {withChange && <td role="cell" data-label="Change">{l.visitorsPrev === null ? '—' : <Chg c={changeOf(l.visitors, l.visitorsPrev)} />}</td>}
+                    <td role="cell" data-label="Contacts">{fmtInt(l.contacts)}</td>
+                    <td role="cell" data-label="Likes">{l.likes === null ? '—' : fmtInt(l.likes)}</td>
+                    <td role="cell" data-label="Time on page">{fmtSeconds(l.avgSeconds)}</td>
                   </tr>
                 ))}
               </tbody>

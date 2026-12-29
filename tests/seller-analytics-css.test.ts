@@ -48,4 +48,28 @@ describe('SellerAnalytics.css follows the design rules', () => {
     expect(rule(css, '.an-up')).toMatch(/color: var\(--green-d\)/);
     expect(rule(css, '.an-down')).toMatch(/color: var\(--danger\)/);
   });
+  it('on a phone (up to 640px, where the six columns stop fitting) the listing table has no sideways scroll: rows become blocks, cells are named from data-label, the header row is only hidden visually', () => {
+    const m = /@media \(max-width: 640px\) \{(.*?)\} @media/.exec(css)![1];
+    expect(rule(m, '.an-table-wrap')).toMatch(/overflow-x: visible/);
+    expect(rule(m, '.an-table-wrap table, .an-table-wrap tbody')).toMatch(/display: block/);
+    expect(rule(m, '.an-table-wrap tbody tr')).toMatch(/display: grid/);
+    expect(rule(m, '.an-table-wrap thead')).toMatch(/clip-path: inset\(50%\)/);
+    expect(rule(m, '.an-table-wrap thead')).not.toMatch(/display: none/); // still there for screen readers
+    expect(rule(m, '.an-table-wrap td[data-label]::before')).toMatch(/content: attr\(data-label\)/);
+    expect(rule(m, '.an-table-wrap td[data-label]::before')).toMatch(/font-size: 10px/);
+    expect(rule(m, '.an-table-wrap td[data-label]')).toMatch(/font-size: 12px/);
+    expect(m).toMatch(/\.an-table-wrap td:first-child \{ grid-column: 1 \/ -1; \}/);
+    // above 640px it is the real table again
+    expect(rule(css, '.an-table-wrap table')).toMatch(/border-collapse: collapse/);
+    expect(rule(css, '.an-table-wrap')).toMatch(/overflow-x: auto/);
+  });
+  it('the admin preview row: the viewing line sits in the tab row beside Compare, the link looks like a link, and a phone puts a gap above Compare', () => {
+    expect(rule(css, '.an-viewing a')).toMatch(/color: var\(--green\)/);
+    expect(rule(css, '.an-viewing a')).toMatch(/text-decoration: underline/);
+    expect(rule(css, '.an-tabrow:has(> .an-viewing)')).toMatch(/padding: 18px 8\.5% 0/);
+    expect(rule(css, '.an-tabrow > .an-viewing')).toMatch(/flex: 1 1 220px/);
+    const m = /@media \(max-width: 600px\) \{(.*)$/.exec(css)![1];
+    expect(rule(m, '.an-tabrow > .an-viewing')).toMatch(/flex-basis: 100%/);
+    expect(rule(m, '.an-tabrow > .an-viewing + .an-compare')).toMatch(/padding: 10px 5% 0/);
+  });
 });

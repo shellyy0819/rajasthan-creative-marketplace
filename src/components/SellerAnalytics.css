@@ -5,8 +5,12 @@
 .an-tabrow .admin-tabs { flex: 1 1 auto; min-width: 0; padding-right: 0; }
 .an-tabrow .an-compare { padding-top: 18px; margin-left: auto; }
 
-/* The admin preview's one line: whose analytics these are. Lines up with the tab row and the body. */
-.an-viewing { margin: 0; padding: 14px 8.5% 0; font-size: 12px; color: var(--muted); }
+/* The admin preview has no tabs: its one line (whose analytics these are) sits in the tab row, on the left, with the Compare select on the right. */
+.an-viewing { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.an-viewing a { color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.an-tabrow > .an-viewing { flex: 1 1 220px; min-width: 0; padding: 0; }
+.an-tabrow:has(> .an-viewing) { align-items: center; padding: 18px 8.5% 0; }
+.an-tabrow > .an-viewing + .an-compare { padding: 0; }
 
 .an-compare { display: inline-flex; align-items: center; gap: 10px; }
 .an-compare select {
@@ -85,7 +89,7 @@
 .an-track { display: block; height: 8px; background: var(--line); border-radius: 3px; overflow: hidden; }
 .an-fill { display: block; height: 100%; background: var(--green); border-radius: 3px; }
 
-/* Listing table: scrolls inside its own wrapper, so the page never grows sideways */
+/* Listing table: a real table that scrolls inside its own wrapper from 601px up. On a phone each row becomes a small block (see the 600px rule below). */
 .an-table-wrap { overflow-x: auto; margin-top: 8px; }
 .an-table-wrap table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
 .an-table-wrap th, .an-table-wrap td { text-align: right; padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -110,8 +114,32 @@
   .an-tabrow { padding-right: 0; }
   .an-tabrow .admin-tabs { flex: 1 1 100%; }
   .an-tabrow .an-compare { padding: 0 5% 10px; }
-  .an-viewing { padding: 14px 5% 0; }
+  .an-tabrow:has(> .an-viewing) { padding-left: 0; padding-right: 0; }
+  .an-tabrow > .an-viewing { padding-left: 5%; }
+  .an-tabrow > .an-viewing + .an-compare { padding: 0 5% 0 0; }
   .an-metrics button { min-height: 44px; }
   .an-yaxis { min-width: 24px; }
   .an-xaxis { margin-left: 32px; }
+}
+
+/* Phone and small tablet (up to 640px, where the six columns no longer fit): no sideways scrolling. The header row stays for screen readers but is hidden; each listing becomes a block, its name and type on top and a grid
+   of labelled figures under it. The label of each figure comes from the cell's data-label, so every metric is named once, right next to its value. */
+@media (max-width: 640px) {
+  .an-table-wrap { overflow-x: visible; }
+  .an-table-wrap table, .an-table-wrap tbody { display: block; }
+  .an-table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .an-table-wrap tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .an-table-wrap tbody tr:first-child { padding-top: 4px; }
+  .an-table-wrap tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
+  .an-table-wrap td, .an-table-wrap td:first-child { display: block; min-width: 0; padding: 0; border-bottom: 0; text-align: left; white-space: normal; }
+  .an-table-wrap td:first-child { grid-column: 1 / -1; }
+  .an-table-wrap td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-2); }
+  .an-table-wrap td[data-label] { font-size: 12px; }
+  .an-row-name { overflow-wrap: anywhere; }
+}
+
+/* The admin preview's line and the Compare select stack on a phone, with a gap between them. */
+@media (max-width: 600px) {
+  .an-tabrow > .an-viewing { flex-basis: 100%; padding-left: 5%; padding-right: 5%; }
+  .an-tabrow > .an-viewing + .an-compare { padding: 10px 5% 0; margin-left: 0; }
 }

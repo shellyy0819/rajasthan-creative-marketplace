@@ -34,9 +34,9 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
       {/* An admin is not the seller, so the seller's own tabs (links to the admin's own lists) are left out. */}
       <div className="an-tabrow">
         {!isAdmin && <SellerTabs current="analysis" analysis />}
+        {viewed && <p className="an-viewing">Viewing {viewed.displayName}. <Link href="/dashboard/users">Back to Users</Link></p>}
         {select}
       </div>
-      {viewed && <p className="an-viewing">Viewing {viewed.displayName}. <Link href="/dashboard/users">Back to Users</Link></p>}
       <SellerAnalytics data={data} preview={target.preview} />
     </>
   );

@@ -181,6 +181,10 @@ describe('the analysis page', () => {
     expect(text(tree)).toContain('Live Maker');
     const link = walk(tree).find(e => (e.props as { href?: string }).href === '/dashboard/users');
     expect(link).toBeTruthy();
+    // the viewing line sits in the tab row, beside the Compare select (one row from 601px up)
+    expect(find(row[0], AnalyticsPeriodSelect)).toHaveLength(1);
+    expect(walk(row[0]).some(e => (e.props as { className?: string }).className === 'an-viewing')).toBe(true);
+    expect(walk(row[0]).some(e => (e.props as { href?: string }).href === '/dashboard/users')).toBe(true);
   });
 
   it('breadcrumbs: Home > My analysis for a seller, Home > Dashboard > Users > Analytics for an admin', async () => {

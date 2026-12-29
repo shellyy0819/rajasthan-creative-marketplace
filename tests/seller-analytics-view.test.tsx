@@ -151,6 +151,36 @@ describe('C11 workshop rows', () => {
   });
 });
 
+describe('C11b every metric cell carries its label (the phone layout names each figure from data-label)', () => {
+  const body = (h: string) => /<tbody.*?<\/tbody>/s.exec(h)![0];
+  const cellLabels = (r: string) => [...r.matchAll(/<td([^>]*)>/g)].map(m => /data-label="([^"]*)"/.exec(m[1])?.[1] ?? null);
+  it('with a change column: name cell unlabelled, then Visitors, Change, Contacts, Likes, Time on page, once each, in the header order', () => {
+    const h = view(report());
+    const heads = [...h.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(m => m[1]);
+    for (const tr of body(h).match(/<tr.*?<\/tr>/gs)!) {
+      expect(cellLabels(tr)).toEqual([null, ...heads.slice(1)]);
+      expect(cellLabels(tr)).toEqual([null, 'Visitors', 'Change', 'Contacts', 'Likes', 'Time on page']);
+    }
+  });
+  it('without a change column there is no Change label', () => {
+    const periods = periodStatuses('2026-12-10', TODAY);
+    const h = view(report({ periods, previous: null, series: days(7), coverageStart: '2026-12-10', ageDays: 13, listings: [{ ...product(), visitorsPrev: null }] }));
+    expect(cellLabels(body(h))).toEqual([null, 'Visitors', 'Contacts', 'Likes', 'Time on page']);
+  });
+  it('a workshop row keeps its Likes and Time on page labels, with a dash as the value', () => {
+    const h = view(report({ listings: [workshop()] }));
+    expect(h).toMatch(/data-label="Likes">—<\/td>/);
+    expect(h).toMatch(/data-label="Time on page">—<\/td>/);
+  });
+  it('keeps the table semantics explicit, so a phone layout built on display: block still reads as a table', () => {
+    const h = view(report());
+    expect(h).toMatch(/<table[^>]*role="table"/);
+    expect(h).toMatch(/<th[^>]*scope="col"[^>]*role="columnheader"/);
+    expect(body(h)).toMatch(/<tr[^>]*role="row"/);
+    expect(body(h)).toMatch(/<td[^>]*role="cell"/);
+  });
+});
+
 describe('C12 the notes for admins', () => {
   it('render only when preview is true', () => {
     expect(text(view(report(), false))).not.toContain('How the numbers are worked out');
