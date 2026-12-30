@@ -5,6 +5,8 @@ import path from 'node:path';
 export const E2E_PORT = 3100;
 export const E2E_ORIGIN = `http://localhost:${E2E_PORT}`;
 export const E2E_DB = 'rajasthan_e2e';
+/** The e2e dev server's own build folder (git-ignored), so the regular .next is never wiped or shared. */
+export const E2E_DIST_DIR = '.next-e2e';
 
 /** Reads .env.local (git-ignored) into process.env without overriding what is already set. */
 export function loadLocalEnv(): void {

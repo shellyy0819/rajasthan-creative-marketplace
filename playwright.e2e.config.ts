@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { E2E_ORIGIN, E2E_PORT, e2eDatabaseUrls } from './tests-e2e/support/env';
+import { E2E_DIST_DIR, E2E_ORIGIN, E2E_PORT, e2eDatabaseUrls } from './tests-e2e/support/env';
 
 // Real-browser end-to-end tests (npm run test:e2e). Needs `npx playwright install chromium` once and the local Postgres container (npm run db:up).
 // They start their own `next dev` on port 3100 against a throwaway database, rajasthan_e2e, on the same local server as .env.local's DATABASE_URL:
@@ -19,8 +19,9 @@ export default defineConfig({
   outputDir: 'node_modules/.cache/playwright-e2e',
   use: { baseURL: E2E_ORIGIN, browserName: 'chromium', actionTimeout: 20_000, navigationTimeout: 60_000, trace: 'off' },
   webServer: {
-    // rm -rf .next: a fresh build directory every run (a stale one once sent the dev server into a reload loop). This worktree's .next only; nothing else uses it.
-    command: `rm -rf .next && npx next dev -p ${E2E_PORT}`,
+    // The server builds into its own .next-e2e (NEXT_DIST_DIR, read by next.config.ts), wiped every run (a stale build folder once sent the dev server into a reload loop).
+    // The normal .next is never touched, so a dev server on :3000 in the same checkout is safe.
+    command: `rm -rf ${E2E_DIST_DIR} && npx next dev -p ${E2E_PORT}`,
     // Not /api/health: that needs the database, which the global setup only creates after the server is up.
     url: `${E2E_ORIGIN}/api/auth/providers`,
     reuseExistingServer: false,
@@ -34,6 +35,7 @@ export default defineConfig({
       DASHBOARD_URL: '',
       COOKIE_DOMAIN: '',
       NODE_ENV: 'development',
+      NEXT_DIST_DIR: E2E_DIST_DIR,
     },
   },
 });

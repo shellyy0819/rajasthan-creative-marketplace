@@ -6,7 +6,11 @@ import type { NextConfig } from 'next';
  */
 const devOrigins = (process.env.DEV_ORIGINS ?? '').split(',').map(h => h.trim()).filter(Boolean);
 
+/** A separate build folder for the end-to-end tests' own dev server (npm run test:e2e sets NEXT_DIST_DIR=.next-e2e), so it never touches the .next a dev server on :3000 uses. Unset: Next's default. */
+const distDir = process.env.NEXT_DIST_DIR?.trim();
+
 const nextConfig: NextConfig = {
+  ...(distDir ? { distDir } : {}),
   poweredByHeader: false,
   // Crawlers get <link rel="canonical"> and the robots meta inside <head> instead of streamed into <body> after it. Search Console reported
   // "Duplicate without user-selected canonical" for /artists/<slug>?from=<id> although the canonical was there, only late in the body.
