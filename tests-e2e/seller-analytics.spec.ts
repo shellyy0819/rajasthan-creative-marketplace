@@ -218,12 +218,12 @@ test.describe('the Analysis page', () => {
     await expect(metrics.getByRole('button', { name: 'Contacts' })).toHaveAttribute('aria-pressed', 'true');
     await expect(metrics.getByRole('button', { name: 'Visitors' })).toHaveAttribute('aria-pressed', 'false');
     await hoverToday();
-    await expect(tip).toContainText('1 contact clicks');
+    await expect(tip).toContainText('1 contact click,');
 
     await metrics.getByRole('button', { name: 'Likes' }).click();
     await expect(metrics.getByRole('button', { name: 'Likes' })).toHaveAttribute('aria-pressed', 'true');
     await hoverToday();
-    await expect(tip).toContainText('1 likes');
+    await expect(tip).toContainText('1 like,');
     await ctx.close();
   });
 

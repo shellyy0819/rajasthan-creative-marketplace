@@ -5,10 +5,10 @@ import type { AnalyticsReport } from '@/lib/seller-analytics';
 import './SellerAnalytics.css';
 
 type Metric = 'visitors' | 'contacts' | 'likes';
-const METRICS: { key: Metric; button: string; noun: string }[] = [
-  { key: 'visitors', button: 'Visitors', noun: 'visitors' },
-  { key: 'contacts', button: 'Contacts', noun: 'contact clicks' },
-  { key: 'likes', button: 'Likes', noun: 'likes' },
+const METRICS: { key: Metric; button: string; one: string; many: string }[] = [
+  { key: 'visitors', button: 'Visitors', one: 'visitor', many: 'visitors' },
+  { key: 'contacts', button: 'Contacts', one: 'contact click', many: 'contact clicks' },
+  { key: 'likes', button: 'Likes', one: 'like', many: 'likes' },
 ];
 const STEPS = [1, 2, 5];
 
@@ -41,6 +41,8 @@ export function AnalyticsTrend({ series, days, showChange }: { series: Analytics
   const withYear = days > 90;
   const pick = (i: number) => setHover(Math.min(Math.max(i, 0), series.length - 1));
   const hovered = hover === null ? null : series[hover];
+  const tipValue = hovered ? hovered[active.key] : 0;
+  const tipRest = hovered ? ` ${tipValue === 1 ? active.one : active.many}, ${fmtDay(hovered.day)}` : '';
 
   return (
     <div className="an-trend">
@@ -78,11 +80,13 @@ export function AnalyticsTrend({ series, days, showChange }: { series: Analytics
           {hovered && hover !== null && (
             <>
               <span className="an-dot" aria-hidden="true" style={{ left: `${x(hover)}%`, top: `${y(hovered[active.key])}%` }} />
-              <div className={`an-tip${x(hover) < 15 ? ' an-tip-start' : x(hover) > 85 ? ' an-tip-end' : ''}`} role="status" style={{ left: `${x(hover)}%` }}>
-                <b>{fmtInt(hovered[active.key])}</b>{` ${active.noun}, ${fmtDay(hovered.day)}`}
+              <div className={`an-tip${x(hover) < 15 ? ' an-tip-start' : x(hover) > 85 ? ' an-tip-end' : ''}`} aria-hidden="true" style={{ left: `${x(hover)}%` }}>
+                <b>{fmtInt(tipValue)}</b>{tipRest}
               </div>
             </>
           )}
+          {/* Always in the page, so a screen reader announces the text each time it changes; the visible tip above is hidden from it. */}
+          <span className="sr-only" role="status" aria-live="polite">{hovered ? `${fmtInt(tipValue)}${tipRest}` : ''}</span>
         </div>
       </div>
       {series.length > 0 && (
