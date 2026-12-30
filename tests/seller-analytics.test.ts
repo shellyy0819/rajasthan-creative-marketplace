@@ -19,9 +19,11 @@ beforeEach(async () => { await resetTestDb(); });
 
 const online = { title: 'Morning Flow', kind: 'class', mode: 'online', platform: 'Zoom', date: '2099-01-05', host: 'Yoga with Swati', description: 'Gentle yoga.', whatsapp: '9989898999', schedule: { days: ['mon'], time: '07:00', durationMin: 60 }, status: 'APPROVED' };
 
-async function mkProduct(sellerId: string, name: string, created = '2025-01-01', status: 'APPROVED' | 'DRAFT' | 'ARCHIVED' = 'APPROVED') {
+// `published` is the day the listing went public (products.published_at); by default the creation day, so a listing is public from the day it exists.
+// Pass null for a row with no publish time (a product made before the column existed).
+async function mkProduct(sellerId: string, name: string, created = '2025-01-01', status: 'APPROVED' | 'DRAFT' | 'ARCHIVED' = 'APPROVED', published: string | null = created) {
   const p = await createProduct({ name, category: 'Pottery', cityRef: cityRef('Jaipur'), pricePaise: 1, description: 'D', stock: 1, status, sellerId }, admin);
-  await (await getTestDb()).update(products).set({ createdAt: new Date(`${created}T00:00:00Z`) }).where(eq(products.id, p.id));
+  await (await getTestDb()).update(products).set({ createdAt: new Date(`${created}T00:00:00Z`), publishedAt: published ? new Date(`${published}T00:00:00Z`) : null }).where(eq(products.id, p.id));
   return p.id;
 }
 async function mkWorkshop(hostId: string, title: string, created = '2025-01-01', status: 'APPROVED' | 'DRAFT' | 'ARCHIVED' = 'APPROVED') {
@@ -141,6 +143,39 @@ describe('sellerAnalytics() periods', () => {
     await resetTestDb();
     const b = await world({ listed: '2026-10-05', tracking: '2025-02-01' });
     expect((await run(b.sid)).coverageStart).toBe('2026-10-05');
+  });
+
+  it('coverage starts when the listing went public, not when it was created', async () => {
+    const a = await world({ listed: '2025-01-01', tracking: '2025-02-01' });
+    await (await getTestDb()).update(products).set({ publishedAt: new Date('2026-12-18T00:00:00Z') }).where(eq(products.sellerId, a.sid)); // made long ago, approved 5 days ago
+    const r = await run(a.sid);
+    expect(r.coverageStart).toBe('2026-12-18');
+    expect(r.ageDays).toBe(5);
+    expect(r.period).toBeNull(); // not even the week yet
+    expect(r.periods.every(x => !x.offered)).toBe(true);
+
+    await resetTestDb();
+    const b = await world({ listed: '2025-01-01', tracking: '2025-02-01' });
+    await (await getTestDb()).update(products).set({ publishedAt: new Date('2026-12-10T00:00:00Z') }).where(eq(products.sellerId, b.sid)); // approved 13 days ago
+    const r2 = await run(b.sid);
+    expect(r2.coverageStart).toBe('2026-12-10');
+    expect(r2.periods.filter(x => x.offered).map(x => x.key)).toEqual(['week']);
+    expect(r2.periods.find(x => x.key === 'week')!.showChange).toBe(false);
+  });
+
+  it('a product with no publish time falls back to its creation day', async () => {
+    const anchor = await makeSeller('anchor@x.co', 'Anchor');
+    await view(await mkProduct(anchor.id, 'Anchor Pot'), 'h:anchor', '2025-02-01');
+    const s = await makeSeller('maker@x.co', 'Maker');
+    await mkProduct(s.id, 'Old Pot', '2026-12-01', 'ARCHIVED', null);
+    expect((await run(s.id)).coverageStart).toBe('2026-12-01');
+  });
+
+  it('the earliest public moment across products wins, and a draft never counts', async () => {
+    const { s, sid } = await world({ listed: '2026-12-10', tracking: '2025-02-01' });
+    await mkProduct(s.id, 'Draft Pot', '2025-01-01', 'DRAFT', null);
+    await mkProduct(s.id, 'Later Pot', '2026-11-01', 'APPROVED', '2026-12-15'); // created early, public late: the first listing is still Base Pot
+    expect((await run(sid)).coverageStart).toBe('2026-12-10');
   });
 
   it('period falls back to the first offered; null when none offered', async () => {

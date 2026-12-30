@@ -41,10 +41,11 @@ export async function sellerAnalytics({ sellerId, period, now = new Date() }: { 
   const db = getDb();
   const today = now.toISOString().slice(0, 10);
 
-  // Coverage: the later of the seller's first non-draft listing and the day the site started tracking.
+  // Coverage: the later of the day the seller's first non-draft listing went public and the day the site started tracking. A product went public at
+  // published_at (set when an admin approves it; created_at is only when the draft was made, which can be weeks earlier). Workshops have no publish time.
   const [cov] = await db.select({
     firstListed: sql<string | null>`(select to_char(min(c), 'YYYY-MM-DD') from (
-      select min(created_at at time zone 'UTC') c from products where seller_id = ${sellerId} and status <> 'DRAFT'
+      select min(coalesce(published_at, created_at) at time zone 'UTC') c from products where seller_id = ${sellerId} and status <> 'DRAFT'
       union all select min(created_at at time zone 'UTC') from workshops where host_id = ${sellerId} and status <> 'DRAFT') f)`,
     trackingStart: sql<string | null>`(select to_char(min(d), 'YYYY-MM-DD') from (select min(day) d from product_events union all select min(day) from workshop_events) t)`,
   }).from(sql`(select 1) one`);
