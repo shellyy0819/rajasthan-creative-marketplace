@@ -48,7 +48,7 @@ export function AnalyticsTrend({ series, days, showChange }: { series: Analytics
     <div className="an-trend">
       <div className="an-trend-head">
         <div>
-          <h2>Daily trend</h2>
+          <h2 id="an-trend-h">Daily trend</h2>
           <p className="an-note">{showChange ? `The last ${days} days and the ${days} before, side by side.` : `The last ${days} days.`}</p>
         </div>
         <div className="an-metrics" role="group" aria-label="Metric">

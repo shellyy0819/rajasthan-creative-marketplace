@@ -156,7 +156,8 @@ export function UsersAdmin({ initialUsers, currentEmail }: { initialUsers: Admin
                     {u.roles.includes('seller') && (
                       <>
                         <ToggleSwitch checked={u.analyticsAccess} busy={busy === `analytics-${u.id}`} disabled={!!busy} ariaLabel={`Analytics for ${u.email}`} onToggle={() => void toggleAnalytics(u)}>Analytics</ToggleSwitch>
-                        {u.analyticsAccess && <Link href={`/dashboard/analysis?seller=${u.id}`}>View analytics</Link>}
+                        {/* The admin's preview works whether or not the seller's switch is on, so an admin can check the numbers before turning it on. */}
+                        <Link href={`/dashboard/analysis?seller=${u.id}`}>View analytics</Link>
                       </>
                     )}
                   </p>

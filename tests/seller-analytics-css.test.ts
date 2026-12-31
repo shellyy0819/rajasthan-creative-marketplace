@@ -72,4 +72,12 @@ describe('SellerAnalytics.css follows the design rules', () => {
     expect(rule(m, '.an-tabrow > .an-viewing')).toMatch(/flex-basis: 100%/);
     expect(rule(m, '.an-tabrow > .an-viewing + .an-compare')).toMatch(/padding: 10px 5% 0/);
   });
+  it('on a phone the "Back to Users" link is padded to a tap target of at least 36px without changing the line', () => {
+    const m = /@media \(max-width: 600px\) \{(.*)$/.exec(css)![1];
+    const pad = /padding: (\d+)px 0/.exec(rule(m, '.an-viewing a'));
+    expect(pad, 'vertical padding on the link').not.toBeNull();
+    // the link text is a 12px font on a line of at least 15px; 15 + 2 x padding must reach 36
+    expect(15 + 2 * Number(pad![1])).toBeGreaterThanOrEqual(36);
+    expect(rule(m, '.an-viewing a')).not.toMatch(/display:\s*(inline-)?(block|flex)/); // stays an inline box, so the line's height is unchanged
+  });
 });

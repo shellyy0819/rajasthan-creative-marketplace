@@ -144,6 +144,7 @@ export function SellerAnalytics({ data, preview }: { data: AnalyticsReport; prev
   const prev = status.showChange ? data.previous : null;
   const vs = `vs the ${status.days} days before`;
   const noChange = status.changeFrom ? `Comparison from ${fmtDay(status.changeFrom)}` : 'No comparison yet';
+  const workshopsOnly = data.listings.length > 0 && data.listings.every(l => l.kind === 'workshop'); // likes are product-only: a 0 would be made up
   const change = (c: Change | null) => (c ? <><Chg c={c} /> {vs}</> : null);
 
   return (
@@ -152,12 +153,14 @@ export function SellerAnalytics({ data, preview }: { data: AnalyticsReport; prev
         <Kpi label="Visitors" value={fmtInt(cur.visitors)} change={change(prev && changeOf(cur.visitors, prev.visitors))} def="Visitors on your product and workshop pages, counted once a day each." />
         <Kpi label="Contact clicks" value={fmtInt(cur.contacts)} change={change(prev && changeOf(cur.contacts, prev.contacts))} def="Taps on any of your contact buttons." />
         <Kpi label="Contact rate" value={fmtRate(cur.contactRate)} change={change(prev && rateChangeOf(cur.contactRate, prev.contactRate))} def="Contact clicks per 100 visitors." />
-        <Kpi label="Likes" value={fmtInt(cur.likes)} change={change(prev && changeOf(cur.likes, prev.likes))} def="Hearts buyers tapped on your products." />
+        {workshopsOnly
+          ? <Kpi label="Likes" value="—" change={null} def="Workshops cannot be liked." />
+          : <Kpi label="Likes" value={fmtInt(cur.likes)} change={change(prev && changeOf(cur.likes, prev.likes))} def="Hearts buyers tapped on your products." />}
       </div>
 
       {!prev && <p className="an-note an-compare-from">{noChange}</p>}
 
-      <section className="an-card" aria-label="Daily trend">
+      <section className="an-card" aria-labelledby="an-trend-h">
         <AnalyticsTrend series={data.series} days={status.days} showChange={status.showChange} />
       </section>
 

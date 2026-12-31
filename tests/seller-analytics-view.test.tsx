@@ -228,6 +228,30 @@ describe('the trend chart', () => {
   });
 });
 
+describe('the Likes figure and the trend section name', () => {
+  it('a seller with only workshops sees a dash for Likes, with the reason, and the other three figures as usual', () => {
+    const h = view(report({ listings: [workshop(), workshop({ id: 'w2', name: 'Second class' })], best: { ...workshop(), windowDays: 7 }, series: days(14).map(d => ({ ...d, likes: 0 })), current: totals(120, 18, 0), previous: totals(100, 20, 0) }));
+    const likes = kpi(h, 'Likes').split('<section')[0]; // the last figure: stop where the trend card starts
+    expect(text(likes)).toContain('—');
+    expect(text(likes)).toContain('Workshops cannot be liked.');
+    expect(text(likes)).not.toMatch(/\b0\b/);
+    expect(likes).not.toMatch(/an-(up|down|flat)/);
+    expect(h.match(/class="an-kpi"/g)).toHaveLength(4);
+    expect(text(kpi(h, 'Visitors'))).toContain('120');
+  });
+  it('a seller with a product still sees the number, 0 included', () => {
+    const h = view(report({ listings: [product(), workshop()], current: totals(120, 18, 0), previous: totals(100, 20, 0) }));
+    expect(text(kpi(h, 'Likes'))).toMatch(/Likes\s+0\b/);
+    expect(text(kpi(h, 'Likes'))).not.toContain('Workshops cannot be liked.');
+  });
+  it('the trend section is named by its heading, not by a second label saying the same', () => {
+    const h = view(report());
+    expect(h).not.toContain('aria-label="Daily trend"');
+    const m = /<section[^>]*aria-labelledby="([^"]+)"[^>]*>(?:(?!<\/section>).)*?<h2 id="\1">Daily trend<\/h2>/s.exec(h);
+    expect(m).not.toBeNull();
+  });
+});
+
 describe('channels and totals', () => {
   it('lists channels with readable names and a share', () => {
     const t = text(view(report()));

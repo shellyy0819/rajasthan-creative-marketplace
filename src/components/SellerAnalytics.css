@@ -142,4 +142,6 @@
 @media (max-width: 600px) {
   .an-tabrow > .an-viewing { flex-basis: 100%; padding-left: 5%; padding-right: 5%; }
   .an-tabrow > .an-viewing + .an-compare { padding: 10px 5% 0; margin-left: 0; }
+  /* "Back to Users" is a 36px tap target: padding on an inline box makes the hit area taller without moving the line or the layout around it. */
+  .an-viewing a { padding: 11px 0; }
 }

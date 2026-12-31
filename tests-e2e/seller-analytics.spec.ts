@@ -257,6 +257,10 @@ test.describe('the Analysis page', () => {
     await admin.page.locator('.an-compare select').selectOption('week');
     await expect(admin.page).toHaveURL(new RegExp(`seller=${users.other.id}`));
     await expect(admin.page).toHaveURL(/period=week/);
+    // On a phone the "Back to Users" link is at least a 36px tap target.
+    await admin.page.setViewportSize({ width: 390, height: 844 });
+    const back = (await admin.page.getByRole('link', { name: 'Back to Users' }).boundingBox())!;
+    expect(back.height).toBeGreaterThanOrEqual(36);
     await admin.ctx.close();
   });
 
