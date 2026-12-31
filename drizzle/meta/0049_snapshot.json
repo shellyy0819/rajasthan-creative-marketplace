@@ -1,6 +1,6 @@
 {
-  "id": "7a41bd44-9c09-45eb-9212-3cb3c4ceb8c3",
-  "prevId": "48f5129d-b30d-4f9c-8cd8-53d4fce3b96f",
+  "id": "424aadfb-2165-4714-89c4-0baf84b8ab9f",
+  "prevId": "46deb97f-fec6-4d2c-859d-5624343af0fa",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3613,6 +3613,24 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "discount_price_paise": {
+          "name": "discount_price_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discount_until": {
+          "name": "discount_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discount_condition": {
+          "name": "discount_condition",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "listed_workshop_id": {
           "name": "listed_workshop_id",
           "type": "text",
@@ -3767,6 +3785,10 @@
         "workshop_requests_seats_positive": {
           "name": "workshop_requests_seats_positive",
           "value": "\"workshop_requests\".\"seats\" is null or \"workshop_requests\".\"seats\" >= 1"
+        },
+        "workshop_requests_discount_valid": {
+          "name": "workshop_requests_discount_valid",
+          "value": "(\"workshop_requests\".\"discount_price_paise\" is null or \"workshop_requests\".\"discount_price_paise\" > 0) and (\"workshop_requests\".\"discount_until\" is null or \"workshop_requests\".\"discount_price_paise\" is not null) and (\"workshop_requests\".\"discount_condition\" is null or \"workshop_requests\".\"discount_price_paise\" is not null)"
         },
         "workshop_requests_price_nonneg": {
           "name": "workshop_requests_price_nonneg",
@@ -4080,6 +4102,24 @@
           "notNull": true,
           "default": "'[]'::jsonb"
         },
+        "discount_price_paise": {
+          "name": "discount_price_paise",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discount_until": {
+          "name": "discount_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discount_condition": {
+          "name": "discount_condition",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "join_link": {
           "name": "join_link",
           "type": "text",
@@ -4292,6 +4332,10 @@
         "workshops_min_age_valid": {
           "name": "workshops_min_age_valid",
           "value": "\"workshops\".\"min_age\" is null or (\"workshops\".\"min_age\" >= 1 and \"workshops\".\"min_age\" <= 99)"
+        },
+        "workshops_discount_valid": {
+          "name": "workshops_discount_valid",
+          "value": "(\"workshops\".\"discount_price_paise\" is null or \"workshops\".\"discount_price_paise\" > 0) and (\"workshops\".\"discount_until\" is null or \"workshops\".\"discount_price_paise\" is not null) and (\"workshops\".\"discount_condition\" is null or \"workshops\".\"discount_price_paise\" is not null)"
         },
         "workshops_trial_days_valid": {
           "name": "workshops_trial_days_valid",

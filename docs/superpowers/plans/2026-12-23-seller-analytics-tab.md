@@ -19,7 +19,7 @@
 - A period is offered only if `ageDays >= P`; the change against the previous period is shown only if `ageDays >= 2P`.
 - Seller id always comes from the session. `?seller=` is honoured for admins only.
 - Design: tokens and type scale from the rang-rajasthan-design skill (sizes only 9, 10, 11, 12, 13, 14, 18, 22px and the title clamps; radius 3/6/30px; no new hex; light and dark from tokens; DM Sans only). Check 390, 700 and 1280px.
-- Migration is `drizzle/0047_seller_analytics.sql`, generated with `npm run db:generate`; migrate locally only (`.env.local`, port 5434). Never touch the production database (`.env.backend`).
+- Migration is `drizzle/0049_seller_analytics.sql`, generated with `npm run db:generate`; migrate locally only (`.env.local`, port 5434). Never touch the production database (`.env.backend`).
 - The user's dev server on :3000 is theirs: e2e uses port 3100.
 - Commit messages plain, conventional prefix, **no Co-Authored-By line** (the user's standing rule).
 - Do not push or open a PR until asked.
@@ -40,7 +40,7 @@
 | File | Responsibility |
 |---|---|
 | `src/lib/analytics-coverage.ts` (new) | Pure: periods, age, which periods are offered, when change shows, unlock dates |
-| `src/db/schema.ts`, `drizzle/0047_*.sql` (modify, new) | `sellerProfiles.analyticsEnabled` |
+| `src/db/schema.ts`, `drizzle/0049_*.sql` (modify, new) | `sellerProfiles.analyticsEnabled` |
 | `src/lib/seller-analytics-access.ts` (new) | `analyticsAccessFor(userId)`: flag + live listing + active account |
 | `src/lib/users.ts`, `src/lib/types.ts` (modify) | `AdminUser.analyticsAccess`; `updateUser` accepts `analyticsAccess` |
 | `src/components/UsersAdmin.tsx` (modify) | Switch and "View analytics" link on seller rows |
@@ -95,7 +95,7 @@ U1-U9 Task 1 · I1-I5 Task 2 · I6-I10 and C1-C3 Task 3 · I11-I26 Task 4 · I27
 
 **Files:**
 - Modify: `src/db/schema.ts` (the `sellerProfiles` table, add `analyticsEnabled: boolean('analytics_enabled').notNull().default(false)`)
-- Create: `drizzle/0047_*.sql` and meta (generated), `src/lib/seller-analytics-access.ts`
+- Create: `drizzle/0049_*.sql` and meta (generated), `src/lib/seller-analytics-access.ts`
 - Test: `tests/seller-analytics-access.test.ts`
 
 **Interfaces:**

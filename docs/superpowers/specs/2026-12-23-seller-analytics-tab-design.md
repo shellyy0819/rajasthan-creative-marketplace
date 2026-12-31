@@ -62,4 +62,4 @@ A clickable prototype with invented data exists as an artifact ("Seller analytic
 - Exact SQL (reuse the visitor-day union in `seller-engagement.ts`; add a per-day series and per-listing breakdown).
 - Chart component details, loading and empty states, mobile layout at 390 / 700 / 1280.
 - Tests: access gate (flag off, no listing, other seller's id, admin preview), period availability rule at the boundaries (age 6, 7, 13, 14 for weekly), the PATCH validation, and a type-scale source-contract test for the new stylesheet.
-- Migration `0047_seller_analytics.sql` on top of production's 0046.
+- Migration `0049_seller_analytics.sql`, numbered after open PR #164's migrations (0047, 0048); production is at 0046.
