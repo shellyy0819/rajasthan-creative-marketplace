@@ -117,6 +117,7 @@ test.describe('the Analytics switch', () => {
     await admin.page.goto('/dashboard/users');
     const toggle = admin.page.getByRole('switch', { name: `Analytics for ${users.off.email}` });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(admin.page.getByTestId('user-row').filter({ hasText: users.off.email }).getByRole('link', { name: 'View analytics' })).toBeVisible(); // the preview does not wait for the switch
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true'); // shown only after the server accepted it
     await expect(admin.page.getByTestId('user-row').filter({ hasText: users.off.email }).getByRole('link', { name: 'View analytics' })).toHaveAttribute('href', `/dashboard/analysis?seller=${users.off.id}`);
