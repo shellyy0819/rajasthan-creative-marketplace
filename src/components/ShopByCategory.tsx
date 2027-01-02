@@ -4,7 +4,7 @@ import { CategoryLink } from './CategoryLink';
 import { loadCategoryIndex } from '@/lib/category-cache';
 import '../app/categories/categories.css';
 
-const SHOWN = 8;
+const SHOWN = 10;   // two full rows of five; every category the site has today fits, and "All categories" has the rest
 
 /** Home page block: the busiest categories (those with the most products) as links to their pages, and a link to all of them. Nothing when no category has products. */
 export async function ShopByCategory() {

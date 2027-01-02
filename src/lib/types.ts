@@ -24,6 +24,8 @@ export type Workshop = {
   host: string; description: string; status: string; hostId?: string;
   /** The host's public profile page, /artists/<hostSlug>. Only for a published listing whose host has an account. */
   hostSlug?: string;
+  /** When the listing was added (ISO). Public, unlike the admin-only createdAt; the offer markup states it as validFrom. */
+  listedAt?: string;
   /** The host's profile photo (https), only for a published listing whose host has uploaded one. */
   hostLogo?: string;
   platform: string | null; schedule: Schedule | null; languages: string[]; level: Level | null;

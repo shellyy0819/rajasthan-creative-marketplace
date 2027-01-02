@@ -1,17 +1,20 @@
 import { cache } from 'react';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { BrowseLinks } from '@/components/BrowseLinks';
 import { JsonLd } from '@/components/JsonLd';
 import { ProductGrid } from '@/components/ProductGrid';
 import { WorkshopList } from '@/components/WorkshopList';
 import { listProducts, listWorkshops } from '@/lib/catalog';
-import { getCityWithListings, stateSlug } from '@/lib/cities';
+import { listCategoryIndex } from '@/lib/category-pages';
+import { getCityWithListings, RETIRED_CITY_SLUGS, stateSlug } from '@/lib/cities';
 import { isHandmade } from '@/lib/handmade';
 import { breadcrumbJsonLd, placeJsonLd } from '@/lib/jsonld';
 import { pageMetadata } from '@/lib/meta';
 import { placeMeta } from '@/lib/place-seo';
 import { PlaceViewTracker } from '@/components/PlaceViewTracker';
+import { PlaceCounts, SectionTitle } from '@/components/PlaceCounts';
 import { isCurrent } from '@/lib/workshop-listing';
 
 export const dynamic = 'force-dynamic';
@@ -41,16 +44,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CityPage({ params }: Props) {
-  const found = await loadCity((await params).city);
-  if (!found) notFound();
+  const slug = (await params).city;
+  const found = await loadCity(slug);
+  if (!found) {
+    const merged = Object.hasOwn(RETIRED_CITY_SLUGS, slug) ? RETIRED_CITY_SLUGS[slug] : undefined;
+    if (merged) permanentRedirect(`/cities/${merged}`);
+    notFound();
+  }
   const { city: c, products, workshops } = found;
   const city = c.name;
+  // The categories this city has products in, each linking to its own page ("Scented candles & soaps in Mumbai").
+  const slugOf = new Map((await listCategoryIndex()).map(e => [e.name, e.slug]));
+  const perCategory = new Map<string, number>();
+  for (const p of products) perCategory.set(p.category, (perCategory.get(p.category) ?? 0) + 1);
+  const categoryLinks = [...perCategory].filter(([name]) => slugOf.has(name)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({ href: `/cities/${c.slug}/${slugOf.get(name)}`, label: name, count }));
   // "Handmade" is claimed only when every product shown counts as handmade (same rule as the artist page).
   const allHandmade = products.length > 0 && products.every(isHandmade);
   // The state is a step in the trail only while its page exists (it has an active city), so a crumb never leads to "not found".
   const crumbs = [{ name: 'Home', path: '/' }, ...(c.state && found.active ? [{ name: c.state, path: `/states/${stateSlug(c.state)}` }] : []), { name: city, path: `/cities/${c.slug}` }];
   // A city with only workshops (or only products) shows just that section and says so in its heading.
   const noun = products.length === 0 && workshops.length > 0 ? 'Workshops' : workshops.length === 0 && products.length > 0 ? (allHandmade ? 'Handmade products' : 'Products') : `${allHandmade ? 'Handmade products' : 'Products'} & workshops`;
+  // With both lists on the page each keeps a heading to tell them apart; with one, the title and the count under it already say what it is.
+  const both = products.length > 0 && workshops.length > 0;
   return (
     <>
       <PlaceViewTracker type="city" slug={c.slug} name={city} stateSlug={c.state ? stateSlug(c.state) : undefined} />
@@ -58,21 +74,22 @@ export default async function CityPage({ params }: Props) {
       <JsonLd data={placeJsonLd(`${noun} in ${city}`, `/cities/${c.slug}`, { workshops: workshops.filter(w => isCurrent(w)), products })} />
       <Breadcrumbs items={crumbs} />
       <div className="page-head">
-        <span className="eyebrow">{[city, c.state, 'India'].filter(Boolean).join(', ').toUpperCase()}</span>
         <h1>{noun} in {city}</h1>
+        <PlaceCounts finds={products.length} workshops={workshops.length} shopId="c-shop" workshopsId="c-ws" />
       </div>
       {(products.length > 0 || workshops.length === 0) && (
         <section className="section" aria-labelledby="c-shop">
-          <div className="section-heading"><h2 id="c-shop">{allHandmade ? 'Handmade' : 'Products'}</h2>{products.length > 0 && <span className="muted">{products.length} {products.length === 1 ? 'find' : 'finds'}</span>}</div>
+          <SectionTitle id="c-shop" both={both}>{allHandmade ? 'Handmade' : 'Products'}</SectionTitle>
           <ProductGrid products={products} emptyMessage="No products here yet." />
         </section>
       )}
       {workshops.length > 0 && (
         <section className="workshop-band stacked" aria-labelledby="c-ws">
-          <div className="section-heading"><h2 id="c-ws">Workshops</h2><span className="muted">{workshops.length} {workshops.length === 1 ? 'workshop' : 'workshops'}</span></div>
+          <SectionTitle id="c-ws" both={both}>Workshops</SectionTitle>
           <WorkshopList workshops={workshops} emptyMessage="No workshops here yet." />
         </section>
       )}
+      <BrowseLinks title={`Browse ${city} by category`} links={categoryLinks} />
     </>
   );
 }

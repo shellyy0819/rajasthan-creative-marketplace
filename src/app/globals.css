@@ -1173,7 +1173,7 @@ form label select {
   }
   nav .seller-login-btn {
     display: inline-flex;
-    padding: 10px;
+    padding: 6px;
   }
   .button {
     padding: 10px 12px;
@@ -1202,8 +1202,16 @@ form label select {
     align-items: start;
     gap: 10px;
   }
+  /* A heading with a count ("Handmade   36 finds"): the count is level with the middle of the heading, not pinned to its top edge. */
+  .section-heading:has(> .muted) {
+    align-items: center;
+    padding-top: 15px; /* the heading's own 15px top margin, moved out so both are centred on the same line */
+  }
+  .section-heading:has(> .muted) h2 {
+    margin-top: 0;
+  }
   .section-heading .muted {
-    padding-top: 20px;
+    padding-top: 0;
   }
   /* A section's "See all" link shares the small label's line (the same baseline) and never wraps. Before, it was pinned to the top of the row, 7px above the label, and broke into three lines. */
   .section-heading:has(> .text-link) {
@@ -1439,6 +1447,25 @@ form label select {
   font: 500 clamp(34px, 4.5vw, 52px)/1.1 var(--font-display);
   letter-spacing: -1.2px;
   margin: 12px 0;
+}
+.page-head .page-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  max-width: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* A city or state page whose list follows its count line: the section's own 64px (32px on a phone) of top padding would leave a gap there. */
+.page-head + .section {
+  padding-top: 24px;
+}
+.page-head .page-count a {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
 }
 .page-head p {
   max-width: 560px;
@@ -1694,10 +1721,11 @@ a.maker-head:hover .maker-name {
 }
 .lr-in { text-transform: capitalize; }
 /* The home page's places: each state is a heading with its cities as pills under it */
+/* The top padding is a section's own (64px), so the space above the places is the same as above any other block on the page: the block above ends 32px short of its content. */
 .place-groups {
   display: grid;
   gap: 22px;
-  padding: 0 8.5% 60px;
+  padding: 64px 8.5% 60px;
 }
 .place-group .link-row { padding: 0; }
 .place-group-title {
@@ -1845,9 +1873,14 @@ a.maker-head:hover .maker-name {
   }
   .maker-card .maker-brand { width: 26px; height: 26px; }
   .maker-card .maker-icon { width: 20px; height: 20px; }
+  /* The photo is the first thing on a phone: it runs edge to edge (the page's 6% side padding is taken back) and is tall enough for a portrait photo to fill it. */
   .detail .product-visual,
   .detail .detail-art {
-    height: 260px;
+    height: clamp(340px, 125vw, 600px);
+  }
+  /* A percentage margin is worked out against the grid cell (88% of the page), so 6% of the page is 6.8182% of the cell. */
+  .detail .gallery {
+    margin-inline: -6.8182%;
   }
   .crumbs,
   .page-head,
@@ -3422,6 +3455,10 @@ main {
 /* Amazon-style hover zoom: only for a real pointer on a wide screen. */
 .zoom-lens, .zoom-pane {
   display: none;
+}
+/* A tap opens the photo full screen. */
+@media (hover: none) {
+  .gallery .product-visual.zoomable { cursor: zoom-in; }
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 900px) {
   .product-visual.zoomable {
@@ -5589,4 +5626,25 @@ button.fair-opt:hover { background: var(--cream); }
   .product-card:has(.pc-viewing)::before {
     display: none;
   }
+}
+
+/* Links from a broader page to narrower ones (a category's cities, a city's categories) */
+.browse-links {
+  margin: 8px 8.5% 40px;
+}
+.browse-links h2 {
+  font-size: 1.05rem;
+  margin: 0 0 10px;
+}
+.browse-links ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.detail-more {
+  margin: 10px 0 0;
+  font-size: 14px;
 }

@@ -7,8 +7,6 @@ import './TrendsBlock.css';
 
 const PATTERNS = 4; // the decorative tiles in TrendsBlock.css, handed out in turn
 
-const updatedOn = (d: Date) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
-
 /** Only an https address becomes a link; anything else is shown as plain text. */
 function isHttps(url: string | undefined): url is string {
   if (!url) return false;
@@ -65,7 +63,6 @@ export function TrendsBlock({ data }: { data: TrendsForPage }) {
   return (
     <div className="trends-block">
       {data.previewing && <TrendsPreviewBar />}
-      <p className="muted trends-updated">Updated {updatedOn(data.updatedOn)}. {data.sourceLine}</p>
       {heading && (
         <section className="section" aria-labelledby="trends-crafts-h">
           <div className="section-heading"><div><h2 id="trends-crafts-h">{heading}</h2></div></div>

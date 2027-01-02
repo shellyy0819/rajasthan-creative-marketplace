@@ -37,8 +37,8 @@ describe('WhyChoose (home page, "Why Choose Craftofy")', () => {
     expect(src).not.toMatch(/ValueProps/);
     expect(site).not.toMatch(/\.value-props/);
     const at = (s: string) => src.indexOf(s);
-    // new buyer order: hero, categories, finds, why choose, trending, workshops, maker call to action
-    const order = [src.search(/<Hero[\s>]/), at('<ShopByCategory />'), at('<HomeShelf />'), at('<WhyChoose />'), at('<TrendingSection />'), at('<HomeWorkshops />'), at('id="makers"')];
+    // buyer order: hero, trending, categories, finds, workshops, (maker call to action, hidden for now), places list, why choose last, just above the footer
+    const order = [src.search(/<Hero[\s>]/), at('<TrendingSection />'), at('<ShopByCategory />'), at('<HomeShelf />'), at('<HomeWorkshops />'), at('id="makers"'), at('aria-label="Explore by state and city"'), at('<WhyChoose />')];
     expect(order.every(n => n > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });

@@ -134,7 +134,7 @@ export const toWorkshop = (r: WorkshopJoinRow): Workshop => ({
   ...(r.w.status === 'APPROVED' && r.w.hostId && r.hostProfileName ? { hostSlug: artistSlug(r.hostProfileName, r.w.hostId) } : {}),
   // Their photo, for the card's host line; only a photo that passes the public-logo rule leaves here.
   ...(r.w.status === 'APPROVED' && r.w.hostId && r.hostLogoUrl && publicLogo(r.w.hostId, r.hostLogoUrl) ? { hostLogo: r.hostLogoUrl } : {}),
-  description: r.w.description, status: r.w.status,
+  description: r.w.description, status: r.w.status, listedAt: r.w.createdAt.toISOString(),
   platform: r.w.platform, schedule: (r.w.schedule ?? null) as Schedule | null, languages: r.w.languages, level: r.w.level as Level | null,
   experience: r.w.experience, certifications: r.w.certifications, freeTrial: r.w.freeTrial, freeTrialDays: r.w.freeTrialDays,
   makes: r.w.makes, included: r.w.included, bring: r.w.bring, minAge: r.w.minAge,

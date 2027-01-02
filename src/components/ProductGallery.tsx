@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { ProductImage } from './ProductImage';
+import { PhotoViewer } from './PhotoButton';
 
 const ZOOM = 2.5;
 /** Fade length in ms; keep in step with `.gallery-slide` in globals.css. */
@@ -15,6 +16,7 @@ const reducedMotion = () => typeof window !== 'undefined' && typeof window.match
 /**
  * Product page photos: a carousel (arrows, dots, counter, swipe, arrow keys) when there is more than one photo,
  * a thumbnail row kept in sync, and the Amazon-style hover zoom on the current photo for mouse users.
+ * Tapping or clicking the photo opens it full screen (a cross to close, arrows and swipe when there are several).
  */
 const DETAIL_SIZES = '(max-width: 900px) 100vw, 640px';
 
@@ -32,8 +34,17 @@ export function ProductGallery({ images, alt, fallback, variant = 0 }: { images:
   const pointers = useRef(new Set<number>());
   const pinched = useRef(false);
   const first = useRef(true);
+  const [open, setOpen] = useState(false);
+  const swipedAt = useRef(0);
 
   const go = (i: number) => { if (n > 0) setIndex(((i % n) + n) % n); };
+  // A tap or click on the photo itself opens it full screen; the arrows and dots keep their own jobs, and a swipe that just changed the photo is not a tap.
+  const openPhoto = (e: React.MouseEvent) => {
+    if (!current || Date.now() - swipedAt.current < 400) return;
+    if ((e.target as HTMLElement).closest('.gallery-arrow, .gallery-dots')) return;
+    setOpen(true);
+  };
+  const viewer = open && current ? <PhotoViewer images={images} start={cur} label={alt} onClose={() => setOpen(false)} /> : null;
 
   // Slide change: hide the zoom while the fade runs, remember the photo as loaded, keep the thumbnail in view.
   useEffect(() => {
@@ -91,9 +102,10 @@ export function ProductGallery({ images, alt, fallback, variant = 0 }: { images:
     const s = start.current; start.current = null;
     if (!s || s.id !== e.pointerId || pinched.current) return;
     const dx = e.clientX - s.x, dy = e.clientY - s.y;
-    if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * SWIPE_RATIO) go(cur + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) >= SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy) * SWIPE_RATIO) { swipedAt.current = Date.now(); go(cur + (dx < 0 ? 1 : -1)); }
   };
   const onKey = (e: React.KeyboardEvent) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && current) { e.preventDefault(); setOpen(true); return; }
     if (!many) return;
     const to = e.key === 'ArrowRight' ? cur + 1 : e.key === 'ArrowLeft' ? cur - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
     if (to === null) return;
@@ -108,20 +120,22 @@ export function ProductGallery({ images, alt, fallback, variant = 0 }: { images:
   if (!many) {
     return (
       <div className="gallery">
-        <div ref={box} className={`product-visual detail-art visual-${variant % 4}${current ? ' zoomable' : ''}`} onMouseMove={current ? onMoveSingle : undefined} onMouseLeave={() => setZoom(null)}>
+        <div ref={box} className={`product-visual detail-art visual-${variant % 4}${current ? ' zoomable' : ''}`} onMouseMove={current ? onMoveSingle : undefined} onMouseLeave={() => setZoom(null)} onClick={openPhoto}
+          {...(current ? { role: 'button', tabIndex: 0, 'aria-label': 'View photo full screen', onKeyDown: onKey } : {})}>
           <ProductImage key={current ?? 'none'} src={current} alt={alt} fallback={fallback} sizes={DETAIL_SIZES} />
           {zoom && <span className="zoom-lens" aria-hidden="true" style={{ left: zoom.lx, top: zoom.ly, width: zoom.lw, height: zoom.lh }} />}
         </div>
         {zoom && current && (
           <div className="zoom-pane" aria-hidden="true" style={{ width: zoom.pw, height: zoom.ph, backgroundImage: `url("${current.replace(/"/g, '%22')}")`, backgroundSize: `${zoom.bw}px ${zoom.bh}px`, backgroundPosition: `${-zoom.bx}px ${-zoom.by}px` }} />
         )}
+        {viewer}
       </div>
     );
   }
 
   return (
     <div className="gallery">
-      <div ref={box} {...carousel} className={`product-visual detail-art visual-${variant % 4} zoomable carousel`} onPointerMove={onMove} onPointerLeave={() => setZoom(null)}>
+      <div ref={box} {...carousel} className={`product-visual detail-art visual-${variant % 4} zoomable carousel`} onPointerMove={onMove} onPointerLeave={() => setZoom(null)} onClick={openPhoto}>
         {images.map((src, i) => {
           const active = i === cur;
           return (
@@ -153,6 +167,7 @@ export function ProductGallery({ images, alt, fallback, variant = 0 }: { images:
           ))}
         </div>
       )}
+      {viewer}
     </div>
   );
 }

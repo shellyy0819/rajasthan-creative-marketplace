@@ -17,7 +17,12 @@ describe('pageMetadata', () => {
 
 describe('pageMetadata og image', () => {
   it('defaults to the site OG image so child pages do not lose og:image', () => {
-    expect(pageMetadata({ title: 'a', description: 'b', path: '/shop' }).openGraph).toMatchObject({ images: ['/opengraph-image'] });
+    expect(pageMetadata({ title: 'a', description: 'b', path: '/shop' }).openGraph).toMatchObject({ images: [{ url: '/opengraph-image' }] });
+  });
+  it('default image carries width, height, type and alt so Instagram/Facebook scrapers render it on first share', () => {
+    expect(pageMetadata({ title: 'a', description: 'b', path: '/shop' }).openGraph).toMatchObject({
+      images: [{ url: '/opengraph-image', width: 1200, height: 630, type: 'image/png', alt: expect.any(String) }],
+    });
   });
   it('image:false omits it (page has its own opengraph-image file)', () => {
     expect((pageMetadata({ title: 'a', description: 'b', path: '/x', image: false }).openGraph as { images?: unknown }).images).toBeUndefined();

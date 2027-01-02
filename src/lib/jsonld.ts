@@ -1,5 +1,6 @@
-import { abs, contactEmail, siteUrl, INSTAGRAM_HANDLE, SITE } from './site';
+import { abs, contactEmail, siteUrl, socialProfileUrls, INSTAGRAM_HANDLE, SITE } from './site';
 import { productSlug, workshopSlug } from './catalog';
+import { isHandmade } from './handmade';
 import type { Product, Workshop } from './types';
 
 const CTX = 'https://schema.org';
@@ -13,7 +14,7 @@ export const organizationJsonLd = (description: string = SITE.description) => ({
   '@context': CTX, '@type': 'Organization',
   name: SITE.name, alternateName: ALTERNATE_NAMES, url: siteUrl(), description, email: contactEmail(),
   logo: abs('/icons/icon-512.png'),
-  sameAs: [`https://www.instagram.com/${INSTAGRAM_HANDLE}`],
+  sameAs: [`https://www.instagram.com/${INSTAGRAM_HANDLE}`, ...socialProfileUrls()],
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: contactEmail(), areaServed: 'IN', availableLanguage: ['en'] },
   areaServed: { '@type': 'AdministrativeArea', name: 'India' },
 });
@@ -30,7 +31,9 @@ export const websiteJsonLd = () => ({
 
 export function productJsonLd(p: Product) {
   const path = `/products/${productSlug(p)}`;
-  const image = [...(p.images?.length ? p.images : p.imageUrl ? [p.imageUrl] : []), abs(`${path}/opengraph-image`)];
+  // The product's own photos; the generated card is only the picture of last resort (it is a title card, not the product).
+  const photos = p.images?.length ? p.images : p.imageUrl ? [p.imageUrl] : [];
+  const image = photos.length ? photos : [abs(`${path}/opengraph-image`)];
   // Google only accepts a Product with a price (offers), reviews or ratings. A "price on request" product has none of them and we never invent one,
   // so it is described as a plain page about the item instead of a Product (which would be a critical error in Search Console).
   if (p.pricePaise == null) {
@@ -43,10 +46,12 @@ export function productJsonLd(p: Product) {
   }
   return {
     '@context': CTX, '@type': 'Product',
-    name: p.name, description: p.description, sku: p.id, category: p.category, image,
+    name: p.name, description: p.description, url: abs(path), sku: p.id, category: p.category, image,
+    // Only a product that counts as handmade is claimed to be new and made in the maker's (Indian) city; curated and resold items say nothing about either.
+    ...(isHandmade(p) ? { countryOfOrigin: 'IN' } : {}),
     brand: { '@type': 'Brand', name: p.seller },
     offers: {
-      '@type': 'Offer', url: abs(path), price: (p.pricePaise / 100).toFixed(2), priceCurrency: 'INR',
+      '@type': 'Offer', url: abs(path), ...(isHandmade(p) ? { itemCondition: 'https://schema.org/NewCondition' } : {}), price: (p.pricePaise / 100).toFixed(2), priceCurrency: 'INR',
       availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       seller: { '@type': 'Organization', name: p.seller },
     },
@@ -60,20 +65,22 @@ export function workshopJsonLd(w: Workshop) {
   const place = { '@type': 'Place', ...(w.venue ? { name: w.venue } : {}), address: { '@type': 'PostalAddress', addressLocality: w.city, ...(w.cityState ? { addressRegion: w.cityState } : {}), addressCountry: 'IN' } };
   // The host's own page, only when it has one (a published listing whose host has an account); never a guessed address.
   const organizer = { '@type': 'Organization', name: w.host, ...(w.hostSlug ? { url: abs(`/artists/${w.hostSlug}`) } : {}) };
+  const from = w.listedAt ? { validFrom: w.listedAt } : {}; // optional for Google: when the listing went up on the site
   const virtual = { '@type': 'VirtualLocation', url: abs(path) }; // the join link is never published; the listing page is the place to find the class
   return {
     '@context': CTX, '@type': 'Event',
     name: w.title, description: w.description, url: abs(path),
     image: [...w.images, abs(`${path}/opengraph-image`)], // the host's own photos first
     startDate: `${w.date}T${w.time}:00+05:30`,
-    ...(w.endsOn ? { endDate: w.endsOn } : {}),
+    // An empty end date means a one-day event, so the end is the start date (the page says the same). A class with no end date is open-ended, so it states none.
+    ...(w.endsOn ? { endDate: w.endsOn } : w.kind !== 'class' ? { endDate: w.date } : {}),
     eventStatus: 'https://schema.org/EventScheduled',
     eventAttendanceMode: w.mode === 'online' ? 'https://schema.org/OnlineEventAttendanceMode' : w.mode === 'hybrid' ? 'https://schema.org/MixedEventAttendanceMode' : 'https://schema.org/OfflineEventAttendanceMode',
     location: w.mode === 'online' ? virtual : w.mode === 'hybrid' ? [place, virtual] : place,
     organizer, performer: organizer, // the host runs the session; Google lists both as optional
-    ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' })) }
-      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } }
-      : w.pricePaise > 0 ? { offers: { '@type': 'Offer', price: (w.pricePaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock' } } : {}), // the page shows this price, so the markup states it; no price at all means no offer
+    ...(w.prices.length ? { offers: w.prices.map(p => ({ '@type': 'Offer', name: p.label, price: (p.amountPaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock', ...from })) }
+      : w.type === 'FREE' ? { offers: { '@type': 'Offer', price: '0.00', priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock', ...from } }
+      : w.pricePaise > 0 ? { offers: { '@type': 'Offer', price: (w.pricePaise / 100).toFixed(2), priceCurrency: 'INR', url: abs(path), availability: 'https://schema.org/InStock', ...from } } : {}), // the page shows this price, so the markup states it; no price at all means no offer
     ...(w.schedule ? { eventSchedule: {
       '@type': 'Schedule', repeatFrequency: w.schedule.repeat === 'monthly' ? 'P1M' : 'P1W', scheduleTimezone: 'Asia/Kolkata', startTime: w.schedule.time, duration: `PT${w.schedule.durationMin}M`,
       byDay: w.schedule.days.map(d => `https://schema.org/${DAY_IRI[d]}`),

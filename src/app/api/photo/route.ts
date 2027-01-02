@@ -35,7 +35,7 @@ const reply = (body: Buffer) => new Response(new Uint8Array(body), { headers: { 
 //  - a visitor waits at most MAX_WAIT_MS for their copy (the original photo loads faster than a long wait), but the job stays in line and
 //    finishes, so the next visitor gets the copy from memory;
 //  - several requests for the same photo share one job;
-//  - each network address gets a share of requests per minute (a page of cards is about 25 requests).
+//  - each network address gets a share of the work it asks for per minute (a page of cards is about 25 requests); a copy already in memory is free and does not count.
 const MAX_PARALLEL = 3, MAX_WAITING = 40, MAX_WAIT_MS = 4000;
 let running = 0;
 const waiting: Array<() => void> = [];
@@ -75,10 +75,10 @@ export async function GET(req: Request) {
   const src = q.get('u') ?? '';
   const cfg = storageConfig();
   if (!cfg || !(PHOTO_WIDTHS as readonly number[]).includes(w) || !(keyFromUrl(cfg, src) || keyFromUrl(cfg, src, 'logos'))) return new Response(null, { status: 404 });
-  if (!photoIpLimiter.hit(proxyAddress(req.headers))) return new Response(null, { status: 429, headers: { 'retry-after': '60' } });
   const memo = `${w}:${src}`;
   const hit = recall(memo);
-  if (hit) return reply(hit);
+  if (hit) return reply(hit);   // a copy already in memory costs the server nothing, so it does not count against the visitor's share below
+  if (!photoIpLimiter.hit(proxyAddress(req.headers))) return new Response(null, { status: 429, headers: { 'retry-after': '60' } });
   let job = inFlight.get(memo);
   if (!job) {
     job = (async () => {

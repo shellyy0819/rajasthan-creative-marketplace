@@ -152,14 +152,23 @@ describe('load limits', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('gives each network address a share of requests per minute', async () => {
+  it('gives each network address a share of the work it asks for per minute', async () => {
     const limited = photoIpLimiter;
-    // A client can put anything at the front of X-Forwarded-For; the entry our proxy added at the end is the one that counts.
-    let n2 = 0;
-    const req = () => GET(new Request(`http://x/api/photo?${q(PHOTO)}`, { headers: { 'x-forwarded-for': `9.9.${n2++ % 250}.${n2 % 250}, 198.51.100.7` } }));
+    // Every request is for a photo not seen before (the original cannot be fetched, so nothing is kept and each one costs a fetch). A client can put anything
+    // at the front of X-Forwarded-For; the entry our proxy added at the end is the one that counts.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    let n2 = 0, i = 0;
+    const req = () => GET(new Request(`http://x/api/photo?${q(`${BASE}/products/user-9/many-${++i}.jpg`)}`, { headers: { 'x-forwarded-for': `9.9.${n2++ % 250}.${n2 % 250}, 198.51.100.7` } }));
     let blocked = 0;
-    for (let i = 0; i < 650; i++) if ((await req()).status === 429) blocked++;
+    for (let k = 0; k < 650; k++) if ((await req()).status === 429) blocked++;
     expect(blocked).toBeGreaterThan(0);
     expect(limited.size()).toBeGreaterThan(0);
+  });
+  it('does not count a copy that is already in memory against the share, since it costs the server nothing', async () => {
+    const one = () => GET(new Request(`http://x/api/photo?${q(PHOTO)}`, { headers: { 'x-forwarded-for': '203.0.113.50' } }));
+    expect((await one()).status).toBe(200);          // made once, now in memory
+    let blocked = 0;
+    for (let k = 0; k < 700; k++) if ((await one()).status === 429) blocked++;
+    expect(blocked).toBe(0);
   });
 });

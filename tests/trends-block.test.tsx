@@ -107,13 +107,6 @@ describe('TrendsBlock cards', () => {
   });
 });
 
-describe('TrendsBlock updated line', () => {
-  it('shows updatedOn as an India date, then the source line', () => {
-    render(<TrendsBlock data={page([item()], { updatedOn: new Date('2026-11-24T20:00:00Z') })} />);   // 01:30 on the 25th in India
-    expect(screen.getByText(/^Updated 25 November 2026/).textContent).toBe('Updated 25 November 2026. Gathered from Google News, then picked by our team.');
-  });
-});
-
 describe('preview pill', () => {
   it('is shown only while previewing', () => {
     render(<TrendsBlock data={page([item()])} />);

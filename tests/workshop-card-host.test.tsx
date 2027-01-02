@@ -58,4 +58,10 @@ describe('the host line on a workshop card', () => {
   it('the artist page asks for the list without the host line (source contract)', () => {
     expect(fs.readFileSync('src/app/artists/[slug]/page.tsx', 'utf8')).toMatch(/<WorkshopList workshops=\{hosted\} hideHost \/>/);
   });
+  it('names the city after the venue, once, as the detail page does', () => {
+    const where = (extra: object) => renderToStaticMarkup(<WorkshopCard w={{ ...base, ...extra } as never} />).match(/<p>(.*?) · <time/)![1];
+    expect(where({ venue: 'Paalthi Cafe', city: 'Jaipur', cityState: 'Rajasthan' })).toBe('Paalthi Cafe, Jaipur');
+    expect(where({ venue: 'Roxanne Cafe, Andheri, Mumbai', city: 'Mumbai' })).toBe('Roxanne Cafe, Andheri, Mumbai'); // the host already wrote the city: not repeated
+    expect(where({ venue: 'Paalthi Cafe', city: null })).toBe('Paalthi Cafe');   // no city on record: the venue alone, as before
+  });
 });

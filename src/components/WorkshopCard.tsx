@@ -13,6 +13,7 @@ import { WorkshopContact } from './WorkshopContact';
 import { WorkshopTitleLink } from './WorkshopTitleLink';
 import { WorkshopHost } from './WorkshopHost';
 import { gaWorkshopType } from '@/lib/ga-events';
+import { placeLine } from '@/lib/place-line';
 
 /** "Mon, Wed, Fri at 6:00 pm, 60 min": if the line has to wrap, the length ("60 min") moves down as a whole instead of splitting between "60" and "min". */
 function ScheduleLine({ text }: { text: string }) {
@@ -56,7 +57,7 @@ export function WorkshopCard({ w, hideHost = false }: { w: Workshop; hideHost?: 
           <h3><WorkshopTitleLink href={`/workshops/${workshopSlug(w)}`} workshopId={w.id} category={w.topic?.name} contentType={gaWorkshopType(w)}>{w.title}</WorkshopTitleLink></h3>
           {isClass
             ? <p>{w.schedule ? <ScheduleLine text={describeSchedule(w.schedule)} /> : 'Online class'}{!hideHost && <><br /><WorkshopHost label="Instructor" host={w.host} slug={w.hostSlug} logo={w.hostLogo} /></>}</p>
-            : <p>{w.venue} · <time dateTime={`${w.date}T${w.time}+05:30`}>{clock12(w.time)}</time>{hideHost
+            : <p>{placeLine(w.venue, w.city, w.cityState)} · <time dateTime={`${w.date}T${w.time}+05:30`}>{clock12(w.time)}</time>{hideHost
               ? bookable && <><br /><span className="ws-seats-inline">{`${left} seats left`}</span></>
               : <><br /><span className="ws-host-row"><WorkshopHost label="Host" host={w.host} slug={w.hostSlug} logo={w.hostLogo} />{bookable && <span className="ws-seats-inline">{`· ${left} seats left`}</span>}</span></>}</p>}
         </div>

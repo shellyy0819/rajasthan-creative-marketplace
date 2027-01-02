@@ -19,7 +19,6 @@ describe('the market trends block uses the same type scale as the rest of the si
   it('body text is 12px, notes are 11px, pills are 11px 700', () => {
     expect(rule(css, '.trends-why')).toMatch(/font-size: 12px/);
     expect(rule(css, '.trends-src')).toMatch(/font-size: 11px/);
-    expect(rule(css, '.trends-updated')).not.toMatch(/font/);                       // the note is .muted (11px) as on the other pages
     expect(rule(site, '.muted')).toMatch(/font-size: 11px/);
     expect(rule(css, '.trends-pills li')).toMatch(/font-size: 11px; font-weight: 700/);
     expect(rule(site, '.text-link')).toMatch(/font-size: 12px/);

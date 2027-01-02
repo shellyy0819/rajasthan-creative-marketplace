@@ -15,6 +15,8 @@ import { CONSENT_KEY, __resetAnalyticsForTests } from '@/lib/analytics';
 const ID = 'G-ABC123XYZ9';
 const gaScripts = () => document.head.querySelectorAll('script[src*="googletagmanager.com"]');
 const layer = () => ((window as never as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? []).map(a => Array.from(a));
+const consentCalls = () => layer().filter(e => e[0] === 'consent').map(e => `${e[1]}:${JSON.stringify(e[2])}`);
+const denied = 'default:{"ad_storage":"denied","ad_user_data":"denied","ad_personalization":"denied","analytics_storage":"denied"}';
 const pageViews = () => layer().filter(e => e[0] === 'event' && e[1] === 'page_view').map(e => (e[2] as { page_path: string }).page_path);
 
 beforeEach(() => {
@@ -25,45 +27,52 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Analytics: consent first', () => {
+describe('Analytics: Consent Mode v2', () => {
   it('renders nothing and loads nothing without a (valid) measurement id', () => {
     render(<Analytics />); render(<Analytics measurementId="UA-1" />);
     expect(screen.queryByRole('region', { name: /cookie/i })).toBeNull();
     expect(gaScripts()).toHaveLength(0);
   });
-  it('shows the banner and loads no script until a choice is made', () => {
+  it('shows the banner, and until a choice is made GA runs with every consent type denied (cookieless ping)', () => {
     render(<Analytics measurementId={ID} />);
     expect(screen.getByRole('region', { name: /cookie/i })).toBeTruthy();
-    expect(gaScripts()).toHaveLength(0);
-    expect(layer()).toEqual([]);
+    expect(gaScripts()).toHaveLength(1);
+    expect(consentCalls()).toEqual([denied]);
+    expect(layer()[0][0]).toBe('consent');            // the default is queued before js, config and any hit
+    expect(pageViews()).toEqual(['/']);
   });
-  it('Accept stores consent, hides the banner, loads gtag.js and sends the current page view', () => {
+  it('Accept stores consent, hides the banner, grants analytics_storage only (never ads) and does not double-count the page', () => {
     nav.path = '/shop'; nav.search = 'q=bag';
     render(<Analytics measurementId={ID} />);
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     expect(localStorage.getItem(CONSENT_KEY)).toBe('granted');
     expect(screen.queryByRole('region', { name: /cookie/i })).toBeNull();
     expect(gaScripts()).toHaveLength(1);
+    expect(consentCalls()).toEqual([denied, 'update:{"analytics_storage":"granted"}']);
     expect(pageViews()).toEqual(['/shop?q=bag']);
   });
-  it('Decline stores the choice, hides the banner and never loads anything, even after navigation', () => {
+  it('Decline stores the choice, hides the banner and never grants anything, even after navigation', () => {
     const { rerender } = render(<Analytics measurementId={ID} />);
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     expect(localStorage.getItem(CONSENT_KEY)).toBe('denied');
+    expect(screen.queryByRole('region', { name: /cookie/i })).toBeNull();
     nav.path = '/shop'; rerender(<Analytics measurementId={ID} />);
-    expect(gaScripts()).toHaveLength(0);
-    expect(layer()).toEqual([]);
+    expect(consentCalls()).toEqual([denied]);
+    expect(pageViews()).toEqual(['/', '/shop']);       // counted cookielessly
   });
-  it('a returning visitor who accepted is tracked at once with no banner; one who declined sees no banner and no tracking', () => {
+  it('a returning visitor who accepted is granted before the first hit with no banner; one who declined sees no banner and stays denied', () => {
     localStorage.setItem(CONSENT_KEY, 'granted');
     const first = render(<Analytics measurementId={ID} />);
     expect(screen.queryByRole('region', { name: /cookie/i })).toBeNull();
     expect(gaScripts()).toHaveLength(1);
+    expect(consentCalls()).toEqual([denied, 'update:{"analytics_storage":"granted"}']);
+    expect(layer().findIndex(e => e[0] === 'consent' && e[1] === 'update')).toBeLessThan(layer().findIndex(e => e[0] === 'config'));
     first.unmount(); cleanup(); document.head.innerHTML = ''; __resetAnalyticsForTests();
+    delete (window as never as Record<string, unknown>).dataLayer;
     localStorage.setItem(CONSENT_KEY, 'denied');
     render(<Analytics measurementId={ID} />);
     expect(screen.queryByRole('region', { name: /cookie/i })).toBeNull();
-    expect(gaScripts()).toHaveLength(0);
+    expect(consentCalls()).toEqual([denied]);
   });
   it('works with blocked storage: banner every visit, Accept still enables GA for this visit', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('x'); });
@@ -98,6 +107,16 @@ describe('Analytics: page views', () => {
   });
 });
 
+describe('Analytics: private query params', () => {
+  it('/fair?code=ABC-234 never puts the code in the dataLayer; the code arriving via replaceState is not a second page view', () => {
+    nav.path = '/fair'; nav.search = 'code=ABC-234';
+    const { rerender } = render(<Analytics measurementId={ID} />);
+    nav.search = 'code=ABC-234&city=jaipur'; rerender(<Analytics measurementId={ID} />);
+    expect(JSON.stringify(layer())).not.toContain('ABC-234');
+    expect(pageViews()).toEqual(['/fair', '/fair?city=jaipur']);
+  });
+});
+
 describe('Analytics: never on the dashboard', () => {
   it('does not load or send on /dashboard paths, and on the dashboard host', () => {
     localStorage.setItem(CONSENT_KEY, 'granted');
@@ -120,7 +139,7 @@ describe('Analytics: never on the dashboard', () => {
 });
 
 describe('Analytics: changing your mind', () => {
-  it('the settings event reopens the banner; Decline then disables GA and deletes its cookies', () => {
+  it('the settings event reopens the banner; Decline then withdraws analytics_storage and deletes its cookies', () => {
     localStorage.setItem(CONSENT_KEY, 'granted');
     render(<Analytics measurementId={ID} />);
     document.cookie = '_ga=GA1.1.1.1; path=/';
@@ -128,21 +147,23 @@ describe('Analytics: changing your mind', () => {
     expect(screen.getByRole('region', { name: /cookie/i })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     expect(localStorage.getItem(CONSENT_KEY)).toBe('denied');
-    expect((window as never as Record<string, unknown>)[`ga-disable-${ID}`]).toBe(true);
+    expect(consentCalls().at(-1)).toBe('update:{"analytics_storage":"denied"}');
     expect(document.cookie).not.toContain('_ga');
   });
-  it('after withdrawing, a later route change sends nothing', () => {
+  it('after withdrawing, a later route change is only a cookieless ping (storage stays denied)', () => {
     localStorage.setItem(CONSENT_KEY, 'granted');
     const { rerender } = render(<Analytics measurementId={ID} />);
     act(() => { window.dispatchEvent(new Event(OPEN_SETTINGS_EVENT)); });
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
     nav.path = '/shop'; rerender(<Analytics measurementId={ID} />);
-    expect(pageViews()).toEqual(['/']);
+    expect(pageViews()).toEqual(['/', '/shop']);
+    expect(consentCalls().filter(c => c.startsWith('update'))).toEqual(['update:{"analytics_storage":"granted"}', 'update:{"analytics_storage":"denied"}']);
   });
   it('the banner is operable by keyboard and has an explanation', () => {
     render(<Analytics measurementId={ID} />);
     const region = screen.getByRole('region', { name: /cookie/i });
     expect(region.textContent).toMatch(/Google Analytics/);
+    expect(region.textContent).toMatch(/without cookies/);
     for (const b of screen.getAllByRole('button')) expect((b as HTMLButtonElement).type).toBe('button');
   });
 });

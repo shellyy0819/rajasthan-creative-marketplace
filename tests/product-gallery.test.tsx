@@ -140,11 +140,12 @@ describe('ProductGallery', () => {
     expect(counter().textContent).toBe('1 / 3');
     swipe(-80); expect(counter().textContent).toBe('2 / 3'); // a normal swipe afterwards still works
   });
-  it('one photo keeps the original markup: no slide wrapper, no carousel role, lazy image, pen zoom as before', () => {
+  it('one photo keeps the original markup: no slide wrapper, not a carousel, lazy image, pen zoom as before', () => {
     mount([IMGS[0]]);
     const f = document.querySelector('.detail-art') as HTMLElement;
     expect(f.className).toBe('product-visual detail-art visual-2 zoomable');
-    expect(f.getAttribute('tabindex')).toBeNull(); expect(f.getAttribute('role')).toBeNull();
+    // the one change: the photo opens full screen, so it is a button (reachable by keyboard); it is still not a carousel
+    expect(f.getAttribute('tabindex')).toBe('0'); expect(f.getAttribute('role')).toBe('button'); expect(f.getAttribute('aria-roledescription')).toBeNull();
     expect(document.querySelector('.gallery-slide')).toBeNull();
     expect(Array.from(f.children).filter(c => !c.classList.contains('photo-shimmer')).map(c => c.tagName)).toEqual(['IMG']); // the loading shimmer is the only extra child
     expect(big2()!.getAttribute('loading')).toBe('lazy');

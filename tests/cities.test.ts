@@ -100,7 +100,8 @@ describe('cities library', () => {
 
   it('a city page also lists what was added under a second row of the same place, but not a namesake in another state', async () => {
     const a = await mk('Mumbai', 50, 19.07, 72.87, 'Maharashtra');
-    const b = await mk('Mumbai', 51, 19.08, 72.88, 'Maharashtra');
+    // A second row of the same place, as the live data has from before upsertCity reused such rows.
+    const [b] = await getDb().insert(cities).values({ osmType: 'R', osmId: 51, name: 'Mumbai', state: 'Maharashtra', slug: 'mumbai-maharashtra', lat: 19.08, lng: 72.88 }).returning();
     const other = await mk('Mumbai', 52, 10, 70, 'Elsewhere');
     expect(b.id).not.toBe(a.id);
     expect((await sameCityIds(a)).sort()).toEqual([a.id, b.id].sort());
@@ -150,12 +151,20 @@ describe('launch cities survive an empty seed and are adopted by OSM picks', () 
     expect(again.id).toBe(before.id);
   });
 
-  it('a launch row that already has an OSM id is not adopted by a different OSM id of the same name and state', async () => {
-    const first = await upsertCity(getDb(), { osmType: 'relation', osmId: 7101, name: 'Udaipur', state: 'Rajasthan', lat: 24.58, lng: 73.71 });
-    expect(first.slug).toBe('udaipur');
-    const other = await upsertCity(getDb(), { osmType: 'relation', osmId: 7102, name: 'Udaipur', state: 'Rajasthan', lat: 24.6, lng: 73.7 });
-    expect(other.id).not.toBe(first.id);
-    expect(other.slug).toBe('udaipur-rajasthan');
-    expect((await udaipur()).id).toBe(first.id);
+  it('the same place found again under another OSM id (a city node, then its relation) is the same city, not a second row', async () => {
+    const node = await upsertCity(getDb(), { osmType: 'N', osmId: 7201, name: 'Mumbai', state: 'Maharashtra', lat: 19.07, lng: 72.87 });
+    const relation = await upsertCity(getDb(), { osmType: 'R', osmId: 7202, name: ' mumbai ', state: 'maharashtra', lat: 19.08, lng: 72.88 });
+    expect(relation.id).toBe(node.id);
+    expect(relation.slug).toBe('mumbai');
+    expect((await getDb().select().from(cities).where(eq(cities.name, 'Mumbai'))).length).toBe(1);
   });
+
+  it('two far-apart places with the same name in one state stay two cities (Rampur and Rampur)', async () => {
+    const a = await upsertCity(getDb(), { osmType: 'N', osmId: 7301, name: 'Rampur', state: 'Uttar Pradesh', lat: 28.8, lng: 79.0 });
+    const b = await upsertCity(getDb(), { osmType: 'N', osmId: 7302, name: 'Rampur', state: 'Uttar Pradesh', lat: 26.2, lng: 82.9 });
+    expect(b.id).not.toBe(a.id);
+    expect(a.slug).toBe('rampur');
+    expect(b.slug).toBe('rampur-uttar-pradesh');
+  });
+
 });
