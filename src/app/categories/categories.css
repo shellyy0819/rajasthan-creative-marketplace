@@ -56,6 +56,21 @@
   }
 }
 
+/* Home tiles: the category's top product, in the icon's place. 44px is the most that fits the 78px tile. */
+.cat-thumb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.cat-card-name .cat-thumb .product-photo {
+  object-fit: cover;
+}
+
 /* Category illustrations: flat shapes in the stall's colours */
 .cat-ic {
   flex: none;
@@ -91,7 +106,7 @@
   align-items: center;
   gap: 12px;
 }
-.cat-card-name > span {
+.cat-card-name > span:not(.cat-thumb) {
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;   /* never taller than two lines, so every block keeps the same height */

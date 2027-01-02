@@ -18,6 +18,6 @@ describe('category page styles line up with the page heading', () => {
     expect(css).toMatch(/\.cat-list \{[^}]*grid-auto-rows: 1fr;/);
     expect(css).toMatch(/\.cat-list li \{ display: flex; \}/);
     expect(css).toMatch(/\.cat-list a \{[^}]*flex: 1;[^}]*min-height: 78px;/);
-    expect(css).toMatch(/\.cat-card-name > span \{[^}]*-webkit-line-clamp: 2;/);
+    expect(css).toMatch(/\.cat-card-name > span:not\(\.cat-thumb\) \{[^}]*-webkit-line-clamp: 2;/);
   });
 });
