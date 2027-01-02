@@ -62,6 +62,60 @@ describe('SessionGuard', () => {
     rerender(<SessionGuard />);
     await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/?signedout=1' }));
   });
+  describe('a session whose cookie is gone (cleared in the browser, expired, ended in another tab)', () => {
+    const serverSays = (body: unknown, status = 200) => { window.fetch = vi.fn(async (input: RequestInfo | URL) => String(input).startsWith('/api/auth/session') ? new Response(JSON.stringify(body), { status }) : new Response('{}', { status: 401 })) as never; };
+
+    it('signs the browser out on the first /api call that gets a 401, instead of waiting for the next poll', async () => {
+      data = signedIn;
+      serverSays({});
+      render(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(1)); // the check on load still finds a session
+      getSession.mockResolvedValue(null); // the cookie is gone now
+      await fetch('/api/profile'); // 401
+      await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/?signedout=1' }));
+      expect(signOut).toHaveBeenCalledTimes(1);
+    });
+    it('signs out on a page change too, because the provider keeps a stale copy', async () => {
+      data = signedIn;
+      serverSays({});
+      const { rerender } = render(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(1));
+      getSession.mockResolvedValue(null);
+      pathname = '/dashboard/posts';
+      rerender(<SessionGuard />);
+      await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    });
+    it('does not sign out when the session lookup only failed (offline, server error): the server has not said the session is gone', async () => {
+      data = signedIn;
+      serverSays({ message: 'oops' }, 500);
+      const { rerender } = render(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(1));
+      getSession.mockResolvedValue(null);
+      pathname = '/shop';
+      rerender(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
+      await new Promise(r => setTimeout(r, 20));
+      expect(signOut).not.toHaveBeenCalled();
+      window.fetch = vi.fn(async () => { throw new TypeError('Failed to fetch'); }) as never;
+      pathname = '/about';
+      rerender(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(3));
+      await new Promise(r => setTimeout(r, 20));
+      expect(signOut).not.toHaveBeenCalled();
+    });
+    it('keeps a session the server still recognises, even when the client read came back empty', async () => {
+      data = signedIn;
+      serverSays({ user: { email: 'a@x.co' } });
+      const { rerender } = render(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(1));
+      getSession.mockResolvedValue(null);
+      pathname = '/shop';
+      rerender(<SessionGuard />);
+      await waitFor(() => expect(getSession).toHaveBeenCalledTimes(2));
+      await new Promise(r => setTimeout(r, 20));
+      expect(signOut).not.toHaveBeenCalled();
+    });
+  });
   it('an /api call checks the session (a 401 at once), and the ones from /api/auth do not', async () => {
     data = signedIn;
     const orig = window.fetch;
