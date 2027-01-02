@@ -9,6 +9,8 @@ vi.mock('@/components/ProductGrid', () => ({ ProductGrid: ({ products }: any) =>
 const wording = vi.hoisted(() => ({ products: 'products' }));
 vi.mock('@/lib/catalog-wording', async orig => ({ ...(await orig<typeof import('@/lib/catalog-wording')>()), getCatalogWording: async () => ({ adjective: '', products: wording.products, finds: 'finds', stats: { products: 0, makers: 0, cities: 0 } }) }));
 
+vi.mock('@/components/Share', () => ({ Share: async () => <button>Share</button> }));
+
 import CategoryPage, { generateMetadata } from '@/app/categories/[slug]/page';
 import { createProduct } from '@/lib/admin';
 import { createCategory } from '@/lib/categories';
@@ -42,6 +44,9 @@ describe('category page', () => {
     expect(h).toContain('T-B1'); expect(h).toContain('T-B2');
     expect(h).toMatch(/aria-label="Breadcrumb"[\s\S]*href="\/"[^>]*>Home[\s\S]*href="\/categories"[^>]*>Categories[\s\S]*aria-current="page">Brass Work/);
     expect(h).toMatch(/Shop 2 products in Brass Work from independent makers in Jaipur\./);
+  });
+  it('puts Share on the title\'s row, after the name and above the intro', async () => {
+    expect(await html('brass-work')).toMatch(/<div class="cat-title-row"><h1>Brass Work<\/h1><div class="share-slot"><button>Share<\/button><\/div><\/div><p>/);
   });
   it('404s for an unknown slug and for a category with no approved products', async () => {
     await expect(html('nope')).rejects.toThrow('NOT_FOUND');

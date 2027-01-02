@@ -1,4 +1,18 @@
 /* Category pages (/categories and /categories/[slug]) */
+.cat-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cat-title-row h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cat-title-row .share-slot {
+  flex: none;
+  margin: 0 0 12px;   /* the heading's own bottom margin, so the two bottoms line up */
+}
 .cat-pages {
   display: flex;
   align-items: center;

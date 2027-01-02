@@ -54,9 +54,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <Breadcrumbs items={crumbs} />
       <div className="page-head">
         <span className="eyebrow">CATEGORY</span>
-        <h1>{entry.name}</h1>
+        <div className="cat-title-row">
+          <h1>{entry.name}</h1>
+          {share && <div className="share-slot">{share}</div>}
+        </div>
         <p>{categoryIntro(entry, w.products, facts)}</p>
-        {share && <div className="share-slot">{share}</div>}
       </div>
       <section className="section" aria-label={`${entry.name} products`}>
         <CategoryListTracker slug={entry.slug} page={page}><ProductGrid products={list.products} /></CategoryListTracker>
