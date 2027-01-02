@@ -36,14 +36,23 @@ const hashCode = (userId: string, kind: EmailKind, email: string, code: string) 
 const SENDS_WINDOW_MS = 60 * 60_000;
 const LABEL = { public: 'public', private: 'private' } as const;
 
-/** Mails a code to the new address. Nothing changes until `confirmEmailChange`. Returns the address the code went to. */
-export async function requestEmailChange(userId: string, kindIn: unknown, input: unknown): Promise<{ sentTo: string }> {
+/**
+ * Mails a code to the new address. Nothing changes until `confirmEmailChange`. Returns the address the code went to.
+ * `verifiedEmail` is the account's own sign-in address, already proven by Google: asking for that very address saves it at once with no code (`profile` comes back).
+ * Any other address, even one a workshop request once verified, still needs its own code, because the code is what proves this seller can read that mailbox.
+ */
+export async function requestEmailChange(userId: string, kindIn: unknown, input: unknown, verifiedEmail?: string): Promise<{ sentTo: string; profile?: SellerProfile }> {
   const kind = asKind(kindIn);
   const email = assertEmail(obj(input).email).toLowerCase();
   const db = getDb();
   const [profile] = await db.select().from(sellerProfiles).where(eq(sellerProfiles.userId, userId));
   if (!profile) throw new ApiError(404, 'Profile not found.');
   if ((profile[COLUMN[kind]] ?? '').trim().toLowerCase() === email) throw bad(`That is already your ${LABEL[kind]} email.`);
+  if (verifiedEmail && verifiedEmail.trim().toLowerCase() === email) {
+    await db.update(sellerProfiles).set({ [COLUMN[kind]]: email }).where(eq(sellerProfiles.userId, userId));
+    await db.delete(emailChangeRequests).where(and(eq(emailChangeRequests.userId, userId), eq(emailChangeRequests.kind, kind))); // a code still waiting for another address is no longer wanted
+    return { sentTo: email, profile: await getProfileById(userId) };
+  }
   if (!(await mailConfigured())) throw new ApiError(503, 'Email verification is not set up yet. Please try again later.');
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');

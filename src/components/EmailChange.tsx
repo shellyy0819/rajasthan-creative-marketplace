@@ -39,7 +39,9 @@ export function EmailChange({ kind, onSaved, onCancel, onBusyChange }: {
     const r = await post('/api/profile/email/request', { kind, email: to });
     setBusy(false);
     if (!r.ok) { setError(messageOf(r.body)); return; }
-    setSentTo((r.body as { sentTo?: string }).sentTo ?? to); setCode(''); setStep('code');
+    const b = r.body as { sentTo?: string; profile?: SellerProfile };
+    if (b.profile) { onSaved(b.profile); return; } // the account's own sign-in address is already verified: saved, no code
+    setSentTo(b.sentTo ?? to); setCode(''); setStep('code');
   }
   async function confirm() {
     if (!/^\d{6}$/.test(code) || busy) return;
@@ -57,7 +59,7 @@ export function EmailChange({ kind, onSaved, onCancel, onBusyChange }: {
             <input ref={first} type="email" name="newEmail" maxLength={254} autoComplete="email" value={email} aria-invalid={!!error} aria-describedby={error ? 'err-email-change' : undefined}
               onChange={e => { setEmail(e.target.value); setError(''); }} />
           </label>
-          <p className="onboard-hint">We will email a 6-digit code to the new address. Your current email stays until you enter it.</p>
+          <p className="onboard-hint">We will email a 6-digit code to the new address, unless it is the email you signed in with. Your current email stays until you enter it.</p>
           <FieldError id="err-email-change" message={error} />
           <div className="admin-row-actions">
             <button type="submit" className="button primary" disabled={busy || !email.trim()} aria-busy={busy}>Send code</button>
