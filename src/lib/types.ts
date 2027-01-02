@@ -59,6 +59,8 @@ export type SellerProfile = {
 export type AdminUser = {
   id: string; email: string; name: string; active: boolean; roles: ('seller' | 'admin')[]; createdAt: string;
   products: number; workshops: number; orders: number; bookings: number;
+  /** The admin's switch for the seller Analytics tab (false for anyone without a seller profile). */
+  analyticsAccess: boolean;
 };
 /** What deactivating or deleting an account would change; shown to an admin before they confirm. */
 export type UserImpact = {

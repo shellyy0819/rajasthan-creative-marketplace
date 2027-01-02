@@ -6,7 +6,7 @@ import { UsersAdmin } from '@/components/UsersAdmin';
 import type { AdminUser, UserImpact } from '@/lib/types';
 
 const U = (id: string, email: string, extra: Partial<AdminUser> = {}): AdminUser => ({
-  id, email, name: email.split('@')[0], active: true, roles: [], createdAt: '2026-10-01T00:00:00.000Z', products: 0, workshops: 0, orders: 0, bookings: 0, ...extra,
+  id, email, name: email.split('@')[0], active: true, roles: [], createdAt: '2026-10-01T00:00:00.000Z', products: 0, workshops: 0, orders: 0, bookings: 0, analyticsAccess: false, ...extra,
 });
 let db: AdminUser[];
 let impacts: Record<string, UserImpact | 'fail'>;
@@ -348,5 +348,46 @@ describe('account dialogs', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(called('DELETE') || called('PATCH') || called('POST')).toBe(false);
+  });
+});
+
+describe('UsersAdmin analytics switch', () => {
+  it('shows an Analytics switch on seller rows only', () => {
+    mount();
+    expect(within(row('seller@x.co')).getByRole('switch', { name: 'Analytics for seller@x.co' })).toBeTruthy();
+    for (const e of ['root@x.co', 'buyer@x.co', 'empty@x.co']) expect(within(row(e)).queryByRole('switch')).toBeNull();
+  });
+  it('reflects analyticsAccess; every seller row has the View analytics link, switch on or off, and nobody else does', () => {
+    db[1] = { ...db[1], analyticsAccess: true };
+    db.push(U('5', 'second@x.co', { roles: ['seller'] }));
+    mount();
+    expect(within(row('seller@x.co')).getByRole('switch', { name: 'Analytics for seller@x.co' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(row('seller@x.co')).getByRole('link', { name: /View analytics/ }).getAttribute('href')).toBe('/dashboard/analysis?seller=2');
+    expect(within(row('second@x.co')).getByRole('switch', { name: 'Analytics for second@x.co' }).getAttribute('aria-checked')).toBe('false');
+    expect(within(row('second@x.co')).getByRole('link', { name: /View analytics/ }).getAttribute('href')).toBe('/dashboard/analysis?seller=5');
+    for (const e of ['root@x.co', 'buyer@x.co', 'empty@x.co']) expect(within(row(e)).queryByRole('link', { name: /View analytics/ })).toBeNull();
+  });
+  it('toggling sends PATCH {analyticsAccess}, is disabled and aria-busy while it runs, then shows the new state', async () => {
+    mount();
+    const sw = () => within(row('seller@x.co')).getByRole('switch', { name: 'Analytics for seller@x.co' });
+    fireEvent.click(sw());
+    expect(sw().hasAttribute('disabled')).toBe(true);
+    expect(sw().getAttribute('aria-busy')).toBe('true');
+    await waitFor(() => expect(sw().getAttribute('aria-checked')).toBe('true'));
+    await waitFor(() => expect(sw().hasAttribute('disabled')).toBe(false));
+    const patch = fetchMock.mock.calls.find(c => c[1]?.method === 'PATCH')!;
+    expect(patch[0]).toBe('/api/admin/users/2');
+    expect(JSON.parse(patch[1].body)).toEqual({ analyticsAccess: true });
+    expect(within(row('seller@x.co')).getByRole('link', { name: /View analytics/ })).toBeTruthy(); // there before the switch was turned on, and still there
+  });
+  it('rolls back and shows the error when the request fails', async () => {
+    mount();
+    const sw = () => within(row('seller@x.co')).getByRole('switch', { name: 'Analytics for seller@x.co' });
+    fetchMock.mockImplementationOnce(async () => res(400, { error: 'Only sellers can have analytics access.' }));
+    fireEvent.click(sw());
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Only sellers can have analytics access/));
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+    expect(sw().hasAttribute('disabled')).toBe(false);
+    expect(within(row('seller@x.co')).getByRole('link', { name: /View analytics/ })).toBeTruthy(); // the admin preview does not depend on the switch
   });
 });

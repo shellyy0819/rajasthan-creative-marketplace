@@ -1,0 +1,147 @@
+/* Seller Analysis tab. Sizes come from the site's type scale (22 figures, 18 card titles, 12 body, 11 notes and controls, 10 labels and axes), colours from the tokens. */
+
+/* The tab row slot: the SellerTabs nav on the left, the Compare select on the right. The select drops under the tabs on a phone. */
+.an-tabrow { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0 16px; padding-right: 8.5%; }
+.an-tabrow .admin-tabs { flex: 1 1 auto; min-width: 0; padding-right: 0; }
+.an-tabrow .an-compare { padding-top: 18px; margin-left: auto; }
+
+/* The admin preview has no tabs: its one line (whose analytics these are) sits in the tab row, on the left, with the Compare select on the right. */
+.an-viewing { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-2); }
+.an-viewing a { color: var(--green); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.an-tabrow > .an-viewing { flex: 1 1 220px; min-width: 0; padding: 0; }
+.an-tabrow:has(> .an-viewing) { align-items: center; padding: 18px 8.5% 0; }
+.an-tabrow > .an-viewing + .an-compare { padding: 0; }
+
+.an-compare { display: inline-flex; align-items: center; gap: 10px; }
+.an-compare select {
+  height: var(--control-h);
+  border: 1px solid var(--control-border);
+  border-radius: 3px;
+  background-color: var(--white);
+  color: var(--ink);
+  font: 600 11px var(--font-sans);
+  padding-left: 13px;
+}
+
+.an { display: grid; gap: 20px; padding: 22px 8.5% 48px; color: var(--ink); font-size: 12px; line-height: 1.6; }
+.an > * { min-width: 0; }
+.an-lbl { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-2); }
+.an-note { margin: 0; font-size: 11px; color: var(--muted); }
+.an-card .an-empty-line { margin: 12px 0 0; font-size: 12px; color: var(--muted-2); }
+.an-compare-from { margin-top: -8px; }
+
+.an-card { background: var(--card-2); border: 1px solid var(--line); border-radius: 6px; padding: 20px; min-width: 0; }
+.an-card h2 { margin: 0 0 4px; font: 500 18px var(--font-display); line-height: 1.3; }
+.an-card p { margin: 0; }
+.an-waiting p { font-size: 13px; color: var(--muted-2); }
+
+/* The four figures */
+.an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.an-kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--card-2); border: 1px solid var(--line); border-radius: 6px; padding: 20px; }
+.an-big { font: 500 22px var(--font-display); line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.an-chg { min-height: 18px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.an-chg b, .an-table-wrap b { font-weight: 700; }
+.an-def { font-size: 11px; color: var(--muted); }
+.an-up { color: var(--green-d); }
+.an-down { color: var(--danger); }
+.an-flat { color: var(--muted-2); }
+
+/* Trend */
+.an-trend-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.an-metrics { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.an-metrics button {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  border: 1px solid var(--control-border); border-radius: 3px; padding: 9px 13px;
+  font: 600 11px var(--font-sans); background: transparent; color: var(--ink); cursor: pointer;
+}
+.an-metrics button:hover { border-color: var(--green); color: var(--green); }
+.an-metrics button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.an-plot-row { display: flex; gap: 8px; padding: 5px 0; }
+.an-yaxis { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: 210px; margin: -5px 0; font-size: 10px; line-height: 10px; color: var(--muted-2); font-variant-numeric: tabular-nums; min-width: 28px; }
+.an-plot { position: relative; flex: 1; min-width: 0; height: 200px; }
+.an-plot svg { display: block; width: 100%; height: 100%; }
+.an-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.an-split { stroke: var(--control-border); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.an-line { stroke: var(--green); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.an-split-label { position: absolute; top: 2px; padding: 0 6px; font-size: 10px; color: var(--muted-2); white-space: nowrap; pointer-events: none; }
+.an-split-before { text-align: right; }
+.an-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); transform: translate(-50%, -50%); pointer-events: none; }
+.an-tip {
+  position: absolute; top: 18px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+  background: var(--white); border: 1px solid var(--line); border-radius: 3px; padding: 6px 9px;
+  font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums;
+}
+.an-tip b { color: var(--ink); font-weight: 600; }
+.an-tip-start { transform: none; }
+.an-tip-end { transform: translateX(-100%); }
+.an-xaxis { display: flex; justify-content: space-between; margin-left: 36px; font-size: 10px; color: var(--muted-2); }
+
+/* Best listing and channels */
+.an-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.an-two > :only-child { grid-column: 1 / -1; }
+.an-card .an-best-name { margin-top: 6px; font: 500 22px var(--font-display); line-height: 1.2; overflow-wrap: anywhere; }
+.an-best-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-top: 14px; }
+.an-best-stats b { display: block; font: 500 18px var(--font-display); font-variant-numeric: tabular-nums; }
+.an-best-stats span { font-size: 11px; color: var(--muted); }
+.an-channels { list-style: none; margin: 8px 0 0; padding: 0; }
+.an-channels li { display: grid; grid-template-columns: minmax(70px, 120px) 1fr auto; gap: 10px; align-items: center; margin: 12px 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.an-ch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-track { display: block; height: 8px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.an-fill { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+
+/* Listing table: a real table that scrolls inside its own wrapper from 601px up. On a phone each row becomes a small block (see the 600px rule below). */
+.an-table-wrap { overflow-x: auto; margin-top: 8px; }
+.an-table-wrap table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.an-table-wrap th, .an-table-wrap td { text-align: right; padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.an-table-wrap th { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-2); }
+.an-table-wrap th:first-child, .an-table-wrap td:first-child { text-align: left; white-space: normal; min-width: 150px; }
+.an-table-wrap tr:last-child td { border-bottom: 0; }
+.an-row-name { display: block; }
+.an-kind { display: block; font-size: 11px; color: var(--muted); }
+
+/* Admin notes */
+.an-notes { border-top: 1px solid var(--line); padding-top: 14px; font-size: 11px; color: var(--muted); }
+.an-notes summary { cursor: pointer; color: var(--muted-2); font-weight: 600; }
+.an-notes ul { margin: 8px 0 0; padding-left: 18px; }
+.an-notes li { margin: 4px 0; }
+
+@media (max-width: 900px) {
+  .an-two { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .an { padding: 16px 5% 40px; }
+  .an-card, .an-kpi { padding: 16px; }
+  .an-tabrow { padding-right: 0; }
+  .an-tabrow .admin-tabs { flex: 1 1 100%; }
+  .an-tabrow .an-compare { padding: 0 5% 10px; }
+  .an-tabrow:has(> .an-viewing) { padding-left: 0; padding-right: 0; }
+  .an-tabrow > .an-viewing { padding-left: 5%; }
+  .an-tabrow > .an-viewing + .an-compare { padding: 0 5% 0 0; }
+  .an-metrics button { min-height: 44px; }
+  .an-yaxis { min-width: 24px; }
+  .an-xaxis { margin-left: 32px; }
+}
+
+/* Phone and small tablet (up to 640px, where the six columns no longer fit): no sideways scrolling. The header row stays for screen readers but is hidden; each listing becomes a block, its name and type on top and a grid
+   of labelled figures under it. The label of each figure comes from the cell's data-label, so every metric is named once, right next to its value. */
+@media (max-width: 640px) {
+  .an-table-wrap { overflow-x: visible; }
+  .an-table-wrap table, .an-table-wrap tbody { display: block; }
+  .an-table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .an-table-wrap tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .an-table-wrap tbody tr:first-child { padding-top: 4px; }
+  .an-table-wrap tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
+  .an-table-wrap td, .an-table-wrap td:first-child { display: block; min-width: 0; padding: 0; border-bottom: 0; text-align: left; white-space: normal; }
+  .an-table-wrap td:first-child { grid-column: 1 / -1; }
+  .an-table-wrap td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted-2); }
+  .an-table-wrap td[data-label] { font-size: 12px; }
+  .an-row-name { overflow-wrap: anywhere; }
+}
+
+/* The admin preview's line and the Compare select stack on a phone, with a gap between them. */
+@media (max-width: 600px) {
+  .an-tabrow > .an-viewing { flex-basis: 100%; padding-left: 5%; padding-right: 5%; }
+  .an-tabrow > .an-viewing + .an-compare { padding: 10px 5% 0; margin-left: 0; }
+  /* "Back to Users" is a 36px tap target: padding on an inline box makes the hit area taller without moving the line or the layout around it. */
+  .an-viewing a { padding: 11px 0; }
+}

@@ -10,6 +10,7 @@ import {
   CONTACT_METHOD_VALUES, isHttpUrl, validateCategory, validateContactMethods, validateLogoUrl, validateWebsite, validateWhatsapp,
   type FieldResult,
 } from './onboarding-validate';
+import { setAnalyticsEnabled } from './seller-analytics-access';
 import { isOwnLogoUrl, storageConfig } from './storage';
 import type { AdminUser, ContactMethod, SellerProfile, UserImpact } from './types';
 import { EMAIL_RE, bad, obj, optionalEmail, optionalPhone, optionalText, pick, text } from './validate';
@@ -27,8 +28,9 @@ const cols = {
   workshops: sql<number>`(select count(*) from workshops w where w.host_id = users.id)`.mapWith(Number),
   orders: sql<number>`(select count(*) from orders o where o.user_id = users.id)`.mapWith(Number),
   bookings: sql<number>`(select count(*) from bookings b where b.user_id = users.id)`.mapWith(Number),
+  analyticsAccess: sql<boolean>`coalesce((select sp.analytics_enabled from seller_profiles sp where sp.user_id = users.id), false)`,
 };
-const toAdminUser = (r: { id: string; email: string; name: string; active: boolean; createdAt: Date; roles: string[]; products: number; workshops: number; orders: number; bookings: number }): AdminUser =>
+const toAdminUser = (r: { id: string; email: string; name: string; active: boolean; createdAt: Date; roles: string[]; products: number; workshops: number; orders: number; bookings: number; analyticsAccess: boolean }): AdminUser =>
   ({ ...r, roles: r.roles as AdminUser['roles'], createdAt: r.createdAt.toISOString() });
 
 export async function listUsers(): Promise<AdminUser[]> {
@@ -121,8 +123,9 @@ export async function createUser(input: unknown, actorEmail: string): Promise<Ad
 }
 
 export async function updateUser(id: string, input: unknown, actorEmail: string): Promise<AdminUser> {
-  const raw = pick(obj(input), ['roles', 'active', 'name']);
+  const raw = pick(obj(input), ['roles', 'active', 'name', 'analyticsAccess']);
   if (raw.active !== undefined && typeof raw.active !== 'boolean') throw bad('active must be true or false.');
+  if (raw.analyticsAccess !== undefined && typeof raw.analyticsAccess !== 'boolean') throw bad('analyticsAccess must be true or false.');
   const roles = raw.roles === undefined ? undefined : parseRoles(raw.roles);
   const name = raw.name === undefined ? undefined : text(raw.name, 'name', 100);
   const result = await getDb().transaction(async tx => {
@@ -137,12 +140,18 @@ export async function updateUser(id: string, input: unknown, actorEmail: string)
       throw new ApiError(409, 'Bootstrap admins (ADMIN_EMAILS) cannot be deactivated or lose admin access.');
     if (id === me.id && (!willBeActive || (wasAdmin && !willBeAdmin))) throw new ApiError(409, 'You cannot remove your own admin access or deactivate yourself.');
     if (wasAdmin && (!willBeAdmin || !willBeActive) && (await adminsExcluding(tx, id)) === 0) throw LAST_ADMIN();
+    const willBeSeller = roles ? roles.includes('seller') : (await tx.select().from(userRoles).where(and(eq(userRoles.userId, id), eq(userRoles.roleId, ROLE_ID.seller)))).length > 0;
+    if (raw.analyticsAccess !== undefined && !willBeSeller) throw bad('Only sellers can have analytics access.');
     if (raw.active === false && u.active) await archiveUser(tx, id, 'deactivated', me.id);
     const patch: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
     if (raw.active !== undefined) patch.active = raw.active as boolean;
     if (name !== undefined) patch.name = name;
     await tx.update(users).set(patch).where(eq(users.id, id));
     if (roles) await setRoles(tx, id, name ?? u.name, roles, me.id);
+    if (raw.analyticsAccess !== undefined) {
+      await ensureSellerProfile(tx, id, name ?? u.name); // a seller whose profile row was never created still gets the flag stored
+      await setAnalyticsEnabled(id, raw.analyticsAccess as boolean, tx);
+    }
     return loadUser(tx, id);
   });
   invalidateWorkshops();
