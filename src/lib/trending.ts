@@ -64,6 +64,21 @@ export async function trending({ limit = DEFAULT_LIMIT, now = new Date() }: { li
   return picked.map(p => byId.get(p.productId)!).filter(Boolean);
 }
 
+/**
+ * One photo per category name, for the home "Shop by category" tiles: the first photo of the category's top product, by trending rank,
+ * then all-time likes, then newest. Products without a photo are passed over; a category with none is left out.
+ */
+export async function categoryPhotos({ now = new Date() }: { now?: Date } = {}): Promise<Record<string, string>> {
+  const rank = new Map(scoreSignals(await loadSignals(now)).map((r, i) => [r.productId, i]));
+  const rankOf = (p: Product) => rank.get(p.id) ?? Number.MAX_SAFE_INTEGER;
+  const all = (await productsQuery(getDb()).where(eq(products.status, 'APPROVED'))).map(toProduct);
+  const best = all.filter(p => p.imageUrl)
+    .sort((a, b) => rankOf(a) - rankOf(b) || (b.likeCount ?? 0) - (a.likeCount ?? 0) || idNum(b.id) - idNum(a.id));
+  const out: Record<string, string> = {};
+  for (const p of best) out[p.category] ??= p.imageUrl!;
+  return out;
+}
+
 export type BreakdownStatus = 'shown' | 'not-shown' | 'artist-duplicate' | 'below-threshold';
 export type BreakdownRow = Signals & {
   name: string; score: number; status: BreakdownStatus; rank: number | null;

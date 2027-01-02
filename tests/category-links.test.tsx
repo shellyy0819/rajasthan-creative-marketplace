@@ -10,7 +10,8 @@ import sitemap from '@/app/sitemap';
 import { ShopByCategory } from '@/components/ShopByCategory';
 import { createProduct } from '@/lib/admin';
 import { createCategory } from '@/lib/categories';
-import { makeSeller, resetTestDb } from './helpers/testdb';
+import { productImages } from '@/db/schema';
+import { getTestDb, makeSeller, resetTestDb } from './helpers/testdb';
 import { cityRef } from './helpers/cities';
 import { admin } from './helpers/actors';
 
@@ -53,6 +54,21 @@ describe('ShopByCategory (home page block)', () => {
     for (let i = 1; i <= 12; i++) { await createCategory({ name: `Cat ${String.fromCharCode(64 + i)}` }, 'a@x.co'); await add(`T-${i}`, `Cat ${String.fromCharCode(64 + i)}`); }
     const h = renderToStaticMarkup(<>{await ShopByCategory()}</>);
     expect((h.match(/href="\/categories\/[^"]+"/g) ?? []).length).toBe(10);
+  });
+  it('shows the category\'s product photo in place of the icon, and keeps the icon where there is no photo', async () => {
+    const { id } = await add('T-B1', 'Brass Work'); await add('T-G1', 'Glass Art');
+    await (await getTestDb()).insert(productImages).values({ productId: id, position: 0, url: 'https://img.example.com/lamp.jpg' });
+    const h = renderToStaticMarkup(<>{await ShopByCategory()}</>);
+    const tile = (slug: string) => h.match(new RegExp(`<a href="/categories/${slug}"[\\s\\S]*?</a>`))![0];
+    expect(tile('brass-work')).toMatch(/<span class="cat-thumb">[\s\S]*<img[^>]*src="https:\/\/img\.example\.com\/lamp\.jpg"[^>]*alt=""/);
+    expect(tile('brass-work')).not.toContain('cat-ic');
+    expect(tile('glass-art')).toContain('cat-ic');
+    expect(tile('glass-art')).not.toContain('<img');
+  });
+  it('asks for the smallest copy of our own uploads', async () => {
+    const { id } = await add('T-B1', 'Brass Work');
+    await (await getTestDb()).insert(productImages).values({ productId: id, position: 0, url: 'https://b.s3.amazonaws.com/lamp.jpg' });
+    expect(renderToStaticMarkup(<>{await ShopByCategory()}</>)).toContain('sizes="44px"');
   });
   it('renders nothing when no category has products', async () => {
     expect(await ShopByCategory()).toBeNull();

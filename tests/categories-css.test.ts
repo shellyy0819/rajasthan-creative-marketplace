@@ -18,6 +18,14 @@ describe('category page styles line up with the page heading', () => {
     expect(css).toMatch(/\.cat-list \{[^}]*grid-auto-rows: 1fr;/);
     expect(css).toMatch(/\.cat-list li \{ display: flex; \}/);
     expect(css).toMatch(/\.cat-list a \{[^}]*flex: 1;[^}]*min-height: 78px;/);
-    expect(css).toMatch(/\.cat-card-name > span \{[^}]*-webkit-line-clamp: 2;/);
+    expect(css).toMatch(/\.cat-card-name > span:not\(\.cat-thumb\) \{[^}]*-webkit-line-clamp: 2;/);
+  });
+});
+
+describe('category page title row', () => {
+  it('keeps Share at the right edge, level with the bottom of the title, and lets a long name wrap beside it', () => {
+    expect(css).toMatch(/\.cat-title-row \{[^}]*display: flex;[^}]*align-items: flex-end;[^}]*justify-content: space-between;/);
+    expect(css).toMatch(/\.cat-title-row h1 \{ min-width: 0; overflow-wrap: anywhere; \}/);
+    expect(css).toMatch(/\.cat-title-row \.share-slot \{ flex: none; margin: 0 0 12px; \}/);
   });
 });
