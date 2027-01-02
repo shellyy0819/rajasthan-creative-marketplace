@@ -1,7 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { listProducts } from './catalog';
 import { getHomeSettings } from './home-settings';
-import { trending } from './trending';
+import { categoryPhotos, trending } from './trending';
 import { HOME_WORKSHOPS, trendingWorkshops } from './trending-workshops';
 
 /**
@@ -18,4 +18,5 @@ export const getHomeShelf = unstable_cache(
   ['home-shelf'], { revalidate: HOME_PRODUCTS_TTL, tags: ['home-products'] },
 );
 export const getHomeTrending = unstable_cache(() => trending({ limit: 6 }), ['home-trending'], { revalidate: HOME_TRENDING_TTL, tags: ['home-trending'] });
+export const getHomeCategoryPhotos = unstable_cache(() => categoryPhotos(), ['home-category-photos'], { revalidate: HOME_TRENDING_TTL, tags: ['home-trending'] });
 export const getHomeTrendingWorkshops = unstable_cache(() => trendingWorkshops({ limit: HOME_WORKSHOPS }), ['home-trending-workshops'], { revalidate: HOME_TRENDING_TTL, tags: ['home-trending'] });
