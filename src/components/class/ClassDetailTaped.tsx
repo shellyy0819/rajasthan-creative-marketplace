@@ -13,6 +13,7 @@ import { Deco, Frieze, Scallop, Squiggle } from './tapedParts';
 import { PhotoStack } from './PhotoStack';
 import { PhotoButton } from '../PhotoButton';
 import { WorkshopTrackedLink } from '../WorkshopTrackedLink';
+import { WorkshopOffer } from '../WorkshopOffer';
 import { gaWorkshopType } from '@/lib/ga-events';
 import '@/components/WorkshopListings.css';
 import './ClassDetail.css';
@@ -100,6 +101,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share,
           <section className="ct-book" aria-label="Price and contact">
             <span className="ct-tape-strip" aria-hidden="true" />
             <div className="ct-price"><b>{summary}</b>{perClassWord && <span>{perClassWord}</span>}</div>
+            <WorkshopOffer w={w} />
             <div className="ct-actions">
               <Button c={ch.primary} w={w} primary />
               {share && <div className="share-slot">{share}</div>}
@@ -195,6 +197,7 @@ export function ClassDetailTaped({ w, ended, now = new Date(), hostPhoto, share,
           <section className="ct-sec ct-rise" aria-labelledby="ct-plans-h">
             <h2 id="ct-plans-h">Plans</h2>
             {!card && <p className="ct-sec-note">You pay the instructor directly. Craftofy collects no payment.</p>}
+            <WorkshopOffer w={w} />
             <div className="ct-notes">
               {!w.prices.length && <div className="ct-note"><strong>Per class</strong><span className="ct-plan-price">{money(w.pricePaise)}</span></div>}
               {w.prices.map(p => (

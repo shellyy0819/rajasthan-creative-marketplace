@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImageUploader } from './ImageUploader';
 import { fieldErrorFromMessage } from '@/lib/field-errors';
+import { istParts } from '@/lib/ist';
 import { JOIN_LINK_HINT, validJoinLink } from '@/lib/join-link';
 import { useFieldErrors } from './useFieldErrors';
-import { activePriceRows, BLANK_PRICE, ClassAbout, craftFields, EventAbout, FieldError, ClassWhenAndPrice, DURATION_ERROR, durationMinutes, durationValid, EventWhereWhen, InstagramField, PRICE_ROW_ERROR, priceRowsIncomplete, type PriceDraft } from './HostListingFields';
+import { activePriceRows, BLANK_PRICE, ClassAbout, craftFields, readDiscount, EventAbout, FieldError, ClassWhenAndPrice, DURATION_ERROR, durationMinutes, durationValid, EventWhereWhen, InstagramField, PRICE_ROW_ERROR, priceRowsIncomplete, type PriceDraft } from './HostListingFields';
 import { PHONE_HINT, PHONE_PATTERN } from '@/lib/phone';
 import { MAX_REQUEST_IMAGES } from '@/lib/workshop-requests-shared';
 import type { HostPath } from '@/lib/host-link';
@@ -34,6 +35,7 @@ function defaultsFor(src: Workshop | WorkshopRequest | undefined): Defaults {
     whatsapp: src.whatsapp ?? '', freeTrialDays: src.freeTrialDays ? String(src.freeTrialDays) : '', instagram: src.instagram ?? '', website: src.website ?? '',
     classTime: src.schedule?.time ?? '', ...(src.schedule && src.schedule.durationMin >= 60 && src.schedule.durationMin % 60 === 0 ? { durationValue: String(src.schedule.durationMin / 60), durationUnit: 'hours' } : { durationValue: src.schedule ? String(src.schedule.durationMin) : '60', durationUnit: 'mins' }),
     priceRupees: paid && paise ? rupees(paise) : '',
+    discountRupees: src.discountPricePaise ? rupees(src.discountPricePaise) : '', discountCondition: src.discountCondition ?? '', discountUntil: src.discountUntil ? `${istParts(new Date(src.discountUntil)).date}T${istParts(new Date(src.discountUntil)).time}` : '',
     minAge: src.minAge ? String(src.minAge) : '', included: (src.included ?? []).join('\n'), bring: (src.bring ?? []).join('\n'),
     ...Object.fromEntries((src.makes ?? []).flatMap((m, i) => [[`makeTitle${i + 1}`, m.title], [`makeText${i + 1}`, m.text]])),
   };
@@ -100,12 +102,15 @@ export function ListingForm({ topics, workshop, fromRequest, requestCity, preset
     if (!form.checkValidity()) { form.reportValidity(); return; }
     const f = new FormData(form);
     const isClass = path === 'class';
+    const discount = readDiscount(f);
     const common = {
       title: field(f, 'title'), description: field(f, 'description'), host: field(f, 'hostName'), status: sellerMode ? (workshop?.status ?? 'DRAFT') : field(f, 'status') || 'DRAFT',
       topicId: field(f, 'topicId') ? Number(field(f, 'topicId')) : null, instagram: field(f, 'instagram') || null, website: field(f, 'website') || null,
       images: f.getAll('images').map(v => String(v).trim()).filter(Boolean),
       contactName: field(f, 'contactName') || null, contactPhone: field(f, 'contactPhone') || null, phonePublic: f.get('phonePublic') === 'on', contactEmail: field(f, 'contactEmail') || null,
       ...(fromRequest ? { sourceRequestId: fromRequest.id } : {}),
+      // null clears it, so an admin can take a discount off
+      discountPricePaise: discount.rupees !== null ? Math.round(discount.rupees * 100) : null, discountUntil: discount.until, discountCondition: discount.condition,
     };
     const body = isClass ? {
       ...common, mode: 'online', kind: 'class', platform: field(f, 'platform'), joinLink: field(f, 'joinLink') || null, date: field(f, 'startDate'), time: field(f, 'classTime'), endsOn: field(f, 'endsOn') || field(f, 'startDate'),
